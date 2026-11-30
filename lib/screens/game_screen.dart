@@ -25,10 +25,19 @@ enum GameMode { edit, analysis }
 ///
 /// Com [gameId] nulo funciona como tabuleiro livre.
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.gameId, this.siblingIds, this.initialMode = GameMode.edit});
+  const GameScreen({
+    super.key,
+    required this.gameId,
+    this.siblingIds,
+    this.initialMode = GameMode.edit,
+    this.engineOn,
+  });
   final int? gameId;
   final List<int>? siblingIds;
   final GameMode initialMode;
+
+  /// Mantém o motor ligado/desligado ao pular para outra partida.
+  final bool? engineOn;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -136,7 +145,7 @@ class _GameScreenState extends State<GameScreen> {
     _siblings = siblings;
     _board = ChessboardController(game: _gameData());
     if (_analysis) _enterAnalysisSnapshot();
-    _engineOn = _settings.engineEnabled && _settings.engineOnOpen;
+    _engineOn = _settings.engineEnabled && (widget.engineOn ?? _settings.engineOnOpen);
     setState(() => _loading = false);
     if (_engineOn) _startEngine();
     _scrollToCurrent();
@@ -601,6 +610,7 @@ class _GameScreenState extends State<GameScreen> {
         gameId: _siblings[j].id,
         siblingIds: _siblings.map((g) => g.id!).toList(),
         initialMode: _mode,
+        engineOn: _engineOn,
       ),
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,

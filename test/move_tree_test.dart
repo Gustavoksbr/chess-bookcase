@@ -95,7 +95,7 @@ void main() {
     const fen = '8/8/8/4k3/8/8/4K3/4R3 w - - 0 1';
     final g = GameRecord(startFen: fen);
     final tree = MoveTree.fromFen(fen);
-    final n = tree.play(tree.root, NormalMove.fromUci('e1e4'));
+    final n = tree.play(tree.root, NormalMove.fromUci('e1a1'));
     g.movetext = tree.toMovetext();
     final again = MoveTree.fromPgn(g.movetext, fen: g.startFen);
     expect(again.mainline.single.san, n.san);
