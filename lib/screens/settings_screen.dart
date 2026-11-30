@@ -1,0 +1,185 @@
+import 'dart:convert';
+
+import 'package:chessground/chessground.dart';
+import 'package:dartchess/dartchess.dart' show PieceKind;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../db/library_db.dart';
+import '../library_actions.dart';
+import '../settings.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'engine_settings_screen.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final s = AppSettings.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    s.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    s.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _exportAll() async {
+    final games = await LibraryDb.instance.allGames();
+    if (!mounted) return;
+    await shareGames(context, games, fileName: 'chess-bookcase-backup', keepFolders: true);
+  }
+
+  Future<void> _importBackup() async {
+    final file = await FilePicker.pickFile(type: FileType.any);
+    if (file == null) return;
+    try {
+      final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
+      final ids = await importPgnText(text, null);
+      if (mounted) toast(context, '${ids.length} partida(s) importada(s), com as pastas.');
+    } catch (e) {
+      if (mounted) toast(context, 'Não consegui importar: $e');
+    }
+  }
+
+  Future<void> _pickPieces() async {
+    final chosen = await showModalBottomSheet<PieceSet>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final p in PieceSet.values)
+                ListTile(
+                  leading: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Image(image: p.assets[PieceKind.whiteKnight]!),
+                  ),
+                  title: Text(p.label),
+                  trailing: p == s.pieceSet ? const Icon(Icons.check, color: AppColors.accent) : null,
+                  onTap: () => Navigator.pop(ctx, p),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    ChessgroundImages.instance.clear();
+    await ChessgroundImages.instance.loadAll(chosen.assets, devicePixelRatio: MediaQuery.of(context).devicePixelRatio);
+    s.pieceSet = chosen;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          const SectionHeader('Análise'),
+          ListTile(
+            leading: const Icon(Icons.memory),
+            title: const Text('Motor de análise (Stockfish)'),
+            subtitle: Text(s.engineEnabled
+                ? '${s.engineFlavor == EngineFlavor.full ? 'Rede completa' : 'Lite'} · ${s.multiPv} linha(s) · ${s.threads} thread(s)'
+                : 'Desligado'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EngineSettingsScreen())),
+          ),
+          const SectionHeader('Tabuleiro'),
+          ListTile(
+            leading: const Icon(Icons.extension_outlined),
+            title: const Text('Peças'),
+            subtitle: Text(s.pieceSet.label),
+            onTap: _pickPieces,
+          ),
+          ListTile(
+            leading: const Icon(Icons.grid_view),
+            title: const Text('Cores do tabuleiro'),
+            subtitle: Text(s.boardThemeName),
+            onTap: () async {
+              final name = await showDialog<String>(
+                context: context,
+                builder: (ctx) => SimpleDialog(
+                  title: const Text('Cores do tabuleiro'),
+                  children: [
+                    for (final e in AppSettings.boardThemes.entries)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(ctx, e.key),
+                        child: Row(
+                          children: [
+                            Container(width: 18, height: 18, color: e.value.lightSquare),
+                            Container(width: 18, height: 18, color: e.value.darkSquare),
+                            const SizedBox(width: 12),
+                            Text(e.key),
+                            if (e.key == s.boardThemeName) ...[
+                              const Spacer(),
+                              const Icon(Icons.check, color: AppColors.accent),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              if (name != null) s.boardThemeName = name;
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.abc),
+            title: const Text('Mostrar coordenadas'),
+            value: s.showCoordinates,
+            onChanged: (v) => s.showCoordinates = v,
+          ),
+          const SectionHeader('Backup'),
+          ListTile(
+            leading: const Icon(Icons.ios_share),
+            title: const Text('Exportar toda a biblioteca'),
+            subtitle: const Text('Um arquivo .pgn com todas as partidas e as pastas'),
+            onTap: _exportAll,
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('Importar backup ou arquivo .pgn'),
+            subtitle: const Text('Recria as pastas de um backup do Chess Bookcase'),
+            onTap: _importBackup,
+          ),
+          const SectionHeader('Sobre'),
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('Chess Bookcase'),
+            subtitle: Text(
+              'Software livre (GPL-3.0). Usa o tabuleiro e a lógica de xadrez do Lichess '
+              '(chessground, dartchess), o Stockfish e a base de aberturas do Lichess.',
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Licenças'),
+            onTap: () => showLicensePage(context: context, applicationName: 'Chess Bookcase'),
+          ),
+        ],
+      ),
+    );
+  }
+}

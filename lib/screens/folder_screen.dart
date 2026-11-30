@@ -1,0 +1,268 @@
+import 'package:flutter/material.dart';
+
+import '../chess/pgn_io.dart';
+import '../db/library_db.dart';
+import '../db/models.dart';
+import '../library_actions.dart';
+import '../settings.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'add_game_screen.dart';
+import 'folder_info_screen.dart';
+import 'game_screen.dart';
+
+class FolderScreen extends StatefulWidget {
+  const FolderScreen({super.key, required this.folderId});
+  final int folderId;
+
+  @override
+  State<FolderScreen> createState() => _FolderScreenState();
+}
+
+class _FolderScreenState extends State<FolderScreen> {
+  final _db = LibraryDb.instance;
+  Folder? _folder;
+  List<Folder> _path = [];
+  List<FolderSummary> _subs = [];
+  List<GameRecord> _games = [];
+  bool _fabOpen = false;
+
+  String get _sort => AppSettings.instance.folderSort;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final f = await _db.folder(widget.folderId);
+    if (f == null) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final path = await _db.folderPath(widget.folderId);
+    final subs = await _db.subfolders(widget.folderId);
+    final games = await _db.games(widget.folderId, sort: _sort);
+    if (!mounted) return;
+    setState(() {
+      _folder = f;
+      _path = path;
+      _subs = subs;
+      _games = games;
+    });
+  }
+
+  Future<void> _openGame(GameRecord g) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => GameScreen(gameId: g.id, siblingIds: _games.map((e) => e.id!).toList()),
+    ));
+    _load();
+  }
+
+  Future<void> _openFolder(Folder f) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FolderScreen(folderId: f.id!)));
+    _load();
+  }
+
+  Future<void> _editInfo() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FolderInfoScreen(folder: _folder!)));
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = _folder;
+    final parentNames = _path.length > 1 ? _path.sublist(0, _path.length - 1).map((e) => e.name).join(' › ') : '';
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(parentNames.isEmpty ? 'Biblioteca ›' : 'Biblioteca › $parentNames ›',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
+            Text(f?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+        actions: [
+          if (f != null)
+            IconButton(
+              tooltip: 'Mais opções da pasta',
+              icon: const Icon(Icons.more_vert),
+              onPressed: () => folderActions(context, f, _load),
+            ),
+        ],
+      ),
+      floatingActionButton: f == null ? null : _fab(),
+      body: f == null
+          ? const Center(child: CircularProgressIndicator())
+          : GestureDetector(
+              onTap: _fabOpen ? () => setState(() => _fabOpen = false) : null,
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 12, bottom: 160),
+                  children: [
+                    _infoCard(f),
+                    if (_subs.isNotEmpty) ...[
+                      const SectionHeader('Subpastas'),
+                      for (final s in _subs)
+                        FolderTile(
+                          summary: s,
+                          compact: true,
+                          onTap: () => _openFolder(s.folder),
+                          onLongPress: () => folderActions(context, s.folder, _load),
+                        ),
+                    ],
+                    SectionHeader(
+                      'Partidas · ${_games.length}',
+                      trailing: PopupMenuButton<String>(
+                        initialValue: _sort,
+                        onSelected: (v) {
+                          AppSettings.instance.folderSort = v;
+                          _load();
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'round', child: Text('Por rodada')),
+                          PopupMenuItem(value: 'date', child: Text('Por data')),
+                          PopupMenuItem(value: 'added', child: Text('Adicionadas por último')),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                switch (_sort) {
+                                  'date' => 'Por data',
+                                  'added' => 'Recentes',
+                                  _ => 'Por rodada',
+                                },
+                                style: const TextStyle(color: AppColors.accent, fontSize: 13),
+                              ),
+                              const Icon(Icons.expand_more, size: 18, color: AppColors.accent),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (final g in _games)
+                      GameTile(game: g, onTap: () => _openGame(g), onLongPress: () => gameActions(context, g, _load)),
+                    if (_games.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('Nenhuma partida aqui ainda. Toque em + Partida.',
+                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _fab() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        FloatingActionButton.extended(
+          heroTag: 'sub',
+          backgroundColor: AppColors.surface2,
+          foregroundColor: AppColors.textStrong,
+          onPressed: () async {
+            final id = await createFolderDialog(context, widget.folderId);
+            if (id != null) _load();
+          },
+          icon: const Icon(Icons.create_new_folder_outlined),
+          label: const Text('Nova subpasta'),
+        ),
+        const SizedBox(height: 12),
+        FloatingActionButton.extended(
+          heroTag: 'game',
+          onPressed: () async {
+            await Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => AddGameScreen(folderId: widget.folderId)));
+            _load();
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('Partida'),
+        ),
+      ],
+    );
+  }
+
+  Widget _infoCard(Folder f) {
+    final items = <(String, String)>[
+      if (f.event.isNotEmpty) ('Evento', f.event),
+      if (f.site.isNotEmpty) ('Local', f.site),
+      if (f.dateStart.isNotEmpty)
+        ('Datas', f.dateEnd.isEmpty ? displayDate(f.dateStart) : '${displayDate(f.dateStart)} – ${displayDate(f.dateEnd)}'),
+      if (f.timeControl.isNotEmpty) ('Ritmo', f.timeControl),
+    ];
+    final scored = _games.where((g) => g.myScore != null).toList();
+    final points = scored.fold<double>(0, (s, g) => s + g.myScore!);
+    final w = scored.where((g) => g.myScore == 1).length;
+    final d = scored.where((g) => g.myScore == 0.5).length;
+    final l = scored.where((g) => g.myScore == 0).length;
+    String fmt(double p) {
+      final whole = p.floor();
+      final half = p - whole >= 0.5;
+      return half ? (whole == 0 ? '½' : '$whole½') : '$whole';
+    }
+
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('INFORMAÇÕES DA PASTA', style: sectionLabelStyle)),
+              TextButton(onPressed: _editInfo, child: const Text('Editar')),
+            ],
+          ),
+          if (items.isEmpty)
+            const Text('Adicione evento, local, datas e ritmo para preencher as partidas automaticamente.',
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted))
+          else
+            Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                for (final (k, v) in items)
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: '$k ', style: const TextStyle(color: AppColors.textMuted)),
+                    TextSpan(text: v, style: const TextStyle(color: AppColors.textStrong)),
+                  ]), style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          if (scored.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _pill('Placar ${fmt(points)} / ${scored.length}'),
+                _pill('+$w =$d −$l'),
+              ],
+            ),
+          ],
+          if (f.notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(f.notes, style: const TextStyle(fontSize: 13)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(4)),
+        child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.textStrong)),
+      );
+}

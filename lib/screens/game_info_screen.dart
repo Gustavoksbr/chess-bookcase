@@ -1,0 +1,299 @@
+import 'package:flutter/material.dart';
+
+import '../chess/pgn_io.dart';
+import '../db/library_db.dart';
+import '../db/models.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/form_fields.dart';
+import 'game_screen.dart';
+
+/// Informações opcionais da partida (jogadores, resultado, ritmo, evento…).
+class GameInfoScreen extends StatefulWidget {
+  const GameInfoScreen({super.key, required this.game, this.openGameAfter = false});
+  final GameRecord game;
+  final bool openGameAfter;
+
+  @override
+  State<GameInfoScreen> createState() => _GameInfoScreenState();
+}
+
+class _GameInfoScreenState extends State<GameInfoScreen> {
+  GameRecord get g => widget.game;
+  late final _white = TextEditingController(text: g.white);
+  late final _black = TextEditingController(text: g.black);
+  late final _whiteElo = TextEditingController(text: g.whiteElo);
+  late final _blackElo = TextEditingController(text: g.blackElo);
+  late final _base = TextEditingController(text: g.timeInitial);
+  late final _inc = TextEditingController(text: g.timeIncrement);
+  late final _event = TextEditingController(text: g.event);
+  late final _site = TextEditingController(text: g.site);
+  late final _round = TextEditingController(text: g.round);
+  late final _notes = TextEditingController(text: g.notes);
+  late String _side = g.mySide;
+  late String _result = g.result;
+  late String _termination = g.termination;
+  late String _speed = g.speed;
+  late String _date = g.date;
+  late List<String> _tags = g.tagList;
+  String _folderEvent = '';
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    LibraryDb.instance.folderPath(g.folderId).then((path) {
+      for (final f in path.reversed) {
+        if (f.event.isNotEmpty) {
+          if (mounted) setState(() => _folderEvent = f.event);
+          return;
+        }
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saved) return;
+    _saved = true;
+    g
+      ..white = _white.text.trim()
+      ..black = _black.text.trim()
+      ..whiteElo = _whiteElo.text.trim()
+      ..blackElo = _blackElo.text.trim()
+      ..mySide = _side
+      ..result = _result.isEmpty ? '*' : _result
+      ..termination = _termination
+      ..speed = _speed
+      ..timeInitial = _base.text.trim()
+      ..timeIncrement = _inc.text.trim()
+      ..event = _event.text.trim()
+      ..site = _site.text.trim()
+      ..date = _date
+      ..round = _round.text.trim()
+      ..tags = _tags.join(', ')
+      ..notes = _notes.text.trim();
+    await LibraryDb.instance.updateGame(g);
+  }
+
+  Future<void> _done() async {
+    await _save();
+    if (!mounted) return;
+    if (widget.openGameAfter) {
+      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(gameId: g.id)));
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  void _updateSpeedFromTime() {
+    final base = int.tryParse(_base.text.trim());
+    if (base == null) return;
+    final inc = int.tryParse(_inc.text.trim()) ?? 0;
+    setState(() => _speed = speedFor(base * 60, inc));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _save();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Informações da partida'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(onPressed: _done, child: const Text('Concluído')),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: 40),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Text('Tudo é opcional. Os campos vazios ficam de fora do PGN.', style: TextStyle(fontSize: 12)),
+            ),
+            const SectionHeader('Jogadores'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _playerRow(true, _white, _whiteElo),
+                  const SizedBox(height: 12),
+                  _playerRow(false, _black, _blackElo),
+                  const SizedBox(height: 14),
+                  const Text('Eu joguei de', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'white', label: Text('Brancas')),
+                        ButtonSegment(value: 'black', label: Text('Pretas')),
+                        ButtonSegment(value: '', label: Text('Não joguei')),
+                      ],
+                      selected: {_side},
+                      onSelectionChanged: (s) => setState(() => _side = s.first),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('Resultado'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ChoiceChips(
+                    options: const ['1-0', '1/2-1/2', '0-1', '*'],
+                    labels: const {'1/2-1/2': '½-½', '*': '* (em andamento)'},
+                    selected: _result,
+                    onSelected: (v) => setState(() => _result = v.isEmpty ? '*' : v),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Motivo', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  const SizedBox(height: 6),
+                  ChoiceChips(
+                    options: terminationOptions,
+                    selected: _termination,
+                    onSelected: (v) => setState(() => _termination = v),
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('Ritmo de jogo'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ChoiceChips(options: speedOptions, selected: _speed, onSelected: (v) => setState(() => _speed = v)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: LabeledField(
+                          label: 'Tempo inicial (min)',
+                          controller: _base,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => _updateSpeedFromTime(),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: LabeledField(
+                          label: 'Incremento (s)',
+                          controller: _inc,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => _updateSpeedFromTime(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('Evento'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LabeledField(
+                    label: _folderEvent.isNotEmpty && _folderEvent == _event.text ? 'Torneio · herdado da pasta' : 'Torneio',
+                    controller: _event,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(label: 'Local', controller: _site),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: DateField(label: 'Data', value: _date, onChanged: (v) => setState(() => _date = v))),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 100,
+                        child: LabeledField(label: 'Rodada', controller: _round, keyboardType: TextInputType.text),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader('Abertura e etiquetas'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (g.eco.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(right: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration:
+                              BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(4)),
+                          child: Text(g.eco,
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textStrong)),
+                        ),
+                      Expanded(
+                        child: Text(
+                          g.opening.isEmpty ? 'Abertura detectada pelos lances' : g.opening,
+                          style: TextStyle(color: g.opening.isEmpty ? AppColors.textFaint : AppColors.textStrong),
+                        ),
+                      ),
+                      const Text('automático', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final t in _tags)
+                        InputChip(
+                          label: Text(t),
+                          onDeleted: () => setState(() => _tags.remove(t)),
+                        ),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
+                        label: const Text('etiqueta', style: TextStyle(color: AppColors.accent)),
+                        onPressed: () async {
+                          final t = await askText(context, title: 'Nova etiqueta', hint: 'Ex.: preparação');
+                          if (t != null && t.isNotEmpty && !_tags.contains(t)) {
+                            setState(() => _tags = [..._tags, t.replaceAll(',', ' ')]);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  LabeledField(label: 'Notas', controller: _notes, maxLines: 5),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _playerRow(bool white, TextEditingController name, TextEditingController elo) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14, right: 10),
+          child: ColorSwatchBox(white: white, size: 16),
+        ),
+        Expanded(child: LabeledField(label: white ? 'Brancas' : 'Pretas', controller: name)),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 84,
+          child: LabeledField(label: 'Rating', controller: elo, keyboardType: TextInputType.number),
+        ),
+      ],
+    );
+  }
+}

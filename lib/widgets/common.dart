@@ -1,0 +1,360 @@
+import 'package:flutter/material.dart';
+
+import '../chess/pgn_io.dart';
+import '../db/library_db.dart';
+import '../db/models.dart';
+import '../theme.dart';
+
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.label, {super.key, this.trailing, this.padding});
+  final String label;
+  final Widget? trailing;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding ?? const EdgeInsets.fromLTRB(16, 18, 8, 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label.toUpperCase(), style: sectionLabelStyle)),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.margin});
+  final Widget child;
+  final EdgeInsets padding;
+  final EdgeInsets? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin ?? const EdgeInsets.symmetric(horizontal: 16),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: child,
+    );
+  }
+}
+
+Color resultColor(GameRecord g) {
+  final s = g.myScore;
+  if (s == null) return AppColors.surface2;
+  if (s == 1) return AppColors.good;
+  if (s == 0) return AppColors.loss;
+  return AppColors.textMuted;
+}
+
+class ResultChip extends StatelessWidget {
+  const ResultChip(this.game, {super.key});
+  final GameRecord game;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = resultColor(game);
+    final neutral = game.myScore == null;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 42),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(
+        displayResult(game.result),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: neutral ? AppColors.textStrong : AppColors.background,
+        ),
+      ),
+    );
+  }
+}
+
+class ColorSwatchBox extends StatelessWidget {
+  const ColorSwatchBox({super.key, required this.white, this.size = 10});
+  final bool white;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: white ? const Color(0xFFF0F0F0) : const Color(0xFF111111),
+          border: Border.all(color: AppColors.textFaint),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      );
+}
+
+String gameSubtitle(GameRecord g) {
+  final parts = <String>[];
+  if (g.opening.isNotEmpty) {
+    parts.add(g.opening.split(':').first);
+  }
+  if (g.eco.isNotEmpty) parts.add(g.eco);
+  if (g.plyCount > 0) parts.add('${(g.plyCount + 1) ~/ 2} lances');
+  if (g.termination.isNotEmpty) parts.add(g.termination);
+  if (parts.isEmpty && g.date.isNotEmpty) parts.add(displayDate(g.date));
+  if (parts.isEmpty) parts.add('Sem lances ainda');
+  return parts.join(' · ');
+}
+
+String playerWithElo(String name, String elo, String fallback) {
+  final n = name.isEmpty ? fallback : name;
+  return elo.isEmpty ? n : '$n ($elo)';
+}
+
+class GameTile extends StatelessWidget {
+  const GameTile({super.key, required this.game, required this.onTap, this.onLongPress, this.leading});
+  final GameRecord game;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final String? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final round = leading ?? (game.round.isEmpty ? '' : 'R${game.round}');
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
+        child: Row(
+          children: [
+            if (round.isNotEmpty)
+              SizedBox(
+                width: 34,
+                child: Text(round,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _playerRow(true, playerWithElo(game.white, game.whiteElo, 'Brancas')),
+                  const SizedBox(height: 2),
+                  _playerRow(false, playerWithElo(game.black, game.blackElo, 'Pretas')),
+                  const SizedBox(height: 3),
+                  Text(gameSubtitle(game),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ResultChip(game),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _playerRow(bool white, String label) {
+    final isMe = game.mySide == (white ? 'white' : 'black');
+    return Row(
+      children: [
+        ColorSwatchBox(white: white),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.textStrong,
+              fontWeight: isMe ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class FolderTile extends StatelessWidget {
+  const FolderTile({super.key, required this.summary, required this.onTap, this.onLongPress, this.compact = false});
+  final FolderSummary summary;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = summary.folder;
+    final color = AppColors.folderColors[f.color % AppColors.folderColors.length];
+    final meta = <String>[];
+    if (summary.subfolderCount > 0) {
+      meta.add('${summary.subfolderCount} ${summary.subfolderCount == 1 ? 'subpasta' : 'subpastas'}');
+    }
+    meta.add('${summary.gameCount} ${summary.gameCount == 1 ? 'partida' : 'partidas'}');
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        height: compact ? 52 : 64,
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
+        child: Row(
+          children: [
+            if (compact)
+              Icon(Icons.folder_outlined, color: color, size: 22)
+            else
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(8)),
+                child: Icon(Icons.folder_outlined, color: color, size: 22),
+              ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: compact
+                  ? Text(f.name, style: const TextStyle(fontSize: 15, color: AppColors.textStrong))
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(f.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
+                        const SizedBox(height: 2),
+                        Text(meta.join(' · '), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      ],
+                    ),
+            ),
+            if (compact) Text(meta.last, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            const Icon(Icons.chevron_right, color: AppColors.textFaint),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  String hint = '',
+  String confirm = 'Salvar',
+  int maxLines = 1,
+}) {
+  final ctrl = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        maxLines: maxLines,
+        minLines: 1,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(hintText: hint),
+        onSubmitted: maxLines == 1 ? (v) => Navigator.pop(ctx, v.trim()) : null,
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(confirm)),
+      ],
+    ),
+  );
+}
+
+Future<bool> confirm(BuildContext context, String title, String message, {String action = 'Excluir'}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: action == 'Excluir' ? AppColors.loss : null),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return r ?? false;
+}
+
+void toast(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(msg)));
+}
+
+/// Resultado da escolha de pasta: [id] nulo = raiz da biblioteca.
+class FolderChoice {
+  const FolderChoice(this.id);
+  final int? id;
+}
+
+/// Mostra a árvore de pastas para o usuário escolher um destino.
+Future<FolderChoice?> pickFolder(BuildContext context, {String title = 'Escolher pasta', int? excludeId}) async {
+  final all = await LibraryDb.instance.allFolders();
+  final byParent = <int?, List<Folder>>{};
+  for (final f in all) {
+    byParent.putIfAbsent(f.parentId, () => []).add(f);
+  }
+  final items = <(Folder, int)>[];
+  void walk(int? parent, int depth) {
+    for (final f in byParent[parent] ?? const <Folder>[]) {
+      if (f.id == excludeId) continue;
+      items.add((f, depth));
+      walk(f.id, depth + 1);
+    }
+  }
+
+  walk(null, 0);
+  if (!context.mounted) return null;
+  return showModalBottomSheet<FolderChoice>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: const Text('Biblioteca (sem pasta)'),
+              onTap: () => Navigator.pop(ctx, const FolderChoice(null)),
+            ),
+            for (final (f, depth) in items)
+              ListTile(
+                contentPadding: EdgeInsets.only(left: 16.0 + depth * 20, right: 16),
+                leading: Icon(Icons.folder_outlined,
+                    color: AppColors.folderColors[f.color % AppColors.folderColors.length]),
+                title: Text(f.name),
+                onTap: () => Navigator.pop(ctx, FolderChoice(f.id)),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

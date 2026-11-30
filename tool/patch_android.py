@@ -1,0 +1,64 @@
+"""Ajusta o projeto Android gerado pelo `flutter create`.
+
+- assina o APK de release com a chave do repositório (para que as
+  atualizações instalem por cima da versão anterior);
+- define o nome do app exibido no celular.
+
+Pode ser executado várias vezes sem efeito colateral.
+"""
+import pathlib
+import re
+import sys
+
+root = pathlib.Path(__file__).resolve().parent.parent
+gradle = root / "android" / "app" / "build.gradle.kts"
+manifest = root / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+
+if not gradle.exists():
+    sys.exit(f"Arquivo não encontrado: {gradle}")
+
+src = gradle.read_text()
+
+if "keystoreProperties" not in src:
+    header = (
+        "import java.io.FileInputStream\n"
+        "import java.util.Properties\n\n"
+    )
+    loader = (
+        "\nval keystoreProperties = Properties()\n"
+        "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+        "if (keystorePropertiesFile.exists()) {\n"
+        "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+        "}\n\n"
+    )
+    signing = (
+        "android {\n"
+        "    signingConfigs {\n"
+        "        create(\"release\") {\n"
+        "            keyAlias = keystoreProperties[\"keyAlias\"] as String?\n"
+        "            keyPassword = keystoreProperties[\"keyPassword\"] as String?\n"
+        "            storeFile = keystoreProperties[\"storeFile\"]?.let { file(it) }\n"
+        "            storePassword = keystoreProperties[\"storePassword\"] as String?\n"
+        "        }\n"
+        "    }\n"
+    )
+    src = header + src
+    # carrega as propriedades logo antes do bloco android { ... }
+    src = re.sub(r"\nandroid \{\n", "\n" + loader + signing, src, count=1)
+    src, n = re.subn(
+        r'signingConfig = signingConfigs\.getByName\("debug"\)',
+        'signingConfig = if (keystorePropertiesFile.exists()) '
+        'signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+        src,
+    )
+    if n == 0:
+        sys.exit("Não encontrei a linha de assinatura no build.gradle.kts")
+
+src = src.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)")
+gradle.write_text(src)
+
+m = manifest.read_text()
+m = re.sub(r'android:label="[^"]*"', 'android:label="Chess Bookcase"', m, count=1)
+manifest.write_text(m)
+
+print("Projeto Android ajustado.")

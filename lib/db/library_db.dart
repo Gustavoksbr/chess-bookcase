@@ -1,0 +1,269 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import 'models.dart';
+
+/// Acesso ao banco local (SQLite). Tudo fica salvo apenas no celular.
+class LibraryDb {
+  LibraryDb._();
+  static final LibraryDb instance = LibraryDb._();
+
+  Database? _db;
+
+  Future<Database> get db async => _db ??= await _open();
+
+  Future<Database> _open() async {
+    final dir = await getDatabasesPath();
+    return openDatabase(
+      p.join(dir, 'chess_bookcase.db'),
+      version: 1,
+      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE folders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            parent_id INTEGER REFERENCES folders(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            event TEXT NOT NULL DEFAULT '',
+            site TEXT NOT NULL DEFAULT '',
+            date_start TEXT NOT NULL DEFAULT '',
+            date_end TEXT NOT NULL DEFAULT '',
+            time_control TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            color INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          )''');
+        await db.execute('''
+          CREATE TABLE games (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            folder_id INTEGER REFERENCES folders(id) ON DELETE CASCADE,
+            movetext TEXT NOT NULL DEFAULT '',
+            start_fen TEXT NOT NULL DEFAULT '',
+            white TEXT NOT NULL DEFAULT '',
+            black TEXT NOT NULL DEFAULT '',
+            white_elo TEXT NOT NULL DEFAULT '',
+            black_elo TEXT NOT NULL DEFAULT '',
+            my_side TEXT NOT NULL DEFAULT '',
+            result TEXT NOT NULL DEFAULT '*',
+            termination TEXT NOT NULL DEFAULT '',
+            speed TEXT NOT NULL DEFAULT '',
+            time_initial TEXT NOT NULL DEFAULT '',
+            time_increment TEXT NOT NULL DEFAULT '',
+            event TEXT NOT NULL DEFAULT '',
+            site TEXT NOT NULL DEFAULT '',
+            date TEXT NOT NULL DEFAULT '',
+            round TEXT NOT NULL DEFAULT '',
+            eco TEXT NOT NULL DEFAULT '',
+            opening TEXT NOT NULL DEFAULT '',
+            tags TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            ply_count INTEGER NOT NULL DEFAULT 0,
+            last_path TEXT NOT NULL DEFAULT '',
+            extra_headers TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            opened_at INTEGER NOT NULL DEFAULT 0
+          )''');
+        await db.execute('CREATE INDEX games_folder ON games(folder_id)');
+        await db.execute('CREATE INDEX folders_parent ON folders(parent_id)');
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------- pastas
+
+  Future<Folder?> folder(int id) async {
+    final rows = await (await db).query('folders', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : Folder.fromMap(rows.first);
+  }
+
+  Future<List<FolderSummary>> subfolders(int? parentId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      SELECT f.*,
+        (SELECT COUNT(*) FROM folders c WHERE c.parent_id = f.id) AS sub_count,
+        (SELECT COUNT(*) FROM games g WHERE g.folder_id = f.id) AS game_count
+      FROM folders f
+      WHERE ${parentId == null ? 'f.parent_id IS NULL' : 'f.parent_id = ?'}
+      ORDER BY f.name COLLATE NOCASE
+    ''', parentId == null ? [] : [parentId]);
+    return rows
+        .map((r) => FolderSummary(Folder.fromMap(r), r['sub_count'] as int, r['game_count'] as int))
+        .toList();
+  }
+
+  Future<List<Folder>> allFolders() async {
+    final rows = await (await db).query('folders', orderBy: 'name COLLATE NOCASE');
+    return rows.map(Folder.fromMap).toList();
+  }
+
+  /// Caminho da raiz até a pasta (inclusive).
+  Future<List<Folder>> folderPath(int? id) async {
+    final path = <Folder>[];
+    var current = id;
+    var guard = 0;
+    while (current != null && guard++ < 64) {
+      final f = await folder(current);
+      if (f == null) break;
+      path.insert(0, f);
+      current = f.parentId;
+    }
+    return path;
+  }
+
+  Future<int> insertFolder(Folder f) async {
+    final map = f.toMap()..remove('id');
+    final id = await (await db).insert('folders', map);
+    f.id = id;
+    return id;
+  }
+
+  Future<void> updateFolder(Folder f) async {
+    f.updatedAt = DateTime.now().millisecondsSinceEpoch;
+    await (await db).update('folders', f.toMap(), where: 'id = ?', whereArgs: [f.id]);
+  }
+
+  Future<void> deleteFolder(int id) async {
+    await (await db).delete('folders', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Encontra (ou cria) a subpasta com este nome.
+  Future<int> ensureFolder(int? parentId, String name) async {
+    final d = await db;
+    final rows = await d.query(
+      'folders',
+      where: '${parentId == null ? 'parent_id IS NULL' : 'parent_id = ?'} AND name = ?',
+      whereArgs: parentId == null ? [name] : [parentId, name],
+    );
+    if (rows.isNotEmpty) return rows.first['id'] as int;
+    return insertFolder(Folder(parentId: parentId, name: name));
+  }
+
+  /// Verdadeiro se [candidate] é [folderId] ou está dentro dele.
+  Future<bool> isInside(int candidate, int folderId) async {
+    final path = await folderPath(candidate);
+    return path.any((f) => f.id == folderId);
+  }
+
+  // -------------------------------------------------------------- partidas
+
+  Future<GameRecord?> game(int id) async {
+    final rows = await (await db).query('games', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : GameRecord.fromMap(rows.first);
+  }
+
+  Future<List<GameRecord>> games(int? folderId, {String sort = 'round'}) async {
+    final rows = await (await db).query(
+      'games',
+      where: folderId == null ? 'folder_id IS NULL' : 'folder_id = ?',
+      whereArgs: folderId == null ? [] : [folderId],
+    );
+    final list = rows.map(GameRecord.fromMap).toList();
+    sortGames(list, sort);
+    return list;
+  }
+
+  static void sortGames(List<GameRecord> list, String sort) {
+    int roundKey(GameRecord g) {
+      final m = RegExp(r'\d+').firstMatch(g.round);
+      return m == null ? 1 << 30 : int.parse(m.group(0)!);
+    }
+
+    switch (sort) {
+      case 'date':
+        list.sort((a, b) {
+          final c = b.date.compareTo(a.date);
+          return c != 0 ? c : b.createdAt.compareTo(a.createdAt);
+        });
+      case 'added':
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      case 'round':
+      default:
+        list.sort((a, b) {
+          final c = roundKey(a).compareTo(roundKey(b));
+          if (c != 0) return c;
+          final d = a.date.compareTo(b.date);
+          return d != 0 ? d : a.createdAt.compareTo(b.createdAt);
+        });
+    }
+  }
+
+  Future<List<GameRecord>> recentGames({int limit = 4}) async {
+    final rows = await (await db).query(
+      'games',
+      where: 'opened_at > 0',
+      orderBy: 'opened_at DESC',
+      limit: limit,
+    );
+    return rows.map(GameRecord.fromMap).toList();
+  }
+
+  Future<List<GameRecord>> allGames() async {
+    final rows = await (await db).query('games', orderBy: 'folder_id, id');
+    return rows.map(GameRecord.fromMap).toList();
+  }
+
+  /// Todas as partidas da pasta e das subpastas.
+  Future<List<GameRecord>> gamesDeep(int folderId) async {
+    final d = await db;
+    final rows = await d.rawQuery('''
+      WITH RECURSIVE tree(id) AS (
+        SELECT ? UNION ALL SELECT f.id FROM folders f JOIN tree t ON f.parent_id = t.id
+      )
+      SELECT g.* FROM games g WHERE g.folder_id IN (SELECT id FROM tree) ORDER BY g.folder_id, g.id
+    ''', [folderId]);
+    return rows.map(GameRecord.fromMap).toList();
+  }
+
+  Future<List<GameRecord>> search(String query) async {
+    final q = '%${query.trim()}%';
+    final rows = await (await db).query(
+      'games',
+      where: 'white LIKE ? OR black LIKE ? OR event LIKE ? OR site LIKE ? OR opening LIKE ? '
+          'OR eco LIKE ? OR tags LIKE ? OR notes LIKE ?',
+      whereArgs: List.filled(8, q),
+      orderBy: 'updated_at DESC',
+      limit: 200,
+    );
+    return rows.map(GameRecord.fromMap).toList();
+  }
+
+  Future<int> insertGame(GameRecord g) async {
+    final map = g.toMap()..remove('id');
+    final id = await (await db).insert('games', map);
+    g.id = id;
+    return id;
+  }
+
+  Future<void> updateGame(GameRecord g, {bool touch = true}) async {
+    if (touch) g.updatedAt = DateTime.now().millisecondsSinceEpoch;
+    await (await db).update('games', g.toMap(), where: 'id = ?', whereArgs: [g.id]);
+  }
+
+  Future<void> markOpened(int id) async {
+    await (await db).update(
+      'games',
+      {'opened_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> deleteGame(int id) async {
+    await (await db).delete('games', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> moveGame(int id, int? folderId) async {
+    await (await db).update('games', {'folder_id': folderId}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> moveFolder(int id, int? parentId) async {
+    await (await db).update('folders', {'parent_id': parentId}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<String?> folderName(int? id) async {
+    if (id == null) return null;
+    return (await folder(id))?.name;
+  }
+}

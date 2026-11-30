@@ -1,0 +1,237 @@
+import 'dart:convert';
+
+import 'package:dartchess/dartchess.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../chess/pgn_io.dart';
+import '../db/library_db.dart';
+import '../library_actions.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'game_info_screen.dart';
+import 'game_screen.dart';
+
+class AddGameScreen extends StatefulWidget {
+  const AddGameScreen({super.key, required this.folderId});
+  final int? folderId;
+
+  @override
+  State<AddGameScreen> createState() => _AddGameScreenState();
+}
+
+class _AddGameScreenState extends State<AddGameScreen> {
+  final _pgn = TextEditingController();
+  String _folderName = 'Biblioteca';
+  int _recognized = 0;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    LibraryDb.instance.folderName(widget.folderId).then((n) {
+      if (n != null && mounted) setState(() => _folderName = n);
+    });
+  }
+
+  void _onPgnChanged(String text) {
+    var n = 0;
+    try {
+      n = parseManyPgn(text).length;
+    } catch (_) {}
+    setState(() => _recognized = n);
+  }
+
+  Future<void> _openNewGame({String fen = ''}) async {
+    final g = await createGame(widget.folderId, fen: fen);
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(gameId: g.id)));
+  }
+
+  Future<void> _fromFen() async {
+    final fen = await askText(context,
+        title: 'Posição inicial (FEN)', hint: 'Cole o FEN aqui', confirm: 'Criar', maxLines: 3);
+    if (fen == null || fen.isEmpty) return;
+    try {
+      Chess.fromSetup(Setup.parseFen(fen));
+    } catch (_) {
+      if (mounted) toast(context, 'FEN inválido.');
+      return;
+    }
+    await _openNewGame(fen: fen);
+  }
+
+  Future<void> _newSubfolder() async {
+    final id = await createFolderDialog(context, widget.folderId);
+    if (id != null && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _importFile() async {
+    final file = await FilePicker.pickFile(type: FileType.any);
+    if (file == null) return;
+    setState(() => _busy = true);
+    try {
+      final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
+      await _import(text);
+    } catch (e) {
+      if (mounted) toast(context, 'Não consegui ler o arquivo: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _import(String text) async {
+    final ids = await importPgnText(text, widget.folderId);
+    if (!mounted) return;
+    if (ids.isEmpty) {
+      toast(context, 'Nenhuma partida reconhecida nesse PGN.');
+      return;
+    }
+    if (ids.length == 1) {
+      final nav = Navigator.of(context);
+      final g = await LibraryDb.instance.game(ids.first);
+      if (g == null) return;
+      await nav.pushReplacement(MaterialPageRoute(
+        builder: (_) => GameInfoScreen(game: g, openGameAfter: true),
+      ));
+    } else {
+      toast(context, '${ids.length} partidas importadas.');
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Adicionar em',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
+            Text(_folderName),
+          ],
+        ),
+      ),
+      body: AbsorbPointer(
+        absorbing: _busy,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 32),
+          children: [
+            _option(Icons.grid_on, 'Nova partida no tabuleiro', 'Digite os lances jogando no tabuleiro',
+                () => _openNewGame()),
+            _option(Icons.file_open_outlined, 'Importar arquivo .pgn',
+                'Um arquivo com várias partidas vira várias entradas', _importFile),
+            _option(Icons.my_location_outlined, 'A partir de uma posição (FEN)', 'Cole o FEN da posição', _fromFen),
+            _option(Icons.create_new_folder_outlined, 'Nova subpasta', 'Ex.: "Rodada 6", "Preparação"',
+                _newSubfolder,
+                color: AppColors.analysis),
+            const SizedBox(height: 6),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.content_paste, color: AppColors.accent),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('Colar PGN',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
+                      ),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final data = await Clipboard.getData(Clipboard.kTextPlain);
+                          final t = data?.text ?? '';
+                          _pgn.text = t;
+                          _onPgnChanged(t);
+                        },
+                        child: const Text('Da área de transferência', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _pgn,
+                    onChanged: _onPgnChanged,
+                    minLines: 7,
+                    maxLines: 12,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                    decoration: const InputDecoration(
+                      hintText: '[White "Você"]\n[Black "…"]\n\n1. e4 e5 2. Nf3 …',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_pgn.text.trim().isNotEmpty)
+                    Row(
+                      children: [
+                        Icon(_recognized > 0 ? Icons.check : Icons.error_outline,
+                            size: 16, color: _recognized > 0 ? AppColors.good : AppColors.loss),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _recognized == 0
+                                ? 'Nenhuma partida reconhecida'
+                                : _recognized == 1
+                                    ? '1 partida reconhecida · cabeçalhos preenchidos automaticamente'
+                                    : '$_recognized partidas reconhecidas',
+                            style: TextStyle(
+                                fontSize: 12, color: _recognized > 0 ? AppColors.good : AppColors.loss),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: _recognized == 0 ? null : () => _import(_pgn.text),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                    child: Text(_recognized > 1 ? 'Importar $_recognized partidas' : 'Importar e revisar informações'),
+                  ),
+                ],
+              ),
+            ),
+            if (_busy) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _option(IconData icon, String title, String subtitle, VoidCallback onTap, {Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColors.border), borderRadius: BorderRadius.circular(6)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, color: color ?? AppColors.accent),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

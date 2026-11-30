@@ -1,0 +1,238 @@
+/// Pasta da biblioteca. Pode conter subpastas e partidas.
+class Folder {
+  Folder({
+    this.id,
+    this.parentId,
+    required this.name,
+    this.event = '',
+    this.site = '',
+    this.dateStart = '',
+    this.dateEnd = '',
+    this.timeControl = '',
+    this.notes = '',
+    this.color = 0,
+    int? createdAt,
+    int? updatedAt,
+  })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  int? id;
+  int? parentId;
+  String name;
+  String event;
+  String site;
+
+  /// Datas no formato PGN (AAAA.MM.DD).
+  String dateStart;
+  String dateEnd;
+
+  /// Ritmo livre, ex.: "90 min + 30 s".
+  String timeControl;
+  String notes;
+  int color;
+  int createdAt;
+  int updatedAt;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'parent_id': parentId,
+        'name': name,
+        'event': event,
+        'site': site,
+        'date_start': dateStart,
+        'date_end': dateEnd,
+        'time_control': timeControl,
+        'notes': notes,
+        'color': color,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+      };
+
+  factory Folder.fromMap(Map<String, Object?> m) => Folder(
+        id: m['id'] as int?,
+        parentId: m['parent_id'] as int?,
+        name: (m['name'] as String?) ?? '',
+        event: (m['event'] as String?) ?? '',
+        site: (m['site'] as String?) ?? '',
+        dateStart: (m['date_start'] as String?) ?? '',
+        dateEnd: (m['date_end'] as String?) ?? '',
+        timeControl: (m['time_control'] as String?) ?? '',
+        notes: (m['notes'] as String?) ?? '',
+        color: (m['color'] as int?) ?? 0,
+        createdAt: m['created_at'] as int?,
+        updatedAt: m['updated_at'] as int?,
+      );
+}
+
+/// Resumo de uma pasta para listagem.
+class FolderSummary {
+  FolderSummary(this.folder, this.subfolderCount, this.gameCount);
+  final Folder folder;
+  final int subfolderCount;
+  final int gameCount;
+}
+
+/// Partida salva. Os lances (com variantes e comentários) ficam em [movetext]
+/// no formato PGN; os metadados ficam em colunas próprias.
+class GameRecord {
+  GameRecord({
+    this.id,
+    this.folderId,
+    this.movetext = '',
+    this.startFen = '',
+    this.white = '',
+    this.black = '',
+    this.whiteElo = '',
+    this.blackElo = '',
+    this.mySide = '',
+    this.result = '*',
+    this.termination = '',
+    this.speed = '',
+    this.timeInitial = '',
+    this.timeIncrement = '',
+    this.event = '',
+    this.site = '',
+    this.date = '',
+    this.round = '',
+    this.eco = '',
+    this.opening = '',
+    this.tags = '',
+    this.notes = '',
+    this.plyCount = 0,
+    this.lastPath = '',
+    this.extraHeaders = '',
+    int? createdAt,
+    int? updatedAt,
+    this.openedAt = 0,
+  })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        updatedAt = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  int? id;
+  int? folderId;
+  String movetext;
+  String startFen;
+  String white;
+  String black;
+  String whiteElo;
+  String blackElo;
+
+  /// 'white', 'black' ou '' (não joguei).
+  String mySide;
+  String result;
+  String termination;
+  String speed;
+  String timeInitial;
+  String timeIncrement;
+  String event;
+  String site;
+
+  /// Data no formato PGN (AAAA.MM.DD).
+  String date;
+  String round;
+  String eco;
+  String opening;
+
+  /// Etiquetas separadas por vírgula.
+  String tags;
+  String notes;
+  int plyCount;
+
+  /// Caminho do último lance aberto (índices separados por vírgula).
+  String lastPath;
+
+  /// Outros cabeçalhos PGN importados, em linhas "Chave\tValor".
+  String extraHeaders;
+  int createdAt;
+  int updatedAt;
+  int openedAt;
+
+  List<String> get tagList =>
+      tags.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+
+  String get whiteLabel => white.isEmpty ? 'Brancas' : white;
+  String get blackLabel => black.isEmpty ? 'Pretas' : black;
+
+  String get title => '$whiteLabel × $blackLabel';
+
+  /// Resultado do ponto de vista de quem usa o app: 1 vitória, 0.5 empate,
+  /// 0 derrota, null se não jogou ou sem resultado.
+  double? get myScore {
+    if (mySide.isEmpty) return null;
+    switch (result) {
+      case '1-0':
+        return mySide == 'white' ? 1 : 0;
+      case '0-1':
+        return mySide == 'black' ? 1 : 0;
+      case '1/2-1/2':
+        return 0.5;
+    }
+    return null;
+  }
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'folder_id': folderId,
+        'movetext': movetext,
+        'start_fen': startFen,
+        'white': white,
+        'black': black,
+        'white_elo': whiteElo,
+        'black_elo': blackElo,
+        'my_side': mySide,
+        'result': result,
+        'termination': termination,
+        'speed': speed,
+        'time_initial': timeInitial,
+        'time_increment': timeIncrement,
+        'event': event,
+        'site': site,
+        'date': date,
+        'round': round,
+        'eco': eco,
+        'opening': opening,
+        'tags': tags,
+        'notes': notes,
+        'ply_count': plyCount,
+        'last_path': lastPath,
+        'extra_headers': extraHeaders,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+        'opened_at': openedAt,
+      };
+
+  factory GameRecord.fromMap(Map<String, Object?> m) {
+    String s(String k) => (m[k] as String?) ?? '';
+    return GameRecord(
+      id: m['id'] as int?,
+      folderId: m['folder_id'] as int?,
+      movetext: s('movetext'),
+      startFen: s('start_fen'),
+      white: s('white'),
+      black: s('black'),
+      whiteElo: s('white_elo'),
+      blackElo: s('black_elo'),
+      mySide: s('my_side'),
+      result: m['result'] as String? ?? '*',
+      termination: s('termination'),
+      speed: s('speed'),
+      timeInitial: s('time_initial'),
+      timeIncrement: s('time_increment'),
+      event: s('event'),
+      site: s('site'),
+      date: s('date'),
+      round: s('round'),
+      eco: s('eco'),
+      opening: s('opening'),
+      tags: s('tags'),
+      notes: s('notes'),
+      plyCount: (m['ply_count'] as int?) ?? 0,
+      lastPath: s('last_path'),
+      extraHeaders: s('extra_headers'),
+      createdAt: m['created_at'] as int?,
+      updatedAt: m['updated_at'] as int?,
+      openedAt: (m['opened_at'] as int?) ?? 0,
+    );
+  }
+
+  GameRecord copy() => GameRecord.fromMap(toMap());
+}
