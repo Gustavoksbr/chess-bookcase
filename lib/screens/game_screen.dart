@@ -106,6 +106,7 @@ class _GameScreenState extends State<GameScreen> {
         if (mounted) Navigator.of(context).pop();
         return;
       }
+      rec.openedAt = DateTime.now().millisecondsSinceEpoch;
       await _db.markOpened(rec.id!);
     }
     MoveTree tree;
