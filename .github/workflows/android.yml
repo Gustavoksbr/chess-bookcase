@@ -33,7 +33,7 @@ jobs:
         run: |
           if [ ! -d android ]; then
             flutter create --platforms=android --org com.gustavoksbr --project-name chess_bookcase .
-            rm -rf test
+            rm -f test/widget_test.dart
           fi
           python3 tool/patch_android.py
 
@@ -49,6 +49,7 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
 
       - name: Build APK
         run: flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
