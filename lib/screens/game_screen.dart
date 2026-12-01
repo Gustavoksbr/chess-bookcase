@@ -723,9 +723,9 @@ class _GameScreenState extends State<GameScreen> {
         final engineLines = _engineOn ? (expanded ? _settings.multiPv : 1) : 0;
         final engineH = _engineOn ? 34.0 + 24.0 * engineLines : 0.0;
         final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
-        // maior tabuleiro possível deixando ao menos 2 linhas de lances
+        // maior tabuleiro possível deixando ao menos 2 linhas de lances (ou o explorador visível)
         final maxBoard = math.max(
-            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - 56));
+            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - (_explorerOn ? 150 : 56)));
         const minBoard = 150.0;
         // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
         final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);

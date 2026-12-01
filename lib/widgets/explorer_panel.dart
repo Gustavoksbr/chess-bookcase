@@ -183,7 +183,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Material (e não um Container colorido) para os toques das listas aparecerem
+    return Material(
       color: AppColors.surface,
       child: Column(
         children: [
@@ -420,15 +421,17 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       ]),
     );
     if (tree == null) {
-      return Column(children: [header, const Expanded(child: Center(child: CircularProgressIndicator()))]);
+      return ListView(children: [
+        header,
+        const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+      ]);
     }
     final moves = tree.movesAt(widget.position);
     final total = moves.fold<int>(0, (n, m) => n + m.count);
     final gameIds = tree.gamesAt(widget.position).toSet().toList();
-    return Column(children: [
+    // tudo rolável (cabe até em telas pequenas)
+    return ListView(padding: EdgeInsets.zero, children: [
       header,
-      Expanded(
-        child: ListView(padding: EdgeInsets.zero, children: [
           if (moves.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
@@ -461,8 +464,6 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
                     style: const TextStyle(fontSize: 11.5)),
                 onTap: () => HomeShell.openGame(context, id),
               ),
-        ]),
-      ),
     ]);
   }
 
