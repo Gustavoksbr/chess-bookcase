@@ -75,8 +75,9 @@ void main() {
       await binding.takeScreenshot('${prefix}_$name');
     }
 
-    Future<void> tap(Finder f, {double wait = 1}) async {
+    Future<void> tap(Finder f, {double wait = 1, bool optional = false}) async {
       if (f.evaluate().isEmpty) {
+        if (optional) return;
         // ignore: avoid_print
         print('NÃO ENCONTRADO: $f');
         errors.add('não encontrado: $f');
@@ -99,7 +100,8 @@ void main() {
     await tap(inBoard(find.byTooltip('Ligar Stockfish')), wait: 8);
     await shot('04_motor');
 
-    await tap(inBoard(find.byTooltip('Mostrar todas as linhas')), wait: 2);
+    // em telas baixas o app mostra só 1 linha e esconde este botão
+    await tap(inBoard(find.byTooltip('Mostrar todas as linhas')), wait: 2, optional: true);
     await shot('05_motor_linhas');
 
     await tap(inBoard(find.byTooltip('Início')));
