@@ -6,7 +6,7 @@ import '../db/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
-import 'game_screen.dart';
+import '../main.dart';
 
 /// Informações opcionais da partida (jogadores, resultado, ritmo, evento…).
 class GameInfoScreen extends StatefulWidget {
@@ -79,7 +79,8 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
     await _save();
     if (!mounted) return;
     if (widget.openGameAfter) {
-      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(gameId: g.id)));
+      HomeShell.openGame(context, g.id!);
+      Navigator.of(context).pop(true);
     } else {
       Navigator.of(context).pop(true);
     }

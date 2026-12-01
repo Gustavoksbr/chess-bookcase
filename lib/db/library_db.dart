@@ -16,9 +16,13 @@ class LibraryDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onUpgrade: (db, from, to) async {
+        if (from < 2) await _createBoards(db);
+      },
       onCreate: (db, version) async {
+        await _createBoards(db);
         await db.execute('''
           CREATE TABLE folders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,6 +73,42 @@ class LibraryDb {
         await db.execute('CREATE INDEX folders_parent ON folders(parent_id)');
       },
     );
+  }
+
+  static Future<void> _createBoards(Database db) async {
+    await db.execute('''
+      CREATE TABLE boards (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+        movetext TEXT NOT NULL DEFAULT '',
+        start_fen TEXT NOT NULL DEFAULT '',
+        path TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL DEFAULT 'analysis',
+        sibling_ids TEXT NOT NULL DEFAULT '',
+        opened_at INTEGER NOT NULL
+      )''');
+  }
+
+  // ------------------------------------------------------ tabuleiros abertos
+
+  Future<List<OpenBoard>> openBoards() async {
+    final rows = await (await db).query('boards', orderBy: 'opened_at DESC');
+    return rows.map(OpenBoard.fromMap).toList();
+  }
+
+  Future<int> insertBoard(OpenBoard b) async {
+    final map = b.toMap()..remove('id');
+    final id = await (await db).insert('boards', map);
+    b.id = id;
+    return id;
+  }
+
+  Future<void> updateBoard(OpenBoard b) async {
+    await (await db).update('boards', b.toMap(), where: 'id = ?', whereArgs: [b.id]);
+  }
+
+  Future<void> deleteBoard(int id) async {
+    await (await db).delete('boards', where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------------------------------------------------------------- pastas

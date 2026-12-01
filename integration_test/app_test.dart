@@ -1,0 +1,141 @@
+import 'package:chess_bookcase/chess/openings.dart';
+import 'package:chess_bookcase/db/library_db.dart';
+import 'package:chess_bookcase/db/models.dart';
+import 'package:chess_bookcase/library_actions.dart';
+import 'package:chess_bookcase/main.dart';
+import 'package:chess_bookcase/online_import.dart';
+import 'package:chess_bookcase/screens/board_workspace.dart';
+import 'package:chess_bookcase/widgets/explorer_panel.dart';
+import 'package:chess_bookcase/settings.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+const _prefix = String.fromEnvironment('SHOT', defaultValue: 'tela');
+
+const _fallbackPgn = '''[Event "JAISP 2026"]
+[Round "2"]
+[White "Gustavo Kenzo Salesi"]
+[Black "Guilherme Pereira De Almeida"]
+[Result "1-0"]
+
+1. e4 d6 2. d4 Nf6 3. Nc3 e5 4. Nf3 Nbd7 5. Bc4 Be7 6. O-O O-O 7. Re1 c6 8. a4
+exd4 9. Nxd4 Ne5 10. Ba2 Qc7 11. Bf4 Re8 12. h3 Bd7 13. Qd2 Rad8 14. Rad1 Bf8
+15. Kh1 b6 16. Bg5 Be7 17. f4 Ng6 18. e5 dxe5 19. fxe5 Nxe5 20. Qf4 Nh5 21.
+Bxf7+ Nxf7 22. Qxc7 Nxg5 23. Rxe7 1-0
+''';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('fluxo principal ($_prefix)', (tester) async {
+    final errors = <String>[];
+    final oldOnError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      errors.add(details.exceptionAsString().split('\n').first);
+      // ignore: avoid_print
+      print('ERRO DE UI: ${details.exceptionAsString()}');
+    };
+
+    await AppSettings.instance.load();
+    await Openings.instance.load();
+    AppSettings.instance.myNames = 'Gustavo Kenzo Salesi';
+    AppSettings.instance.engineOnOpen = false;
+
+    final db = LibraryDb.instance;
+    if ((await db.subfolders(null)).isEmpty) {
+      var pgn = _fallbackPgn;
+      var title = 'JAISP 2026 Votuporanga';
+      try {
+        final r = await OnlineImporter().fetch(
+            'https://www.chess.com/analysis/collection/jaisp-2026-votuporanga-21x2gATWW/2XF871uGSi');
+        pgn = r.pgn;
+        title = r.title;
+        // ignore: avoid_print
+        print('Importado do Chess.com: ${r.count} partidas');
+      } catch (e) {
+        // ignore: avoid_print
+        print('Sem Chess.com no emulador ($e); usando PGN local');
+      }
+      final folderId = await db.insertFolder(Folder(name: title, event: 'JAISP 2026', site: 'Votuporanga'));
+      await importPgnText(pgn, folderId);
+    }
+
+    await binding.convertFlutterSurfaceToImage();
+    await tester.pumpWidget(const ChessBookcaseApp());
+    await _wait(tester, 2);
+
+    Future<void> shot(String name) async {
+      await tester.pump(const Duration(milliseconds: 400));
+      await binding.takeScreenshot('${_prefix}_$name');
+    }
+
+    Future<void> tap(Finder f, {double wait = 1}) async {
+      if (f.evaluate().isEmpty) {
+        // ignore: avoid_print
+        print('NÃO ENCONTRADO: $f');
+        errors.add('não encontrado: $f');
+        return;
+      }
+      await tester.tap(f.first);
+      await _wait(tester, wait);
+    }
+
+    Finder inBoard(Finder f) => find.descendant(of: find.byType(BoardWorkspace), matching: f);
+    Finder inDrawer(Finder f) => find.descendant(of: find.byType(Drawer), matching: f);
+
+    await shot('01_biblioteca');
+    await tap(find.text('JAISP 2026 Votuporanga'));
+    await shot('02_pasta');
+
+    await tap(find.textContaining('Bruno Henrique Conti'), wait: 3);
+    await shot('03_partida_analisar');
+
+    await tap(inBoard(find.byTooltip('Ligar Stockfish')), wait: 6);
+    await shot('04_motor');
+
+    await tap(inBoard(find.byTooltip('Mostrar todas as linhas')), wait: 2);
+    await shot('05_motor_linhas');
+
+    await tap(inBoard(find.byTooltip('Início')));
+    await tap(inBoard(find.byTooltip('Explorador (mestres e tablebase)')), wait: 5);
+    await shot('06_explorador');
+
+    await tap(find.descendant(of: find.byType(ExplorerPanel), matching: find.text('d4')), wait: 3);
+    await shot('07_variante_rascunho');
+
+    await tap(inBoard(find.byTooltip('Fechar explorador')));
+    await shot('08_rascunho_sem_explorador');
+
+    await tap(inBoard(find.byTooltip('Tabuleiros abertos')));
+    await shot('09_menu_lateral');
+    await tap(inDrawer(find.text('Novo tabuleiro (rascunho)')), wait: 2);
+    await shot('10_rascunho_novo');
+
+    await tap(inBoard(find.byTooltip('Tabuleiros abertos')));
+    await tap(inDrawer(find.textContaining('Bruno Henrique Conti')), wait: 3);
+    await tap(inBoard(find.text('Descartar')), wait: 1);
+    await tap(inBoard(find.byTooltip('Próxima partida da pasta')), wait: 3);
+    await shot('11_proxima_partida');
+    await tap(inBoard(find.text('Editar')), wait: 1);
+    await shot('12_modo_editar');
+    await tap(inBoard(find.byTooltip('Desligar Stockfish')), wait: 1);
+
+    await tap(find.text('Ajustes'));
+    await shot('13_ajustes');
+    await tap(find.text('Motor de análise (Stockfish)'));
+    await shot('14_motor_config');
+
+    FlutterError.onError = oldOnError;
+    // ignore: avoid_print
+    print('ERROS DE UI (${errors.length}): ${errors.toSet().join(' | ')}');
+    expect(errors.where((e) => e.contains('overflowed')), isEmpty, reason: 'conteúdo cortado na tela');
+  });
+}
+
+Future<void> _wait(WidgetTester tester, double seconds) async {
+  final steps = (seconds * 10).round();
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}

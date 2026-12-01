@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
+import 'screens/board_workspace.dart';
 import 'screens/game_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/settings_screen.dart';
@@ -33,9 +34,10 @@ class ChessBookcaseApp extends StatelessWidget {
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
-  /// Abre uma tela dentro da aba Biblioteca (mantendo a barra de baixo).
-  static void openInLibrary(BuildContext context, Widget page) {
-    context.findAncestorStateOfType<_HomeShellState>()?._openInLibrary(page);
+  /// Abre uma partida na aba Tabuleiro.
+  static void openGame(BuildContext context, int gameId,
+      {List<int> siblings = const [], GameMode mode = GameMode.analysis}) {
+    context.findAncestorStateOfType<_HomeShellState>()?._openGame(gameId, siblings, mode);
   }
 
   @override
@@ -46,6 +48,7 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final _visited = <int>{0};
   final _libraryKey = GlobalKey<LibraryScreenState>();
+  final _workspaceKey = GlobalKey<BoardWorkspaceState>();
   final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
 
   @override
@@ -61,7 +64,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _root(int i) => switch (i) {
         0 => LibraryScreen(key: _libraryKey),
-        1 => const GameScreen(gameId: null, embedded: true),
+        1 => BoardWorkspace(key: _workspaceKey),
         _ => const SettingsScreen(),
       };
 
@@ -79,10 +82,14 @@ class _HomeShellState extends State<HomeShell> {
     if (i == 0) _libraryKey.currentState?.reload();
   }
 
-  void _openInLibrary(Widget page) {
-    _select(0);
+  void _openGame(int gameId, List<int> siblings, GameMode mode) {
+    setState(() {
+      _index = 1;
+      _visited.add(1);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _navKeys[0].currentState?.push(MaterialPageRoute(builder: (_) => page));
+      _navKeys[1].currentState?.popUntil((r) => r.isFirst);
+      _workspaceKey.currentState?.openGame(gameId, siblings: siblings, mode: mode);
     });
   }
 
@@ -121,7 +128,7 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: _select,
           destinations: const [
             NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Biblioteca'),
-            NavigationDestination(icon: Icon(Icons.grid_on), label: 'Tabuleiro livre'),
+            NavigationDestination(icon: Icon(Icons.grid_on), label: 'Tabuleiro'),
             NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ajustes'),
           ],
         ),

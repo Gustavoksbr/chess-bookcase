@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
@@ -12,7 +13,6 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../engine/engine.dart';
 import '../library_actions.dart';
-import '../main.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -23,27 +23,29 @@ import 'game_info_screen.dart';
 
 enum GameMode { edit, analysis }
 
-/// Tela da partida, com os modos Editar (salva sozinho) e Analisar (rascunho).
-///
-/// Com [gameId] nulo funciona como tabuleiro livre.
+/// Quem hospeda o tabuleiro (a aba Tabuleiro, com a lista de tabuleiros abertos).
+abstract class BoardHost {
+  void openDrawer();
+  int get openBoardCount;
+
+  /// Troca a partida mostrada neste tabuleiro (partida seguinte da pasta,
+  /// ou um rascunho que acabou de ser salvo na biblioteca).
+  Future<void> showGame(OpenBoard board, int gameId, {GameMode mode = GameMode.analysis});
+
+  /// Grava o estado do tabuleiro (rascunho, lance atual, modo).
+  void saveBoard(OpenBoard board);
+
+  Future<void> closeBoard(OpenBoard board);
+}
+
+/// Tela de um tabuleiro: uma partida salva (modos Editar e Analisar) ou um rascunho.
 class GameScreen extends StatefulWidget {
-  const GameScreen({
-    super.key,
-    required this.gameId,
-    this.siblingIds,
-    this.initialMode = GameMode.edit,
-    this.engineOn,
-    this.embedded = false,
-  });
+  const GameScreen({super.key, required this.board, required this.host});
+  final OpenBoard board;
+  final BoardHost host;
 
-  /// Aberto como aba (tabuleiro livre), sem botão de voltar.
-  final bool embedded;
-  final int? gameId;
-  final List<int>? siblingIds;
-  final GameMode initialMode;
-
-  /// Mantém o motor ligado/desligado ao pular para outra partida.
-  final bool? engineOn;
+  /// O motor fica ligado/desligado ao trocar de tabuleiro.
+  static bool? engineOnSession;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -56,6 +58,8 @@ class _GameScreenState extends State<GameScreen> {
   final _currentKey = GlobalKey();
   final _movesScroll = ScrollController();
 
+  OpenBoard get _ob => widget.board;
+
   GameRecord? _record;
   late MoveTree _tree;
   late MoveNode _current;
@@ -64,11 +68,12 @@ class _GameScreenState extends State<GameScreen> {
   Side _orientation = Side.white;
   bool _loading = true;
   bool _engineOn = false;
+  bool _engineExpanded = false;
   bool _explorerOn = false;
 
   // salvamento automático (modo Editar)
   Timer? _saveTimer;
-  Timer? _pathTimer;
+  Timer? _boardTimer;
   bool _saving = false;
   bool _dirty = false;
 
@@ -79,14 +84,15 @@ class _GameScreenState extends State<GameScreen> {
 
   String? _autoOpening;
   List<GameRecord> _siblings = [];
+  String _folderLabel = '';
 
-  bool get _isFreeBoard => widget.gameId == null;
-  bool get _analysis => _mode == GameMode.analysis || _isFreeBoard;
+  bool get _isDraftBoard => _ob.isDraft;
+  bool get _analysis => _mode == GameMode.analysis;
 
   @override
   void initState() {
     super.initState();
-    _mode = widget.initialMode;
+    _mode = _ob.mode == 'edit' ? GameMode.edit : GameMode.analysis;
     _engine.addListener(_onEngine);
     _settings.addListener(_onSettings);
     _load();
@@ -95,9 +101,9 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     _saveTimer?.cancel();
-    _pathTimer?.cancel();
     if (_dirty) _saveNow();
-    _savePath();
+    if (!_loading) _persistBoard(now: true);
+    _boardTimer?.cancel();
     _engine.removeListener(_onEngine);
     _settings.removeListener(_onSettings);
     _engine.stop(owner: this);
@@ -116,25 +122,34 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<void> _load() async {
     GameRecord? rec;
-    if (widget.gameId != null) {
-      rec = await _db.game(widget.gameId!);
+    MoveTree tree;
+    if (_ob.gameId != null) {
+      rec = await _db.game(_ob.gameId!);
       if (rec == null) {
-        if (mounted) Navigator.of(context).pop();
+        await widget.host.closeBoard(_ob);
         return;
       }
       rec.openedAt = DateTime.now().millisecondsSinceEpoch;
       await _db.markOpened(rec.id!);
+      final saved = _parse(rec.movetext, rec.startFen);
+      if (_mode == GameMode.analysis && _ob.movetext.isNotEmpty) {
+        // análise não salva que ficou guardada desde a última vez
+        tree = _parse(_ob.movetext, rec.startFen);
+        tree.markDraftAgainst(saved);
+        _draftDirty = true;
+      } else {
+        tree = saved;
+      }
+      _snapshot = rec.movetext;
+    } else {
+      tree = _parse(_ob.movetext, _ob.startFen);
     }
-    MoveTree tree;
-    try {
-      tree = rec == null ? MoveTree.fromFen(null) : MoveTree.fromPgn(rec.movetext, fen: rec.startFen);
-    } catch (_) {
-      tree = MoveTree.fromFen(null);
-    }
+
     final siblings = <GameRecord>[];
+    var folderLabel = '';
     if (rec != null) {
-      final ids = widget.siblingIds;
-      if (ids != null && ids.contains(rec.id)) {
+      final ids = _ob.siblingIds;
+      if (ids.contains(rec.id)) {
         for (final id in ids) {
           final g = await _db.game(id);
           if (g != null) siblings.add(g);
@@ -142,20 +157,31 @@ class _GameScreenState extends State<GameScreen> {
       } else {
         siblings.addAll(await _db.games(rec.folderId, sort: _settings.folderSort));
       }
+      folderLabel = (await _db.folderPath(rec.folderId)).map((f) => f.name).join(' › ');
     }
     if (!mounted) return;
     _record = rec;
     _tree = tree;
-    _current = rec == null ? tree.root : tree.nodeAt(MoveTree.parsePath(rec.lastPath));
+    final path = _ob.path.isNotEmpty ? _ob.path : (rec?.lastPath ?? '');
+    _current = tree.nodeAt(MoveTree.parsePath(path));
+    _snapshotPath = _current.path;
     _orientation = rec?.mySide == 'black' ? Side.black : Side.white;
     _autoOpening = Openings.instance.lookup(tree.mainline)?.name;
     _siblings = siblings;
+    _folderLabel = folderLabel;
     _board = ChessboardController(game: _gameData());
-    if (_analysis) _enterAnalysisSnapshot();
-    _engineOn = _settings.engineEnabled && (widget.engineOn ?? _settings.engineOnOpen);
+    _engineOn = _settings.engineEnabled && (GameScreen.engineOnSession ?? _settings.engineOnOpen);
     setState(() => _loading = false);
     if (_engineOn) _startEngine();
     _scrollToCurrent();
+  }
+
+  MoveTree _parse(String movetext, String fen) {
+    try {
+      return MoveTree.fromPgn(movetext, fen: fen);
+    } catch (_) {
+      return MoveTree.fromFen(null);
+    }
   }
 
   // ------------------------------------------------------------ tabuleiro
@@ -177,13 +203,13 @@ class _GameScreenState extends State<GameScreen> {
     setState(() => _current = node);
     _board?.updatePosition(_gameData(), animate: animate, resetPremove: true);
     if (_engineOn) _engine.analyze(node.position, owner: this);
-    _schedulePathSave();
+    _persistBoard();
     _scrollToCurrent();
   }
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
     final before = _current.children.length;
-    final node = _tree.play(_current, move, draft: _analysis && !_isFreeBoard);
+    final node = _tree.play(_current, move, draft: _analysis && !_isDraftBoard);
     final created = _current.children.length != before;
     setState(() => _current = node);
     _board?.updatePosition(_gameData(), animate: viaDragAndDrop != true);
@@ -195,13 +221,11 @@ class _GameScreenState extends State<GameScreen> {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
             duration: const Duration(milliseconds: 1500),
-            content: Text(_isFreeBoard || _mode == GameMode.analysis
-                ? 'Nova variante (rascunho)'
-                : 'Nova variante salva na partida'),
+            content: Text(_isDraftBoard || _analysis ? 'Nova variante (rascunho)' : 'Nova variante salva na partida'),
           ));
       }
     }
-    _schedulePathSave();
+    _persistBoard();
     _scrollToCurrent();
   }
 
@@ -240,12 +264,14 @@ class _GameScreenState extends State<GameScreen> {
 
   /// Chamado sempre que a árvore muda.
   void _changed() {
-    if (_isFreeBoard) {
+    if (_isDraftBoard) {
       setState(() {});
+      _persistBoard();
       return;
     }
-    if (_mode == GameMode.analysis) {
+    if (_analysis) {
       setState(() => _draftDirty = true);
+      _persistBoard();
       return;
     }
     _dirty = true;
@@ -287,27 +313,34 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  void _schedulePathSave() {
-    _pathTimer?.cancel();
-    _pathTimer = Timer(const Duration(seconds: 1), _savePath);
-  }
+  /// Guarda o estado do tabuleiro (para reabrir igual, mesmo se o app fechar).
+  void _persistBoard({bool now = false}) {
+    _ob.path = MoveTree.formatPath(_current.path);
+    _ob.mode = _mode == GameMode.edit ? 'edit' : 'analysis';
+    if (_isDraftBoard) {
+      _ob.movetext = _tree.toMovetext();
+      _ob.startFen = _tree.customStart ? _tree.root.position.fen : '';
+    } else {
+      _ob.movetext = _analysis && _draftDirty ? _tree.toMovetext() : '';
+    }
+    _boardTimer?.cancel();
+    void write() {
+      final rec = _record;
+      if (rec != null && !_analysis && rec.lastPath != _ob.path) {
+        rec.lastPath = _ob.path;
+        _db.updateGame(rec, touch: false);
+      }
+      widget.host.saveBoard(_ob);
+    }
 
-  void _savePath() {
-    final rec = _record;
-    if (rec == null || _mode == GameMode.analysis) return;
-    final path = MoveTree.formatPath(_current.path);
-    if (path == rec.lastPath) return;
-    rec.lastPath = path;
-    _db.updateGame(rec, touch: false);
+    if (now) {
+      write();
+    } else {
+      _boardTimer = Timer(const Duration(milliseconds: 600), write);
+    }
   }
 
   // ------------------------------------------------------------- modos
-
-  void _enterAnalysisSnapshot() {
-    _snapshot = _tree.toMovetext();
-    _snapshotPath = _current.path;
-    _draftDirty = false;
-  }
 
   Future<void> _setMode(GameMode m) async {
     if (m == _mode) return;
@@ -315,8 +348,11 @@ class _GameScreenState extends State<GameScreen> {
       await _saveNow();
       setState(() {
         _mode = GameMode.analysis;
-        _enterAnalysisSnapshot();
+        _snapshot = _tree.toMovetext();
+        _snapshotPath = _current.path;
+        _draftDirty = false;
       });
+      _persistBoard();
       return;
     }
     // voltando para Editar
@@ -324,12 +360,13 @@ class _GameScreenState extends State<GameScreen> {
       final choice = await _askDraft();
       if (choice == null) return;
       if (choice == 'save') {
-        _saveDraft(stayInAnalysis: false);
+        _saveDraft(quiet: true);
       } else {
         _discardDraft();
       }
     }
     setState(() => _mode = GameMode.edit);
+    _persistBoard();
   }
 
   Future<String?> _askDraft() => showDialog<String>(
@@ -348,32 +385,32 @@ class _GameScreenState extends State<GameScreen> {
         ),
       );
 
-  void _saveDraft({bool stayInAnalysis = true}) {
+  void _saveDraft({bool quiet = false}) {
     _tree.clearDraft();
     _dirty = true;
     _saveNow();
     setState(() {
-      if (stayInAnalysis) {
-        _enterAnalysisSnapshot();
-      } else {
-        _draftDirty = false;
-      }
+      _snapshot = _tree.toMovetext();
+      _snapshotPath = _current.path;
+      _draftDirty = false;
     });
-    toast(context, 'Análise salva na partida.');
+    _persistBoard();
+    if (!quiet) toast(context, 'Análise salva na partida.');
   }
 
   void _discardDraft() {
-    final tree = MoveTree.fromPgn(_snapshot, fen: _record?.startFen);
+    final tree = _parse(_snapshot, _record?.startFen ?? '');
     _tree = tree;
     _current = tree.nodeAt(_snapshotPath);
     _draftDirty = false;
     _board?.updatePosition(_gameData(), animate: false, resetPremove: true);
     if (_engineOn) _engine.analyze(_current.position, owner: this);
     setState(() {});
+    _persistBoard();
   }
 
   Future<bool> _confirmLeave() async {
-    if (!_draftDirty || _mode != GameMode.analysis) return true;
+    if (!_draftDirty || !_analysis) return true;
     final choice = await _askDraft();
     if (choice == null) return false;
     if (choice == 'save') {
@@ -382,6 +419,7 @@ class _GameScreenState extends State<GameScreen> {
       await _saveNow();
     }
     _draftDirty = false;
+    _ob.movetext = '';
     return true;
   }
 
@@ -398,6 +436,7 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     setState(() => _engineOn = !_engineOn);
+    GameScreen.engineOnSession = _engineOn;
     if (_engineOn) {
       _startEngine();
     } else {
@@ -429,6 +468,7 @@ class _GameScreenState extends State<GameScreen> {
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -512,7 +552,7 @@ class _GameScreenState extends State<GameScreen> {
       _goTo(parent);
       toast(
         context,
-        _isFreeBoard || _mode == GameMode.analysis
+        _isDraftBoard || _analysis
             ? 'Jogue o lance alternativo: ele vira uma variante de ${node.san} (rascunho).'
             : 'Jogue o lance alternativo: ele vira uma variante de ${node.san} e é salvo na partida.',
       );
@@ -576,6 +616,8 @@ class _GameScreenState extends State<GameScreen> {
         if (!mounted) return;
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: rec)));
         setState(() {});
+      case 'comment':
+        await _editComment(_current);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: _currentPgn()));
         if (mounted) toast(context, 'PGN copiado.');
@@ -601,10 +643,10 @@ class _GameScreenState extends State<GameScreen> {
         if (await confirm(context, 'Excluir partida?', '${rec.title} será apagada deste celular.')) {
           _dirty = false;
           await _db.deleteGame(rec.id!);
-          if (mounted) Navigator.of(context).pop();
+          await widget.host.closeBoard(_ob);
         }
-      case 'saveFree':
-        await _saveFreeBoard();
+      case 'saveDraft':
+        await _saveDraftBoard();
     }
   }
 
@@ -618,7 +660,8 @@ class _GameScreenState extends State<GameScreen> {
     return _tree.toPgnGame(headers).makePgn();
   }
 
-  Future<void> _saveFreeBoard() async {
+  /// Rascunho → partida salva na biblioteca.
+  Future<void> _saveDraftBoard() async {
     final choice = await pickFolder(context, title: 'Salvar na biblioteca em…');
     if (choice == null || !mounted) return;
     final g = await createGame(choice.id, fen: _tree.customStart ? _tree.root.position.fen : '');
@@ -626,23 +669,10 @@ class _GameScreenState extends State<GameScreen> {
     _applyTreeToRecord(g);
     await _db.updateGame(g);
     if (!mounted) return;
-    final info = GameInfoScreen(game: g, openGameAfter: true);
-    if (widget.embedded) {
-      // limpa o tabuleiro livre e abre a partida salva na Biblioteca
-      _resetFreeBoard();
-      HomeShell.openInLibrary(context, info);
-    } else {
-      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => info));
-    }
-  }
-
-  void _resetFreeBoard() {
-    setState(() {
-      _tree = MoveTree.fromFen(null);
-      _current = _tree.root;
-    });
-    _board?.updatePosition(_gameData(), animate: false, resetPremove: true);
-    if (_engineOn) _engine.analyze(_current.position, owner: this);
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: g)));
+    if (!mounted) return;
+    toast(context, 'Partida salva na biblioteca.');
+    await widget.host.showGame(_ob, g.id!, mode: GameMode.edit);
   }
 
   Future<void> _openSibling(int offset) async {
@@ -653,17 +683,8 @@ class _GameScreenState extends State<GameScreen> {
     if (i < 0 || j < 0 || j >= _siblings.length) return;
     if (!await _confirmLeave()) return;
     if (_dirty) await _saveNow();
-    if (!mounted) return;
-    await Navigator.of(context).pushReplacement(PageRouteBuilder(
-      pageBuilder: (_, __, ___) => GameScreen(
-        gameId: _siblings[j].id,
-        siblingIds: _siblings.map((g) => g.id!).toList(),
-        initialMode: _mode,
-        engineOn: _engineOn,
-      ),
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-    ));
+    _ob.siblingIds = _siblings.map((g) => g.id!).toList();
+    await widget.host.showGame(_ob, _siblings[j].id!, mode: _mode);
   }
 
   // -------------------------------------------------------------- build
@@ -671,46 +692,47 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading || _board == null) {
-      return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
-    }
-    return PopScope(
-      canPop: !(_draftDirty && _mode == GameMode.analysis),
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        final nav = Navigator.of(context);
-        if (await _confirmLeave() && mounted) nav.pop();
-      },
-      child: Scaffold(
-        appBar: _appBar(),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              if (!_isFreeBoard) _modeBar(),
-              if (_mode == GameMode.analysis && !_isFreeBoard) _draftBanner(),
-              if (_isFreeBoard) _freeBanner(),
-              if (_engineOn) _enginePanel(),
-              _boardArea(),
-              if (_siblings.length > 1) _siblingStrip(),
-              Expanded(
-                child: _explorerOn
-                    ? Column(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
-                          ),
-                          Container(height: 1, color: AppColors.border),
-                          Expanded(flex: 2, child: _movesView()),
-                        ],
-                      )
-                    : _movesView(),
-              ),
-              _bottomBar(),
-            ],
-          ),
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(icon: const Icon(Icons.menu), onPressed: widget.host.openDrawer),
         ),
-      ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    return Scaffold(
+      appBar: _appBar(),
+      body: LayoutBuilder(builder: (context, c) {
+        const stripH = 44.0;
+        const bottomH = 52.0;
+        final engineLines = _engineOn ? (_engineExpanded ? _settings.multiPv : 1) : 0;
+        final engineH = _engineOn ? 36.0 + 26.0 * engineLines : 0.0;
+        final minRest = _explorerOn ? 220.0 : 120.0;
+        final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
+        final available = c.maxHeight - stripH - bottomH - engineH - minRest;
+        final boardSize = math.max(160.0, math.min(c.maxWidth - evalBar, available));
+        return Column(
+          children: [
+            SizedBox(height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
+            if (_engineOn) _enginePanel(),
+            _boardArea(boardSize, evalBar),
+            Expanded(
+              child: _explorerOn
+                  ? Column(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
+                        ),
+                        Container(height: 1, color: AppColors.border),
+                        Expanded(flex: 2, child: _movesView()),
+                      ],
+                    )
+                  : _movesView(),
+            ),
+            SizedBox(height: bottomH, child: _bottomBar()),
+          ],
+        );
+      }),
     );
   }
 
@@ -734,39 +756,71 @@ class _GameScreenState extends State<GameScreen> {
 
   PreferredSizeWidget _appBar() {
     final rec = _record;
-    String subtitle = '';
+    String subtitle;
     if (rec != null) {
       final parts = <String>[
-        if (rec.event.isNotEmpty) rec.event,
-        if (rec.round.isNotEmpty) 'Rodada ${rec.round}',
+        if (_folderLabel.isNotEmpty) _folderLabel,
+        if (rec.round.isNotEmpty) 'R${rec.round}',
         displayResult(rec.result),
       ];
       subtitle = parts.join(' · ');
+    } else {
+      subtitle = 'Rascunho · não está na biblioteca';
     }
+    final i = rec == null ? -1 : _siblings.indexWhere((g) => g.id == rec.id);
+    final hasSiblings = _siblings.length > 1 && i >= 0;
     return AppBar(
-      automaticallyImplyLeading: !widget.embedded,
-      titleSpacing: widget.embedded ? 16 : 0,
+      titleSpacing: 0,
+      leading: IconButton(
+        tooltip: 'Tabuleiros abertos',
+        onPressed: widget.host.openDrawer,
+        icon: Badge(
+          isLabelVisible: widget.host.openBoardCount > 1,
+          label: Text('${widget.host.openBoardCount}'),
+          backgroundColor: AppColors.accent,
+          child: const Icon(Icons.menu),
+        ),
+      ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rec?.title ?? 'Tabuleiro livre', maxLines: 1, overflow: TextOverflow.ellipsis,
+          Text(rec?.title ?? 'Rascunho', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16)),
-          if (subtitle.isNotEmpty)
-            Text(subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
+          Text(subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
         ],
       ),
       actions: [
+        if (hasSiblings) ...[
+          IconButton(
+            tooltip: 'Partida anterior da pasta',
+            visualDensity: VisualDensity.compact,
+            onPressed: i > 0 ? () => _openSibling(-1) : null,
+            icon: const Icon(Icons.skip_previous_outlined),
+          ),
+          IconButton(
+            tooltip: 'Próxima partida da pasta',
+            visualDensity: VisualDensity.compact,
+            onPressed: i < _siblings.length - 1 ? () => _openSibling(1) : null,
+            icon: const Icon(Icons.skip_next_outlined),
+          ),
+        ],
         if (rec != null)
-          IconButton(tooltip: 'Informações da partida', icon: const Icon(Icons.info_outline), onPressed: () => _menu('info')),
+          IconButton(
+            tooltip: 'Informações da partida',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => _menu('info'),
+          ),
         PopupMenuButton<String>(
           tooltip: 'Mais opções',
           onSelected: _menu,
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'flip', child: Text('Virar tabuleiro')),
-            if (_isFreeBoard) const PopupMenuItem(value: 'saveFree', child: Text('Salvar na biblioteca')),
+            const PopupMenuItem(value: 'comment', child: Text('Comentar lance')),
+            if (_isDraftBoard) const PopupMenuItem(value: 'saveDraft', child: Text('Salvar na biblioteca')),
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
             const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
             if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
@@ -778,8 +832,7 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _modeBar() {
-    final edit = _mode == GameMode.edit;
+  Widget _modeStrip() {
     Widget seg(GameMode m, IconData icon, String label, Color color, Color fg) {
       final active = _mode == m;
       return Material(
@@ -789,16 +842,15 @@ class _GameScreenState extends State<GameScreen> {
           borderRadius: BorderRadius.circular(4),
           onTap: () => _setMode(m),
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: active ? fg : AppColors.text),
-                const SizedBox(width: 6),
+                Icon(icon, size: 15, color: active ? fg : AppColors.text),
+                const SizedBox(width: 5),
                 Text(label,
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700, color: active ? fg : AppColors.text)),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? fg : AppColors.text)),
               ],
             ),
           ),
@@ -806,104 +858,79 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
-    String status;
-    Color statusColor;
-    if (edit) {
-      status = _saving || _dirty ? 'Salvando…' : 'Salvo automaticamente';
-      statusColor = AppColors.good;
+    Widget right;
+    if (_mode == GameMode.edit) {
+      final saving = _saving || _dirty;
+      right = Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        if (!saving) const Icon(Icons.check, size: 15, color: AppColors.good),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(saving ? 'Salvando…' : 'Salvo',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.good)),
+        ),
+      ]);
+    } else if (_draftDirty) {
+      right = Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        TextButton(
+          onPressed: _discardDraft,
+          style: TextButton.styleFrom(
+            foregroundColor: const Color(0xFFF0D6A8),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          child: const Text('Descartar', style: TextStyle(fontSize: 12)),
+        ),
+        const SizedBox(width: 2),
+        FilledButton(
+          onPressed: () => _saveDraft(),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.analysis,
+            foregroundColor: AppColors.background,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          ),
+          child: const Text('Salvar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+      ]);
     } else {
-      final n = _countDraft();
-      status = _draftDirty ? (n > 0 ? '$n lance${n == 1 ? '' : 's'} novo${n == 1 ? '' : 's'}' : 'Alterado') : 'Nada alterado';
-      statusColor = AppColors.analysis;
+      right = const Text('Rascunho: não altera a partida',
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppColors.analysis));
     }
 
     return Container(
-      height: 48,
-      color: AppColors.strip,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      color: _analysis && _draftDirty ? AppColors.analysisBg : AppColors.strip,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(6)),
             child: Row(children: [
               seg(GameMode.edit, Icons.edit_outlined, 'Editar', AppColors.good, Colors.white),
               seg(GameMode.analysis, Icons.search, 'Analisar', AppColors.analysis, AppColors.background),
             ]),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (edit && !_saving && !_dirty) Icon(Icons.check, size: 15, color: statusColor),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(status,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: statusColor)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  int _countDraft() {
-    int walk(MoveNode n) => (n.draft ? 1 : 0) + n.children.fold(0, (s, c) => s + walk(c));
-    return walk(_tree.root);
-  }
-
-  Widget _draftBanner() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-      decoration: const BoxDecoration(
-        color: AppColors.analysisBg,
-        border: Border.symmetric(horizontal: BorderSide(color: AppColors.analysisBorder)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 18, color: Color(0xFFE8A33A)),
           const SizedBox(width: 8),
-          const Expanded(
-            child: Text('Rascunho: nada aqui altera a partida salva.',
-                style: TextStyle(fontSize: 12, color: Color(0xFFF0D6A8))),
-          ),
-          if (_draftDirty) ...[
-            TextButton(
-              onPressed: _discardDraft,
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFF0D6A8), visualDensity: VisualDensity.compact),
-              child: const Text('Descartar', style: TextStyle(fontSize: 12)),
-            ),
-            OutlinedButton(
-              onPressed: () => _saveDraft(),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.analysisLight,
-                side: const BorderSide(color: Color(0xFFE8A33A)),
-                visualDensity: VisualDensity.compact,
-              ),
-              child: const Text('Salvar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
-          ],
+          Expanded(child: Align(alignment: Alignment.centerRight, child: right)),
         ],
       ),
     );
   }
 
-  Widget _freeBanner() {
+  Widget _draftStrip() {
     return Container(
-      height: 44,
       color: AppColors.strip,
       padding: const EdgeInsets.only(left: 12, right: 4),
       child: Row(
         children: [
+          const Icon(Icons.edit_note, size: 18, color: AppColors.textMuted),
+          const SizedBox(width: 6),
           const Expanded(
-            child: Text('Tabuleiro livre — nada é salvo até você pedir.',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            child: Text('Rascunho não salvo',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
           TextButton.icon(
-            onPressed: _saveFreeBoard,
+            onPressed: _saveDraftBoard,
             icon: const Icon(Icons.save_alt, size: 18),
             label: const Text('Salvar na biblioteca'),
           ),
@@ -923,101 +950,111 @@ class _GameScreenState extends State<GameScreen> {
                 ? 'Fim de jogo'
                 : '${_engine.engineName} · prof. ${_engine.depth}/${_settings.infinite ? '∞' : kDepthLimit}'
                     '${_engine.nps > 0 ? ' · ${(_engine.nps / 1000).round()} kn/s' : ''}';
-    final compact = _mode == GameMode.edit && !_isFreeBoard;
-    final lines = compact ? _engine.lines.take(1) : _engine.lines;
+    final count = _engineExpanded ? _settings.multiPv : 1;
+    final lines = _engine.lines.take(count).toList();
     return Container(
       color: AppColors.surface,
       child: Column(
         children: [
-          InkWell(
-            onTap: _openEngineSettings,
-            child: SizedBox(
-              height: 36,
-              child: Row(
-                children: [
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 58,
-                    child: Text(eval,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textStrong)),
+          SizedBox(
+            height: 36,
+            child: Row(
+              children: [
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 58,
+                  child: Text(eval,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textStrong)),
+                ),
+                Expanded(
+                  child: Text(status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: _engine.error != null ? AppColors.loss : AppColors.textMuted)),
+                ),
+                if (_settings.multiPv > 1)
+                  IconButton(
+                    tooltip: _engineExpanded ? 'Mostrar só a melhor linha' : 'Mostrar todas as linhas',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 20,
+                    onPressed: () => setState(() => _engineExpanded = !_engineExpanded),
+                    icon: Icon(_engineExpanded ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
                   ),
-                  Expanded(
-                    child: Text(status,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 12, color: _engine.error != null ? AppColors.loss : AppColors.textMuted)),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Icon(Icons.tune, size: 18, color: AppColors.textMuted),
-                  ),
-                ],
-              ),
+                IconButton(
+                  tooltip: 'Configurar Stockfish',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  onPressed: _openEngineSettings,
+                  icon: const Icon(Icons.tune, color: AppColors.textMuted),
+                ),
+              ],
             ),
           ),
-          for (final l in lines)
-            InkWell(
-              onTap: () => _playEngineLine(l),
-              child: Container(
-                height: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF2F2D2B)))),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 50,
-                      child: Text(l.evalText,
-                          style: const TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textStrong)),
-                    ),
-                    Expanded(
-                      child: Text(l.pvText(),
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
-                    ),
-                  ],
-                ),
-              ),
+          for (var k = 0; k < count; k++)
+            SizedBox(
+              height: 26,
+              child: k < lines.length
+                  ? InkWell(
+                      onTap: () => _playEngineLine(lines[k]),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF2F2D2B)))),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 50,
+                              child: Text(lines[k].evalText,
+                                  style: const TextStyle(
+                                      fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textStrong)),
+                            ),
+                            Expanded(
+                              child: Text(lines[k].pvText(),
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : const SizedBox(),
             ),
         ],
       ),
     );
   }
 
-  Widget _boardArea() {
-    return LayoutBuilder(builder: (context, constraints) {
-      final showBar = _engineOn && _settings.showEvalBar;
-      final width = constraints.maxWidth - (showBar ? 10 : 0);
-      final best = _engine.best;
-      final shapes = <Shape>{};
-      if (_engineOn && _settings.showArrow && best != null && identical(best.startPosition, _current.position)) {
-        final m = best.firstMove;
-        if (m is NormalMove) {
-          shapes.add(Arrow(color: const Color(0xAA15781B), orig: m.from, dest: m.to));
-        }
+  Widget _boardArea(double size, double evalBar) {
+    final best = _engine.best;
+    final shapes = <Shape>{};
+    if (_engineOn && _settings.showArrow && best != null && identical(best.startPosition, _current.position)) {
+      final m = best.firstMove;
+      if (m is NormalMove) {
+        shapes.add(Arrow(color: const Color(0xAA15781B), orig: m.from, dest: m.to));
       }
-      final board = Chessboard(
-        size: width,
-        controller: _board!,
-        orientation: _orientation,
-        onMove: _onMove,
-        shapes: shapes,
-        settings: ChessboardSettings(
-          colorScheme: _settings.boardTheme,
-          pieceAssets: _settings.pieceSet.assets,
-          enableCoordinates: _settings.showCoordinates,
-          enablePremoves: false,
-        ),
-      );
-      if (!showBar) return board;
+    }
+    final board = Chessboard(
+      size: size,
+      controller: _board!,
+      orientation: _orientation,
+      onMove: _onMove,
+      shapes: shapes,
+      settings: ChessboardSettings(
+        colorScheme: _settings.boardTheme,
+        pieceAssets: _settings.pieceSet.assets,
+        enableCoordinates: _settings.showCoordinates,
+        enablePremoves: false,
+      ),
+    );
+    Widget content = board;
+    if (evalBar > 0) {
       final v = best?.barValue ?? 0;
       final whiteShare = (v + 1) / 2;
       final whiteOnBottom = _orientation == Side.white;
-      return Row(
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 10,
-            height: width,
+            width: evalBar,
+            height: size,
             child: Column(
               children: [
                 Expanded(
@@ -1034,66 +1071,8 @@ class _GameScreenState extends State<GameScreen> {
           board,
         ],
       );
-    });
-  }
-
-  Widget _siblingStrip() {
-    final rec = _record!;
-    final i = _siblings.indexWhere((g) => g.id == rec.id);
-    String label(GameRecord g) {
-      final opp = g.mySide == 'white'
-          ? g.blackLabel
-          : g.mySide == 'black'
-              ? g.whiteLabel
-              : g.title;
-      return g.round.isNotEmpty ? 'R${g.round} · $opp' : opp;
     }
-
-    final prev = i > 0 ? _siblings[i - 1] : null;
-    final next = i >= 0 && i < _siblings.length - 1 ? _siblings[i + 1] : null;
-    return Container(
-      height: 36,
-      color: AppColors.strip,
-      child: Row(
-        children: [
-          Expanded(
-            child: prev == null
-                ? const SizedBox()
-                : InkWell(
-                    onTap: () => _openSibling(-1),
-                    child: Row(children: [
-                      const Icon(Icons.chevron_left, size: 18, color: AppColors.textMuted),
-                      Flexible(
-                        child: Text(label(prev),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                      ),
-                    ]),
-                  ),
-          ),
-          Text(i >= 0 ? '${i + 1} de ${_siblings.length}' : '',
-              style: const TextStyle(fontSize: 12, color: AppColors.textFaint)),
-          Expanded(
-            child: next == null
-                ? const SizedBox()
-                : InkWell(
-                    onTap: () => _openSibling(1),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                      Flexible(
-                        child: Text(label(next),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                      ),
-                      const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
-                    ]),
-                  ),
-          ),
-        ],
-      ),
-    );
+    return Container(color: AppColors.background, alignment: Alignment.center, child: content);
   }
 
   Widget _bottomBar() {
@@ -1105,7 +1084,6 @@ class _GameScreenState extends State<GameScreen> {
           ),
         );
     return Container(
-      height: 52,
       decoration: const BoxDecoration(
         color: AppColors.strip,
         border: Border(top: BorderSide(color: AppColors.divider)),

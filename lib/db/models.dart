@@ -236,3 +236,60 @@ class GameRecord {
 
   GameRecord copy() => GameRecord.fromMap(toMap());
 }
+
+/// Um tabuleiro aberto na aba Tabuleiro: uma partida salva ou um rascunho.
+class OpenBoard {
+  OpenBoard({
+    this.id,
+    this.gameId,
+    this.movetext = '',
+    this.startFen = '',
+    this.path = '',
+    this.mode = 'analysis',
+    this.siblingIds = const [],
+    int? openedAt,
+  }) : openedAt = openedAt ?? DateTime.now().millisecondsSinceEpoch;
+
+  int? id;
+
+  /// Partida salva (nulo = rascunho que não está na biblioteca).
+  int? gameId;
+
+  /// Lances do rascunho; numa partida salva, a análise ainda não salva (ou vazio).
+  String movetext;
+  String startFen;
+  String path;
+
+  /// 'edit' ou 'analysis'.
+  String mode;
+  List<int> siblingIds;
+  int openedAt;
+
+  bool get isDraft => gameId == null;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'game_id': gameId,
+        'movetext': movetext,
+        'start_fen': startFen,
+        'path': path,
+        'mode': mode,
+        'sibling_ids': siblingIds.join(','),
+        'opened_at': openedAt,
+      };
+
+  factory OpenBoard.fromMap(Map<String, Object?> m) => OpenBoard(
+        id: m['id'] as int?,
+        gameId: m['game_id'] as int?,
+        movetext: (m['movetext'] as String?) ?? '',
+        startFen: (m['start_fen'] as String?) ?? '',
+        path: (m['path'] as String?) ?? '',
+        mode: (m['mode'] as String?) ?? 'analysis',
+        siblingIds: ((m['sibling_ids'] as String?) ?? '')
+            .split(',')
+            .map(int.tryParse)
+            .whereType<int>()
+            .toList(),
+        openedAt: m['opened_at'] as int?,
+      );
+}

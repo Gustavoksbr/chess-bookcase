@@ -9,7 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'add_game_screen.dart';
 import 'folder_info_screen.dart';
-import 'game_screen.dart';
+import '../main.dart';
 
 class FolderScreen extends StatefulWidget {
   const FolderScreen({super.key, required this.folderId});
@@ -53,11 +53,8 @@ class _FolderScreenState extends State<FolderScreen> {
     });
   }
 
-  Future<void> _openGame(GameRecord g) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => GameScreen(gameId: g.id, siblingIds: _games.map((e) => e.id!).toList()),
-    ));
-    _load();
+  void _openGame(GameRecord g) {
+    HomeShell.openGame(context, g.id!, siblings: _games.map((e) => e.id!).toList());
   }
 
   Future<void> _openFolder(Folder f) async {

@@ -244,6 +244,30 @@ class MoveTree {
     walk(root);
   }
 
+  /// Marca como rascunho os lances que não existem em [saved] (usado ao
+  /// restaurar uma análise não salva).
+  void markDraftAgainst(MoveTree saved) {
+    void walk(MoveNode mine, MoveNode? theirs) {
+      for (final c in mine.children) {
+        MoveNode? match;
+        if (theirs != null) {
+          for (final t in theirs.children) {
+            if (t.uci == c.uci) {
+              match = t;
+              break;
+            }
+          }
+        }
+        if (match == null) {
+          c.draft = true;
+        }
+        walk(c, match);
+      }
+    }
+
+    walk(root, saved.root);
+  }
+
   List<MoveNode> get mainline {
     final out = <MoveNode>[];
     var n = root;

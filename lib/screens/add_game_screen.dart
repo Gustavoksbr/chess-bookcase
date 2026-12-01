@@ -12,7 +12,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'folder_screen.dart';
 import 'game_info_screen.dart';
-import 'game_screen.dart';
+import '../main.dart';
+import 'game_screen.dart' show GameMode;
 import 'import_online_screen.dart';
 
 class AddGameScreen extends StatefulWidget {
@@ -48,7 +49,8 @@ class _AddGameScreenState extends State<AddGameScreen> {
   Future<void> _openNewGame({String fen = ''}) async {
     final g = await createGame(widget.folderId, fen: fen);
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GameScreen(gameId: g.id)));
+    HomeShell.openGame(context, g.id!, mode: GameMode.edit);
+    Navigator.of(context).pop();
   }
 
   Future<void> _fromFen() async {

@@ -9,7 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'add_game_screen.dart';
 import 'folder_screen.dart';
-import 'game_screen.dart';
+import '../main.dart';
 
 /// Tela inicial: pastas da raiz, partidas recentes e busca.
 class LibraryScreen extends StatefulWidget {
@@ -78,11 +78,8 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() => _results = r);
   }
 
-  Future<void> _openGame(GameRecord g, {List<GameRecord>? siblings}) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => GameScreen(gameId: g.id, siblingIds: siblings?.map((e) => e.id!).toList()),
-    ));
-    reload();
+  void _openGame(GameRecord g, {List<GameRecord>? siblings}) {
+    HomeShell.openGame(context, g.id!, siblings: siblings?.map((e) => e.id!).toList() ?? const []);
   }
 
   Future<void> _openFolder(Folder f) async {
