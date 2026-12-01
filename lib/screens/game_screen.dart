@@ -16,6 +16,7 @@ import '../main.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/explorer_panel.dart';
 import '../widgets/move_list.dart';
 import 'engine_settings_screen.dart';
 import 'game_info_screen.dart';
@@ -63,6 +64,7 @@ class _GameScreenState extends State<GameScreen> {
   Side _orientation = Side.white;
   bool _loading = true;
   bool _engineOn = false;
+  bool _explorerOn = false;
 
   // salvamento automático (modo Editar)
   Timer? _saveTimer;
@@ -691,25 +693,40 @@ class _GameScreenState extends State<GameScreen> {
               _boardArea(),
               if (_siblings.length > 1) _siblingStrip(),
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  color: AppColors.surface,
-                  child: SingleChildScrollView(
-                    controller: _movesScroll,
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
-                    child: MoveList(
-                      tree: _tree,
-                      current: _current,
-                      currentKey: _currentKey,
-                      onTap: (n) => _goTo(n),
-                      onLongPress: _moveMenu,
-                    ),
-                  ),
-                ),
+                child: _explorerOn
+                    ? Column(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
+                          ),
+                          Container(height: 1, color: AppColors.border),
+                          Expanded(flex: 2, child: _movesView()),
+                        ],
+                      )
+                    : _movesView(),
               ),
               _bottomBar(),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _movesView() {
+    return Container(
+      width: double.infinity,
+      color: AppColors.surface,
+      child: SingleChildScrollView(
+        controller: _movesScroll,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+        child: MoveList(
+          tree: _tree,
+          current: _current,
+          currentKey: _currentKey,
+          onTap: (n) => _goTo(n),
+          onLongPress: _moveMenu,
         ),
       ),
     );
@@ -1097,8 +1114,10 @@ class _GameScreenState extends State<GameScreen> {
         children: [
           btn(Icons.memory, _engineOn ? 'Desligar Stockfish' : 'Ligar Stockfish', _toggleEngine,
               color: _engineOn ? AppColors.accent : null),
+          btn(Icons.menu_book_outlined, _explorerOn ? 'Fechar explorador' : 'Explorador (mestres e tablebase)',
+              () => setState(() => _explorerOn = !_explorerOn),
+              color: _explorerOn ? AppColors.accent : null),
           btn(Icons.swap_vert, 'Virar tabuleiro', () => _menu('flip')),
-          btn(Icons.mode_comment_outlined, 'Comentar lance', () => _editComment(_current)),
           btn(Icons.first_page, 'Início', _current.isRoot ? null : _first),
           btn(Icons.chevron_left, 'Lance anterior', _current.isRoot ? null : _prev),
           btn(Icons.chevron_right, 'Próximo lance', _current.mainChild == null ? null : _next),

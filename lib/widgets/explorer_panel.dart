@@ -1,0 +1,460 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../theme.dart';
+
+enum ExplorerTab { masters, tablebase }
+
+/// Painel com o banco de partidas de mestres e a tablebase do Lichess
+/// (consultados pela internet, sem login).
+class ExplorerPanel extends StatefulWidget {
+  const ExplorerPanel({super.key, required this.position, required this.onMove});
+  final Position position;
+  final ValueChanged<Move> onMove;
+
+  @override
+  State<ExplorerPanel> createState() => _ExplorerPanelState();
+}
+
+class _ExplorerPanelState extends State<ExplorerPanel> {
+  static final _cache = <String, Map<String, dynamic>>{};
+  static final _client = http.Client();
+  static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+
+  ExplorerTab? _manualTab;
+  Map<String, dynamic>? _data;
+  String? _error;
+  bool _loading = false;
+  Timer? _debounce;
+  int _request = 0;
+
+  int get _pieces => widget.position.board.occupied.size;
+  bool get _tbAvailable => _pieces <= 7;
+  ExplorerTab get _tab =>
+      _manualTab == ExplorerTab.tablebase && !_tbAvailable ? ExplorerTab.masters : (_manualTab ?? (_tbAvailable ? ExplorerTab.tablebase : ExplorerTab.masters));
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(ExplorerPanel old) {
+    super.didUpdateWidget(old);
+    if (old.position.fen != widget.position.fen) _load();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Uri _uri() {
+    final fen = widget.position.fen;
+    return _tab == ExplorerTab.masters
+        ? Uri.https('explorer.lichess.ovh', '/masters', {'fen': fen, 'moves': '15', 'topGames': '0'})
+        : Uri.https('tablebase.lichess.ovh', '/standard', {'fen': fen});
+  }
+
+  void _load() {
+    _debounce?.cancel();
+    final uri = _uri();
+    final cached = _cache[uri.toString()];
+    if (cached != null) {
+      setState(() {
+        _data = cached;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _debounce = Timer(const Duration(milliseconds: 250), () => _fetch(uri));
+  }
+
+  Future<void> _fetch(Uri uri) async {
+    final id = ++_request;
+    try {
+      final res = await _client.get(uri, headers: {'User-Agent': _ua, 'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15));
+      if (id != _request || !mounted) return;
+      if (res.statusCode == 429) {
+        setState(() {
+          _error = 'O Lichess pediu para esperar um pouco. Tente de novo em 1 minuto.';
+          _loading = false;
+        });
+        return;
+      }
+      if (res.statusCode != 200) {
+        setState(() {
+          _error = 'Erro ${res.statusCode} ao consultar o Lichess.';
+          _loading = false;
+        });
+        return;
+      }
+      final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      _cache[uri.toString()] = json;
+      setState(() {
+        _data = json;
+        _loading = false;
+      });
+    } catch (_) {
+      if (id != _request || !mounted) return;
+      setState(() {
+        _error = 'Sem internet. O explorador e a tablebase precisam de conexão.';
+        _loading = false;
+      });
+    }
+  }
+
+  void _play(String san) {
+    final m = widget.position.parseSan(san);
+    if (m != null) widget.onMove(m);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.surface,
+      child: Column(
+        children: [
+          _tabs(),
+          Expanded(child: _body()),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    Widget tab(ExplorerTab t, String label, IconData icon, {bool enabled = true}) {
+      final active = _tab == t;
+      return Expanded(
+        child: InkWell(
+          onTap: !enabled
+              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('A tablebase só vale para posições com até 7 peças.')))
+              : () {
+                  setState(() => _manualTab = t);
+                  _load();
+                },
+          child: Container(
+            height: 40,
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: active ? AppColors.accent : AppColors.divider, width: 2)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: active ? AppColors.textStrong : (enabled ? AppColors.textMuted : AppColors.textFaint)),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? AppColors.textStrong : (enabled ? AppColors.textMuted : AppColors.textFaint),
+                    )),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      color: AppColors.strip,
+      child: Row(children: [
+        tab(ExplorerTab.masters, 'Mestres', Icons.menu_book_outlined),
+        tab(ExplorerTab.tablebase, 'Tablebase', Icons.grid_view, enabled: _tbAvailable),
+      ]),
+    );
+  }
+
+  Widget _body() {
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.wifi_off, color: AppColors.textMuted),
+            const SizedBox(height: 8),
+            Text(_error!, textAlign: TextAlign.center),
+            TextButton(onPressed: _load, child: const Text('Tentar de novo')),
+          ]),
+        ),
+      );
+    }
+    final data = _data;
+    if (data == null) return const Center(child: CircularProgressIndicator());
+    return Stack(
+      children: [
+        _tab == ExplorerTab.masters ? _masters(data) : _tablebase(data),
+        if (_loading) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2)),
+      ],
+    );
+  }
+
+  // --------------------------------------------------------------- mestres
+
+  Widget _masters(Map<String, dynamic> data) {
+    if (!data.containsKey('moves') || data.containsKey('category')) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final moves = (data['moves'] as List).cast<Map<String, dynamic>>();
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    final total = n(data['white']) + n(data['draws']) + n(data['black']);
+    final opening = data['opening'] as Map<String, dynamic>?;
+    if (total == 0) {
+      return ListView(children: [
+        if (opening != null) _openingHeader(opening),
+        const Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Nenhuma partida de mestre chegou a esta posição.', textAlign: TextAlign.center),
+        ),
+      ]);
+    }
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        if (opening != null) _openingHeader(opening),
+        _mastersRow('Lance', 'Partidas', null, header: true),
+        for (final m in moves)
+          _mastersRow(
+            m['san'] as String,
+            _fmtCount(n(m['white']) + n(m['draws']) + n(m['black'])),
+            (n(m['white']), n(m['draws']), n(m['black'])),
+            share: (n(m['white']) + n(m['draws']) + n(m['black'])) / total,
+            onTap: () => _play(m['san'] as String),
+          ),
+        _mastersRow('Σ', _fmtCount(total), (n(data['white']), n(data['draws']), n(data['black'])), share: 1, total: true),
+      ],
+    );
+  }
+
+  Widget _openingHeader(Map<String, dynamic> o) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Text('${o['eco'] ?? ''}  ${o['name'] ?? ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+      );
+
+  Widget _mastersRow(String move, String games, (int, int, int)? wdl,
+      {bool header = false, double? share, bool total = false, VoidCallback? onTap}) {
+    final style = TextStyle(
+      fontSize: header ? 12 : 14,
+      color: header ? AppColors.textMuted : AppColors.textStrong,
+      fontWeight: total || !header ? FontWeight.w600 : FontWeight.w500,
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: header ? 28 : 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: total ? const Color(0xFF263546) : null,
+          border: const Border(bottom: BorderSide(color: AppColors.divider)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(width: 56, child: Text(move, style: style)),
+            SizedBox(
+              width: 44,
+              child: Text(share == null ? '' : '${(share * 100).round()}%',
+                  textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ),
+            SizedBox(
+              width: 64,
+              child: Text(games,
+                  textAlign: TextAlign.right,
+                  style: header ? style : const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: wdl == null
+                  ? Text('Brancas / Empate / Pretas', style: style)
+                  : _WdlBar(white: wdl.$1, draws: wdl.$2, black: wdl.$3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _fmtCount(int n) {
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1).replaceAll('.', ',')} mi';
+    if (n >= 10000) return '${(n / 1000).round()} mil';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1).replaceAll('.', ',')} mil';
+    return '$n';
+  }
+
+  // ------------------------------------------------------------- tablebase
+
+  Widget _tablebase(Map<String, dynamic> data) {
+    if (!data.containsKey('category')) return const Center(child: CircularProgressIndicator());
+    final moves = (data['moves'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final cat = data['category'] as String? ?? 'unknown';
+    final white = widget.position.turn == Side.white;
+    final sideName = white ? 'Brancas' : 'Pretas';
+
+    String verdict;
+    Color verdictColor;
+    switch (cat) {
+      case 'win':
+      case 'syzygy-win':
+      case 'maybe-win':
+        verdict = '$sideName ganham';
+        verdictColor = AppColors.good;
+      case 'cursed-win':
+        verdict = '$sideName ganham, mas empata pela regra dos 50 lances';
+        verdictColor = AppColors.analysis;
+      case 'loss':
+      case 'syzygy-loss':
+      case 'maybe-loss':
+        verdict = '$sideName perdem';
+        verdictColor = AppColors.loss;
+      case 'blessed-loss':
+        verdict = '$sideName perdem, mas salvam pela regra dos 50 lances';
+        verdictColor = AppColors.analysis;
+      case 'draw':
+        verdict = 'Empate';
+        verdictColor = AppColors.textStrong;
+      default:
+        verdict = 'Resultado desconhecido';
+        verdictColor = AppColors.textMuted;
+    }
+    if (data['checkmate'] == true) verdict = 'Xeque-mate';
+    if (data['stalemate'] == true) verdict = 'Afogamento';
+    final dtm = data['dtm'];
+
+    // A categoria de cada lance é do ponto de vista do adversário.
+    final winning = moves.where((m) => _isLoss(m['category'])).toList();
+    final drawing = moves.where((m) => !_isLoss(m['category']) && !_isWin(m['category'])).toList();
+    final losing = moves.where((m) => _isWin(m['category'])).toList();
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: Row(children: [
+            Expanded(
+              child: Text(verdict,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: verdictColor)),
+            ),
+            if (dtm is num && dtm != 0)
+              Text('Mate em ${((dtm.abs() + 1) ~/ 2)}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ]),
+        ),
+        if (winning.isNotEmpty) ...[_tbHeader('Vencendo'), for (final m in winning) _tbRow(m)],
+        if (drawing.isNotEmpty) ...[_tbHeader('Empate'), for (final m in drawing) _tbRow(m)],
+        if (losing.isNotEmpty) ...[_tbHeader('Perdendo'), for (final m in losing) _tbRow(m)],
+        const Padding(
+          padding: EdgeInsets.all(12),
+          child: Text('Tablebases Syzygy (até 7 peças) via Lichess.',
+              style: TextStyle(fontSize: 11, color: AppColors.textFaint)),
+        ),
+      ],
+    );
+  }
+
+  static bool _isLoss(Object? c) => c == 'loss' || c == 'maybe-loss' || c == 'syzygy-loss' || c == 'blessed-loss';
+  static bool _isWin(Object? c) => c == 'win' || c == 'maybe-win' || c == 'syzygy-win' || c == 'cursed-win';
+
+  Widget _tbHeader(String label) => Container(
+        width: double.infinity,
+        color: const Color(0xFF3B4A2A),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textStrong)),
+      );
+
+  Widget _tbRow(Map<String, dynamic> m) {
+    final cat = m['category'];
+    String badge;
+    if (m['checkmate'] == true) {
+      badge = 'Xeque-mate';
+    } else if (m['stalemate'] == true) {
+      badge = 'Afogamento';
+    } else if (m['insufficient_material'] == true) {
+      badge = 'Mat. insuficiente';
+    } else if (!_isLoss(cat) && !_isWin(cat)) {
+      badge = 'Empate';
+    } else if (m['zeroing'] == true && _isLoss(cat)) {
+      badge = 'Zera';
+    } else {
+      final dtm = m['dtm'];
+      final dtz = m['dtz'];
+      badge = dtz is num ? 'DTZ ${dtz.abs()}' : (dtm is num ? 'DTM ${dtm.abs()}' : '?');
+    }
+    final badgeColor = _isLoss(cat)
+        ? AppColors.good
+        : _isWin(cat)
+            ? AppColors.surface2
+            : const Color(0xFF555555);
+    return InkWell(
+      onTap: () => _play(m['san'] as String),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
+        child: Row(children: [
+          Expanded(
+            child: Text(m['san'] as String,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(color: badgeColor, borderRadius: BorderRadius.circular(4)),
+            child: Text(badge, style: const TextStyle(fontSize: 12, color: Colors.white)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _WdlBar extends StatelessWidget {
+  const _WdlBar({required this.white, required this.draws, required this.black});
+  final int white;
+  final int draws;
+  final int black;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = white + draws + black;
+    if (total == 0) return const SizedBox();
+    int pct(int v) => (v * 100 / total).round();
+    Widget seg(int v, Color bg, Color fg) {
+      final p = pct(v);
+      if (v == 0) return const SizedBox.shrink();
+      return Expanded(
+        flex: (v * 1000 ~/ total).clamp(1, 1000),
+        child: Container(
+          height: 22,
+          alignment: Alignment.center,
+          color: bg,
+          child: p >= 12
+              ? Text('$p%', style: TextStyle(fontSize: 11, color: fg, fontWeight: FontWeight.w600))
+              : null,
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Row(children: [
+        seg(white, const Color(0xFFE6E6E6), const Color(0xFF222222)),
+        seg(draws, const Color(0xFF777777), Colors.white),
+        seg(black, const Color(0xFF2A2A2A), Colors.white),
+      ]),
+    );
+  }
+}
