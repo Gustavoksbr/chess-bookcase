@@ -101,4 +101,5 @@ void main() {
 }
 
 String _firstGameId(String pgn) =>
-    RegExp(r'\[Site "https://lichess.org/([A-Za-z0-9]{8})"\]').firstMatch(pgn)!.group(1)!;
+    RegExp(r'\[(?:Site "https://lichess\.org/|GameId ")([A-Za-z0-9]{8})').firstMatch(pgn)?.group(1) ??
+    (throw StateError('sem id de partida no PGN:\n${pgn.substring(0, pgn.length < 600 ? pgn.length : 600)}'));
