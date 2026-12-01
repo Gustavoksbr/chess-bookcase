@@ -156,9 +156,9 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
     await _trim();
   }
 
-  Future<void> newDraft() async {
+  Future<void> newDraft({String movetext = ''}) async {
     await _ready.future;
-    final b = OpenBoard(mode: 'edit');
+    final b = OpenBoard(mode: 'edit', movetext: movetext);
     await _db.insertBoard(b);
     _boards.insert(0, b);
     await _activate(b);

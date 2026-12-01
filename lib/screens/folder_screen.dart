@@ -7,7 +7,9 @@ import '../library_actions.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../prep/opponents.dart';
 import 'add_game_screen.dart';
+import 'opponent_screen.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
 
@@ -248,6 +250,7 @@ class _FolderScreenState extends State<FolderScreen> {
               ],
             ),
           ],
+          if (f.isOpponent) ..._opponentActions(f),
           if (f.notes.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(f.notes, style: const TextStyle(fontSize: 13)),
@@ -255,6 +258,63 @@ class _FolderScreenState extends State<FolderScreen> {
         ],
       ),
     );
+  }
+
+  List<Widget> _opponentActions(Folder f) {
+    final acc = OpponentAccounts.of(f);
+    return [
+      const SizedBox(height: 8),
+      Text(
+        [
+          if (acc.chesscom.isNotEmpty) 'Chess.com: ${acc.chesscom}',
+          if (acc.lichess.isNotEmpty) 'Lichess: ${acc.lichess}',
+        ].join(' · '),
+        style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        OutlinedButton.icon(
+          onPressed: () async {
+            await runOpponentUpdate(context, f);
+            _load();
+          },
+          icon: const Icon(Icons.sync, size: 18),
+          label: const Text('Atualizar partidas'),
+        ),
+        FilledButton.icon(
+          onPressed: () async {
+            final color = await showModalBottomSheet<String>(
+              context: context,
+              showDragHandle: true,
+              builder: (ctx) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text('Árvore com ele jogando de…', style: TextStyle(fontSize: 16)),
+                  ),
+                  ListTile(
+                      leading: const ColorSwatchBox(white: true, size: 18),
+                      title: const Text('Brancas'),
+                      onTap: () => Navigator.pop(ctx, 'white')),
+                  ListTile(
+                      leading: const ColorSwatchBox(white: false, size: 18),
+                      title: const Text('Pretas'),
+                      onTap: () => Navigator.pop(ctx, 'black')),
+                  ListTile(
+                      leading: const Icon(Icons.all_inclusive),
+                      title: const Text('As duas cores'),
+                      onTap: () => Navigator.pop(ctx, '')),
+                ]),
+              ),
+            );
+            if (color == null || !mounted) return;
+            await openTreeOnBoard(context, f, color);
+          },
+          icon: const Icon(Icons.account_tree_outlined, size: 18),
+          label: const Text('Abrir árvore no tabuleiro'),
+        ),
+      ]),
+    ];
   }
 
   Widget _pill(String text) => Container(

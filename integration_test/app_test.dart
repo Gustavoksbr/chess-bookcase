@@ -138,6 +138,13 @@ void main() {
     await shot('12_modo_editar');
     await tap(inBoard(find.byTooltip('Desligar Stockfish')), wait: 1);
 
+    // árvore da pasta do torneio (aba Árvore do explorador)
+    AppSettings.instance.treeFolderId = (await db.subfolders(null)).first.folder.id;
+    await tap(inBoard(find.byTooltip('Explorador (mestres e tablebase)')), wait: 2);
+    await tap(inBoard(find.text('Árvore')), wait: 3);
+    await shot('12b_arvore');
+    await tap(inBoard(find.byTooltip('Fechar explorador')));
+
     await tap(find.text('Ajustes'));
     await shot('13_ajustes');
     await tap(find.text('Motor de análise (Stockfish)'));

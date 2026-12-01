@@ -50,6 +50,20 @@ class HomeShell extends StatefulWidget {
     context.findAncestorStateOfType<_HomeShellState>()?._openGame(gameId, siblings, mode);
   }
 
+  /// Abre um rascunho novo na aba Tabuleiro com estes lances.
+  static void openDraft(BuildContext context, String movetext) {
+    final shell = context.findAncestorStateOfType<_HomeShellState>();
+    if (shell == null) return;
+    shell.setState(() {
+      shell._index = 1;
+      shell._visited.add(1);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      shell._navKeys[1].currentState?.popUntil((r) => r.isFirst);
+      shell._workspaceKey.currentState?.newDraft(movetext: movetext);
+    });
+  }
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }

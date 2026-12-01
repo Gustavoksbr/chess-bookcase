@@ -1,0 +1,43 @@
+import 'package:chess_bookcase/chess/move_tree.dart';
+import 'package:chess_bookcase/db/models.dart';
+import 'package:chess_bookcase/prep/opening_tree.dart';
+import 'package:chess_bookcase/prep/opponents.dart';
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+GameRecord g(int id, String moves, String result) => GameRecord(id: id, movetext: moves, result: result);
+
+void main() {
+  test('estatísticas por posição e árvore em PGN', () async {
+    final tree = await OpeningTree.build([
+      g(1, '1. e4 e5 2. Nf3 *', '1-0'),
+      g(2, '1. e4 c5 *', '0-1'),
+      g(3, '1. e4 e5 2. Bc4 *', '1/2-1/2'),
+      g(4, '1. d4 d5 *', '1-0'),
+    ]);
+    expect(tree.games, 4);
+    final first = tree.movesAt(Chess.initial);
+    expect(first.first.san, 'e4');
+    expect(first.first.count, 3);
+    expect(first.first.white, 1);
+    expect(first.first.black, 1);
+    expect(first.first.draws, 1);
+    final afterE4 = Chess.initial.play(Chess.initial.parseSan('e4')!);
+    expect(tree.movesAt(afterE4).map((m) => m.san), ['e5', 'c5']);
+    expect(tree.gamesAt(afterE4).toSet(), {1, 2, 3});
+
+    final merged = tree.toMoveTree();
+    final pgn = merged.toMovetext();
+    final again = MoveTree.fromPgn(pgn);
+    expect(again.root.children.map((n) => n.san), ['e4', 'd4']);
+    expect(again.mainline.take(2).map((n) => n.san), ['e4', 'e5']);
+    expect(again.root.children.first.comments.single, contains('3×'));
+  });
+
+  test('chave de partida para não duplicar', () {
+    final a = GameRecord(site: 'https://lichess.org/abcd1234');
+    expect(gameKey(a), 'https://lichess.org/abcd1234');
+    final b = GameRecord(extraHeaders: 'Link\thttps://www.chess.com/game/live/1');
+    expect(gameKey(b), 'https://www.chess.com/game/live/1');
+  });
+}

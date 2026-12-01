@@ -15,6 +15,7 @@ import 'game_info_screen.dart';
 import '../main.dart';
 import 'game_screen.dart' show GameMode;
 import 'import_online_screen.dart';
+import 'opponent_screen.dart';
 
 class AddGameScreen extends StatefulWidget {
   const AddGameScreen({super.key, required this.folderId});
@@ -141,6 +142,14 @@ class _AddGameScreenState extends State<AddGameScreen> {
                 nav.pop();
               }
             }),
+            _option(Icons.track_changes, 'Preparar contra oponente',
+                'Baixa as partidas dele do Chess.com/Lichess e monta a árvore', () async {
+              final nav = Navigator.of(context);
+              final id = await nav.push<Object>(
+                  MaterialPageRoute(builder: (_) => OpponentScreen(parentId: widget.folderId)));
+              if (!mounted || id is! int) return;
+              await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: id)));
+            }, color: AppColors.loss),
             _option(Icons.my_location_outlined, 'A partir de uma posição (FEN)', 'Cole o FEN da posição', _fromFen),
             _option(Icons.create_new_folder_outlined, 'Nova subpasta', 'Ex.: "Rodada 6", "Preparação"',
                 _newSubfolder,

@@ -117,6 +117,21 @@ class AppSettings extends ChangeNotifier {
     _prefs.setDouble('board.fraction', v.clamp(0.0, 1.0));
   }
 
+  // ------------------------------------------------------- árvore (preparação)
+  int? get treeFolderId => _prefs.getInt('tree.folder');
+  set treeFolderId(int? v) {
+    if (v == null) {
+      _prefs.remove('tree.folder');
+    } else {
+      _prefs.setInt('tree.folder', v);
+    }
+    notifyListeners();
+  }
+
+  /// '' = todas, 'white' ou 'black' (cor jogada pelo dono das partidas).
+  String get treeColor => _prefs.getString('tree.color') ?? '';
+  set treeColor(String v) => _set('tree.color', v);
+
   // ------------------------------------------------------------ biblioteca
   /// Seus nomes/usuários, separados por vírgula: marcam sua cor nas partidas importadas.
   String get myNames => _prefs.getString('me.names') ?? '';

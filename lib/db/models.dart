@@ -11,6 +11,8 @@ class Folder {
     this.timeControl = '',
     this.notes = '',
     this.color = 0,
+    this.kind = '',
+    this.meta = '',
     int? createdAt,
     int? updatedAt,
   })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
@@ -18,6 +20,14 @@ class Folder {
 
   int? id;
   int? parentId;
+
+  /// '' = pasta comum; 'opponent' = pasta de preparação contra um oponente.
+  String kind;
+
+  /// Dados extras (JSON). Para oponentes: usuários no Chess.com e no Lichess.
+  String meta;
+
+  bool get isOpponent => kind == 'opponent';
   String name;
   String event;
   String site;
@@ -44,6 +54,8 @@ class Folder {
         'time_control': timeControl,
         'notes': notes,
         'color': color,
+        'kind': kind,
+        'meta': meta,
         'created_at': createdAt,
         'updated_at': updatedAt,
       };
@@ -59,6 +71,8 @@ class Folder {
         timeControl: (m['time_control'] as String?) ?? '',
         notes: (m['notes'] as String?) ?? '',
         color: (m['color'] as int?) ?? 0,
+        kind: (m['kind'] as String?) ?? '',
+        meta: (m['meta'] as String?) ?? '',
         createdAt: m['created_at'] as int?,
         updatedAt: m['updated_at'] as int?,
       );

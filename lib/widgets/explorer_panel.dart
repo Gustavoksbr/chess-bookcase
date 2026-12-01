@@ -5,9 +5,17 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../chess/pgn_io.dart';
+import '../db/library_db.dart';
+import '../db/models.dart';
+import '../main.dart';
+import '../prep/opening_tree.dart';
+import '../prep/opponents.dart';
+import '../settings.dart';
 import '../theme.dart';
+import 'common.dart';
 
-enum ExplorerTab { masters, tablebase }
+enum ExplorerTab { masters, tree, tablebase }
 
 /// Painel com o banco de partidas de mestres e a tablebase do Lichess
 /// (consultados pela internet, sem login).
@@ -25,7 +33,15 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   static final _client = http.Client();
   static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
 
-  ExplorerTab? _manualTab;
+  static ExplorerTab? _lastTab;
+  ExplorerTab? _manualTab = _lastTab;
+
+  // árvore de uma pasta (preparação contra oponente / repertório)
+  static final _treeCache = <String, OpeningTree>{};
+  OpeningTree? _tree;
+  Map<int, GameRecord> _treeGames = {};
+  String _treeFolderName = '';
+  bool _treeLoading = false;
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = false;
@@ -34,8 +50,11 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   int get _pieces => widget.position.board.occupied.size;
   bool get _tbAvailable => _pieces <= 7;
-  ExplorerTab get _tab =>
-      _manualTab == ExplorerTab.tablebase && !_tbAvailable ? ExplorerTab.masters : (_manualTab ?? (_tbAvailable ? ExplorerTab.tablebase : ExplorerTab.masters));
+  ExplorerTab get _tab {
+    if (_manualTab == ExplorerTab.tree) return ExplorerTab.tree;
+    if (_tbAvailable && _manualTab != ExplorerTab.masters) return ExplorerTab.tablebase;
+    return ExplorerTab.masters;
+  }
 
   @override
   void initState() {
@@ -64,6 +83,11 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   void _load() {
     _debounce?.cancel();
+    if (_tab == ExplorerTab.tree) {
+      if (_tree == null && !_treeLoading) _loadTree();
+      setState(() {});
+      return;
+    }
     final uri = _uri();
     final cached = _cache[uri.toString()];
     if (cached != null) {
@@ -116,6 +140,42 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     }
   }
 
+  Future<void> _loadTree() async {
+    final s = AppSettings.instance;
+    final id = s.treeFolderId;
+    if (id == null) return;
+    setState(() => _treeLoading = true);
+    final db = LibraryDb.instance;
+    final folders = {for (final f in await db.allFolders()) f.id!: f};
+    final folder = folders[id];
+    if (folder == null) {
+      s.treeFolderId = null;
+      if (mounted) setState(() => _treeLoading = false);
+      return;
+    }
+    final color = s.treeColor;
+    final games = (await db.gamesDeep(id)).where((g) => color.isEmpty || colorOfGame(g, folders) == color).toList();
+    final stamp = games.fold<int>(0, (m, g) => g.updatedAt > m ? g.updatedAt : m);
+    final key = '$id|$color|${games.length}|$stamp';
+    final tree = _treeCache[key] ?? await OpeningTree.build(games);
+    _treeCache[key] = tree;
+    if (!mounted) return;
+    setState(() {
+      _tree = tree;
+      _treeGames = {for (final g in games) g.id!: g};
+      _treeFolderName = folder.name;
+      _treeLoading = false;
+    });
+  }
+
+  Future<void> _chooseTreeFolder() async {
+    final choice = await pickFolder(context, title: 'Árvore de qual pasta?');
+    if (choice?.id == null) return;
+    AppSettings.instance.treeFolderId = choice!.id;
+    setState(() => _tree = null);
+    _loadTree();
+  }
+
   void _play(String san) {
     final m = widget.position.parseSan(san);
     if (m != null) widget.onMove(m);
@@ -143,7 +203,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           onTap: !enabled
               ? null
               : () {
-                  setState(() => _manualTab = t);
+                  setState(() => _manualTab = _lastTab = t);
                   _load();
                 },
           child: Container(
@@ -182,12 +242,14 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       color: AppColors.strip,
       child: Row(children: [
         tab(ExplorerTab.masters, 'Mestres', Icons.menu_book_outlined),
+        tab(ExplorerTab.tree, 'Árvore', Icons.account_tree_outlined),
         tab(ExplorerTab.tablebase, 'Tablebase', Icons.grid_view, enabled: _tbAvailable),
       ]),
     );
   }
 
   Widget _body() {
+    if (_tab == ExplorerTab.tree) return _treeBody();
     if (_error != null) {
       return Center(
         child: Padding(
@@ -303,6 +365,105 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     if (n >= 10000) return '${(n / 1000).round()} mil';
     if (n >= 1000) return '${(n / 1000).toStringAsFixed(1).replaceAll('.', ',')} mil';
     return '$n';
+  }
+
+  // ---------------------------------------------------------------- árvore
+
+  Widget _treeBody() {
+    final s = AppSettings.instance;
+    if (s.treeFolderId == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Veja o que um jogador joga em cada posição, a partir das partidas de uma pasta '
+                '(ex.: a pasta de um oponente).', textAlign: TextAlign.center),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _chooseTreeFolder,
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Escolher pasta'),
+            ),
+          ]),
+        ),
+      );
+    }
+    final tree = _tree;
+    final header = Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Row(children: [
+        Expanded(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(alignment: Alignment.centerLeft, visualDensity: VisualDensity.compact),
+            onPressed: _chooseTreeFolder,
+            icon: const Icon(Icons.folder_outlined, size: 18),
+            label: Text(_treeFolderName.isEmpty ? '…' : _treeFolderName,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          segments: const [
+            ButtonSegment(value: '', label: Text('Todas', style: TextStyle(fontSize: 11))),
+            ButtonSegment(value: 'white', label: Text('Br', style: TextStyle(fontSize: 11))),
+            ButtonSegment(value: 'black', label: Text('Pr', style: TextStyle(fontSize: 11))),
+          ],
+          selected: {s.treeColor},
+          onSelectionChanged: (v) {
+            s.treeColor = v.first;
+            setState(() => _tree = null);
+            _loadTree();
+          },
+        ),
+      ]),
+    );
+    if (tree == null) {
+      return Column(children: [header, const Expanded(child: Center(child: CircularProgressIndicator()))]);
+    }
+    final moves = tree.movesAt(widget.position);
+    final total = moves.fold<int>(0, (n, m) => n + m.count);
+    final gameIds = tree.gamesAt(widget.position).toSet().toList();
+    return Column(children: [
+      header,
+      Expanded(
+        child: ListView(padding: EdgeInsets.zero, children: [
+          if (moves.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                  tree.games == 0
+                      ? 'Nenhuma partida nessa pasta com esse filtro.'
+                      : 'Nenhuma das ${tree.games} partidas continuou a partir desta posição.',
+                  textAlign: TextAlign.center),
+            )
+          else ...[
+            _mastersRow('Lance', 'Partidas', null, header: true),
+            for (final m in moves)
+              _mastersRow(m.san, '${m.count}', (m.white, m.draws, m.black),
+                  share: m.count / total, onTap: () => _play(m.san)),
+          ],
+          if (gameIds.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Text('Partidas nesta posição (${gameIds.length})',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ),
+          for (final id in gameIds.reversed.take(30))
+            if (_treeGames[id] != null)
+              ListTile(
+                dense: true,
+                title: Text(_treeGames[id]!.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    '${displayDate(_treeGames[id]!.date)} · ${displayResult(_treeGames[id]!.result)}'
+                    '${_treeGames[id]!.speed.isNotEmpty ? ' · ${_treeGames[id]!.speed}' : ''}',
+                    style: const TextStyle(fontSize: 11.5)),
+                onTap: () => HomeShell.openGame(context, id),
+              ),
+        ]),
+      ),
+    ]);
   }
 
   // ------------------------------------------------------------- tablebase

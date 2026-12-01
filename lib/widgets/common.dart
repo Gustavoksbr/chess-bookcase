@@ -201,6 +201,7 @@ class FolderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = summary.folder;
     final color = AppColors.folderColors[f.color % AppColors.folderColors.length];
+    final icon = f.isOpponent ? Icons.track_changes : Icons.folder_outlined;
     final meta = <String>[];
     if (summary.subfolderCount > 0) {
       meta.add('${summary.subfolderCount} ${summary.subfolderCount == 1 ? 'subpasta' : 'subpastas'}');
@@ -216,13 +217,13 @@ class FolderTile extends StatelessWidget {
         child: Row(
           children: [
             if (compact)
-              Icon(Icons.folder_outlined, color: color, size: 22)
+              Icon(icon, color: color, size: 22)
             else
               Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(8)),
-                child: Icon(Icons.folder_outlined, color: color, size: 22),
+                child: Icon(icon, color: color, size: 22),
               ),
             const SizedBox(width: 14),
             Expanded(

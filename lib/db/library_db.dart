@@ -16,10 +16,14 @@ class LibraryDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
-      version: 2,
+      version: 3,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, from, to) async {
         if (from < 2) await _createBoards(db);
+        if (from < 3) {
+          await db.execute("ALTER TABLE folders ADD COLUMN kind TEXT NOT NULL DEFAULT ''");
+          await db.execute("ALTER TABLE folders ADD COLUMN meta TEXT NOT NULL DEFAULT ''");
+        }
       },
       onCreate: (db, version) async {
         await _createBoards(db);
@@ -35,6 +39,8 @@ class LibraryDb {
             time_control TEXT NOT NULL DEFAULT '',
             notes TEXT NOT NULL DEFAULT '',
             color INTEGER NOT NULL DEFAULT 0,
+            kind TEXT NOT NULL DEFAULT '',
+            meta TEXT NOT NULL DEFAULT '',
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
           )''');
