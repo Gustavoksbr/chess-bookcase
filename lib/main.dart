@@ -1,5 +1,6 @@
 import 'package:chessground/chessground.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
 import 'screens/game_screen.dart';
@@ -32,13 +33,20 @@ class ChessBookcaseApp extends StatelessWidget {
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
+  /// Abre uma tela dentro da aba Biblioteca (mantendo a barra de baixo).
+  static void openInLibrary(BuildContext context, Widget page) {
+    context.findAncestorStateOfType<_HomeShellState>()?._openInLibrary(page);
+  }
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final _visited = <int>{0};
   final _libraryKey = GlobalKey<LibraryScreenState>();
+  final _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
 
   @override
   void initState() {
@@ -51,33 +59,72 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  Widget _root(int i) => switch (i) {
+        0 => LibraryScreen(key: _libraryKey),
+        1 => const GameScreen(gameId: null, embedded: true),
+        _ => const SettingsScreen(),
+      };
+
+  void _select(int i) {
+    if (i == _index) {
+      // tocar de novo na aba volta para o início dela
+      _navKeys[i].currentState?.popUntil((r) => r.isFirst);
+      if (i == 0) _libraryKey.currentState?.reload();
+      return;
+    }
+    setState(() {
+      _index = i;
+      _visited.add(i);
+    });
+    if (i == 0) _libraryKey.currentState?.reload();
+  }
+
+  void _openInLibrary(Widget page) {
+    _select(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navKeys[0].currentState?.push(MaterialPageRoute(builder: (_) => page));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          LibraryScreen(key: _libraryKey),
-          const SettingsScreen(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        height: 64,
-        selectedIndex: _index == 0 ? 0 : 2,
-        onDestinationSelected: (i) async {
-          if (i == 1) {
-            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GameScreen(gameId: null)));
-            _libraryKey.currentState?.reload();
-            return;
-          }
-          setState(() => _index = i == 0 ? 0 : 1);
-          if (i == 0) _libraryKey.currentState?.reload();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Biblioteca'),
-          NavigationDestination(icon: Icon(Icons.grid_on), label: 'Tabuleiro livre'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ajustes'),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final nav = _navKeys[_index].currentState;
+        if (nav != null && nav.canPop()) {
+          await nav.maybePop();
+        } else if (_index != 0) {
+          _select(0);
+        } else {
+          await SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _index,
+          children: [
+            for (var i = 0; i < 3; i++)
+              _visited.contains(i)
+                  ? Navigator(
+                      key: _navKeys[i],
+                      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _root(i)),
+                    )
+                  : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          height: 60,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          selectedIndex: _index,
+          onDestinationSelected: _select,
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Biblioteca'),
+            NavigationDestination(icon: Icon(Icons.grid_on), label: 'Tabuleiro livre'),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ajustes'),
+          ],
+        ),
       ),
     );
   }

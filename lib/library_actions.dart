@@ -8,6 +8,7 @@ import 'chess/move_tree.dart';
 import 'chess/pgn_io.dart';
 import 'db/library_db.dart';
 import 'db/models.dart';
+import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 
@@ -43,7 +44,8 @@ Future<void> inheritFromFolder(GameRecord g) async {
 
 /// Importa um texto PGN (uma ou várias partidas) para a pasta.
 /// Retorna os ids criados.
-Future<List<int>> importPgnText(String text, int? folderId) async {
+Future<List<int>> importPgnText(String text, int? folderId, {List<String> extraNames = const []}) async {
+  final myNames = [...splitNames(AppSettings.instance.myNames), ...extraNames];
   final games = parseManyPgn(text);
   final ids = <int>[];
   final folderCache = <String, int?>{};
@@ -53,7 +55,7 @@ Future<List<int>> importPgnText(String text, int? folderId) async {
     if (sub.isNotEmpty) {
       target = folderCache[sub] ??= await _ensurePath(folderId, sub);
     }
-    final rec = recordFromPgn(pg, folderId: target);
+    final rec = recordFromPgn(pg, folderId: target, myNames: myNames);
     if (rec.event.isEmpty || rec.site.isEmpty) await inheritFromFolder(rec);
     ids.add(await _db.insertGame(rec));
   }

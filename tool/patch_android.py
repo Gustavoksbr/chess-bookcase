@@ -59,6 +59,9 @@ gradle.write_text(src)
 
 m = manifest.read_text()
 m = re.sub(r'android:label="[^"]*"', 'android:label="Chess Bookcase"', m, count=1)
+if "android.permission.INTERNET" not in m:
+    # necessário para importar do Chess.com/Lichess e baixar a rede do Stockfish
+    m = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
 manifest.write_text(m)
 
 print("Projeto Android ajustado.")

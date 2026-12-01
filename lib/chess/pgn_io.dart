@@ -134,7 +134,7 @@ String exportPgn(GameRecord g, {String? folderPath}) {
 }
 
 /// Cria um registro de partida a partir de um PGN importado.
-GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId}) {
+GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId, List<String> myNames = const []}) {
   final h = game.headers;
   String v(String k) {
     final s = (h[k] ?? '').trim();
@@ -159,9 +159,12 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId}) {
   rec.tags = v('BookcaseTags');
   rec.notes = v('BookcaseNotes');
 
-  final tc = RegExp(r'^(\d+)\+(\d+)$').firstMatch(v('TimeControl'));
+  final tcRaw = v('TimeControl');
+  final tc = RegExp(r'^(\d+)\s*\+\s*(\d+)$').firstMatch(tcRaw);
   if (tc != null) {
-    final base = int.parse(tc.group(1)!);
+    // "5400+30" é o padrão PGN (segundos); "90 + 30" (com espaços) foi digitado em minutos.
+    final inMinutes = tcRaw.contains(' ');
+    final base = int.parse(tc.group(1)!) * (inMinutes ? 60 : 1);
     final inc = int.parse(tc.group(2)!);
     rec.timeInitial = (base ~/ 60).toString();
     rec.timeIncrement = inc.toString();
@@ -170,6 +173,18 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId}) {
     rec.speed = 'Correspondência';
   }
   if (v('BookcaseSpeed').isNotEmpty) rec.speed = v('BookcaseSpeed');
+  if (rec.mySide.isEmpty && myNames.isNotEmpty) {
+    bool isMe(String player) {
+      final p = _norm(player);
+      return p.isNotEmpty && myNames.map(_norm).any((n) => n == p);
+    }
+
+    if (isMe(rec.white)) {
+      rec.mySide = 'white';
+    } else if (isMe(rec.black)) {
+      rec.mySide = 'black';
+    }
+  }
 
   final extras = <String>[];
   h.forEach((k, val) {
@@ -206,3 +221,8 @@ String? resultFromPosition(Position pos) {
   if (o.winner == Side.black) return '0-1';
   return '1/2-1/2';
 }
+
+String _norm(String s) => s.toLowerCase().trim();
+
+/// Nomes separados por vírgula (ex.: "Gustavo Kenzo Salesi, gustavoksbr").
+List<String> splitNames(String s) => s.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();

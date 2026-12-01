@@ -151,6 +151,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: s.showCoordinates,
             onChanged: (v) => s.showCoordinates = v,
           ),
+          const SectionHeader('Biblioteca'),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Seus nomes nas partidas'),
+            subtitle: Text(s.myNames.isEmpty
+                ? 'Para marcar sua cor e calcular placares ao importar'
+                : s.myNames),
+            onTap: () async {
+              final v = await askText(context,
+                  title: 'Seus nomes (separados por vírgula)',
+                  initial: s.myNames,
+                  hint: 'Ex.: Gustavo Kenzo Salesi, Gustavoksbr');
+              if (v != null) s.myNames = v;
+            },
+          ),
           const SectionHeader('Backup'),
           ListTile(
             leading: const Icon(Icons.ios_share),

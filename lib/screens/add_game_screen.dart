@@ -10,8 +10,10 @@ import '../db/library_db.dart';
 import '../library_actions.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'folder_screen.dart';
 import 'game_info_screen.dart';
 import 'game_screen.dart';
+import 'import_online_screen.dart';
 
 class AddGameScreen extends StatefulWidget {
   const AddGameScreen({super.key, required this.folderId});
@@ -125,6 +127,18 @@ class _AddGameScreenState extends State<AddGameScreen> {
                 () => _openNewGame()),
             _option(Icons.file_open_outlined, 'Importar arquivo .pgn',
                 'Um arquivo com várias partidas vira várias entradas', _importFile),
+            _option(Icons.cloud_download_outlined, 'Importar do Chess.com ou Lichess',
+                'Coleções da biblioteca, estudos, partidas ou usuário', () async {
+              final nav = Navigator.of(context);
+              final done = await nav.push<Object>(
+                  MaterialPageRoute(builder: (_) => ImportOnlineScreen(folderId: widget.folderId)));
+              if (!mounted || done == null) return;
+              if (done is int) {
+                await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: done)));
+              } else {
+                nav.pop();
+              }
+            }),
             _option(Icons.my_location_outlined, 'A partir de uma posição (FEN)', 'Cole o FEN da posição', _fromFen),
             _option(Icons.create_new_folder_outlined, 'Nova subpasta', 'Ex.: "Rodada 6", "Preparação"',
                 _newSubfolder,

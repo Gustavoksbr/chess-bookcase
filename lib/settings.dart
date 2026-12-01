@@ -95,6 +95,10 @@ class AppSettings extends ChangeNotifier {
   set showCoordinates(bool v) => _set('board.coords', v);
 
   // ------------------------------------------------------------ biblioteca
+  /// Seus nomes/usuários, separados por vírgula: marcam sua cor nas partidas importadas.
+  String get myNames => _prefs.getString('me.names') ?? '';
+  set myNames(String v) => _set('me.names', v);
+
   String get folderSort => _prefs.getString('library.sort') ?? 'round';
   set folderSort(String v) => _set('library.sort', v);
 }

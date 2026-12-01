@@ -12,6 +12,7 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../engine/engine.dart';
 import '../library_actions.dart';
+import '../main.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -31,7 +32,11 @@ class GameScreen extends StatefulWidget {
     this.siblingIds,
     this.initialMode = GameMode.edit,
     this.engineOn,
+    this.embedded = false,
   });
+
+  /// Aberto como aba (tabuleiro livre), sem botão de voltar.
+  final bool embedded;
   final int? gameId;
   final List<int>? siblingIds;
   final GameMode initialMode;
@@ -181,7 +186,19 @@ class _GameScreenState extends State<GameScreen> {
     setState(() => _current = node);
     _board?.updatePosition(_gameData(), animate: viaDragAndDrop != true);
     if (_engineOn) _engine.analyze(node.position, owner: this);
-    if (created) _changed();
+    if (created) {
+      _changed();
+      if (!node.isMainContinuation) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            duration: const Duration(milliseconds: 1500),
+            content: Text(_isFreeBoard || _mode == GameMode.analysis
+                ? 'Nova variante (rascunho)'
+                : 'Nova variante salva na partida'),
+          ));
+      }
+    }
     _schedulePathSave();
     _scrollToCurrent();
   }
@@ -440,6 +457,12 @@ class _GameScreenState extends State<GameScreen> {
               ),
               const SizedBox(height: 8),
               ListTile(
+                leading: const Icon(Icons.call_split, color: AppColors.accent),
+                title: const Text('Adicionar variante'),
+                subtitle: Text('Volta para antes de ${node.san} para você jogar outro lance'),
+                onTap: () => Navigator.pop(ctx, 'variant'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.comment_outlined),
                 title: Text(node.comments.isEmpty ? 'Adicionar comentário' : 'Editar comentário'),
                 onTap: () => Navigator.pop(ctx, 'comment'),
@@ -481,6 +504,16 @@ class _GameScreenState extends State<GameScreen> {
         }
       });
       _changed();
+    } else if (action == 'variant') {
+      final parent = node.parent;
+      if (parent == null) return;
+      _goTo(parent);
+      toast(
+        context,
+        _isFreeBoard || _mode == GameMode.analysis
+            ? 'Jogue o lance alternativo: ele vira uma variante de ${node.san} (rascunho).'
+            : 'Jogue o lance alternativo: ele vira uma variante de ${node.san} e é salvo na partida.',
+      );
     } else if (action == 'comment') {
       await _editComment(node);
     } else if (action == 'main') {
@@ -591,9 +624,23 @@ class _GameScreenState extends State<GameScreen> {
     _applyTreeToRecord(g);
     await _db.updateGame(g);
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => GameInfoScreen(game: g, openGameAfter: true),
-    ));
+    final info = GameInfoScreen(game: g, openGameAfter: true);
+    if (widget.embedded) {
+      // limpa o tabuleiro livre e abre a partida salva na Biblioteca
+      _resetFreeBoard();
+      HomeShell.openInLibrary(context, info);
+    } else {
+      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => info));
+    }
+  }
+
+  void _resetFreeBoard() {
+    setState(() {
+      _tree = MoveTree.fromFen(null);
+      _current = _tree.root;
+    });
+    _board?.updatePosition(_gameData(), animate: false, resetPremove: true);
+    if (_engineOn) _engine.analyze(_current.position, owner: this);
   }
 
   Future<void> _openSibling(int offset) async {
@@ -680,7 +727,8 @@ class _GameScreenState extends State<GameScreen> {
       subtitle = parts.join(' · ');
     }
     return AppBar(
-      titleSpacing: 0,
+      automaticallyImplyLeading: !widget.embedded,
+      titleSpacing: widget.embedded ? 16 : 0,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
