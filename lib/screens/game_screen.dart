@@ -727,9 +727,10 @@ class _GameScreenState extends State<GameScreen> {
         final explorerOnly = _explorerOn && compactScreen;
         return Column(
           children: [
-            SizedBox(height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
-            if (_engineOn) _enginePanel(expanded, canExpand: !compactScreen),
-            _boardArea(boardSize, evalBar),
+            SizedBox(key: const ValueKey('strip'), height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
+            if (_engineOn) KeyedSubtree(key: const ValueKey('engine'), child: _enginePanel(expanded, canExpand: !compactScreen)),
+            // a chave mantém o mesmo tabuleiro quando o painel do motor aparece/some
+            KeyedSubtree(key: const ValueKey('board'), child: _boardArea(boardSize, evalBar)),
             Expanded(
               child: !_explorerOn
                   ? _movesView()
