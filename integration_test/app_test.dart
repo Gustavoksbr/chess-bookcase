@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-const _prefix = String.fromEnvironment('SHOT', defaultValue: 'tela');
 
 const _fallbackPgn = '''[Event "JAISP 2026"]
 [Round "2"]
@@ -28,7 +27,11 @@ Bxf7+ Nxf7 22. Qxc7 Nxg5 23. Rxe7 1-0
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('fluxo principal ($_prefix)', (tester) async {
+  testWidgets('fluxo principal', (tester) async {
+    final logical = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final prefix = logical.width >= 400 ? 'grande' : 'pequeno';
+    // ignore: avoid_print
+    print('Tela: ${logical.width.round()}x${logical.height.round()} dp ($prefix)');
     final errors = <String>[];
     final oldOnError = FlutterError.onError;
     FlutterError.onError = (details) {
@@ -67,7 +70,7 @@ void main() {
 
     Future<void> shot(String name) async {
       await tester.pump(const Duration(milliseconds: 400));
-      await binding.takeScreenshot('${_prefix}_$name');
+      await binding.takeScreenshot('${prefix}_$name');
     }
 
     Future<void> tap(Finder f, {double wait = 1}) async {

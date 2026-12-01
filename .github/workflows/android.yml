@@ -114,29 +114,34 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Compilar o app de teste (antes de ligar o emulador, para poupar memória)
+        run: |
+          flutter build apk --debug --target-platform android-x64 -t integration_test/app_test.dart
+          (cd android && ./gradlew --stop) || true
+          ls -la build/app/outputs/flutter-apk/
+
       - name: Rodar no emulador (tela grande e pequena)
-        continue-on-error: true
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          cores: 4
-          ram-size: 4096M
+          cores: 3
+          ram-size: 3072M
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=SHOT=grande 2>&1 | tee drive-grande.log
+            mkdir -p screenshots
+            flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-grande.log 2>&1 || echo "falhou (grande)"
             adb shell wm size 720x1280
             adb shell wm density 320
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=SHOT=pequeno 2>&1 | tee drive-pequeno.log
+            flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-pequeno.log 2>&1 || echo "falhou (pequeno)"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: telas
-          path: |
-            screenshots/
-            drive-*.log
+          path: screenshots/
