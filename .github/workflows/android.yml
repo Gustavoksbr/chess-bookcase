@@ -155,5 +155,5 @@ jobs:
           git init -q
           git checkout -q -b telas
           git add .
-          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "Telas do build ${{ github.run_number }}"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Telas do build ${{ github.run_number }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" telas
