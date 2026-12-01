@@ -33,15 +33,19 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: margin ?? const EdgeInsets.symmetric(horizontal: 16),
-      padding: padding,
-      decoration: BoxDecoration(
+    // Material (e não um Container colorido) para que ListTiles dentro
+    // do painel mostrem o efeito de toque.
+    return Padding(
+      padding: margin ?? const EdgeInsets.symmetric(horizontal: 16),
+      child: Material(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(6),
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
       ),
-      child: child,
     );
   }
 }

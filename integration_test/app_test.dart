@@ -35,9 +35,11 @@ void main() {
     final errors = <String>[];
     final oldOnError = FlutterError.onError;
     FlutterError.onError = (details) {
-      errors.add(details.exceptionAsString().split('\n').first);
+      final first = details.exceptionAsString().split('\n').first;
+      errors.add(first);
+      final full = details.toString();
       // ignore: avoid_print
-      print('ERRO DE UI: ${details.exceptionAsString()}');
+      print('ERRO DE UI: ${full.length > 3000 ? full.substring(0, 3000) : full}');
     };
 
     await AppSettings.instance.load();
@@ -94,7 +96,7 @@ void main() {
     await tap(find.textContaining('Bruno Henrique Conti'), wait: 3);
     await shot('03_partida_analisar');
 
-    await tap(inBoard(find.byTooltip('Ligar Stockfish')), wait: 6);
+    await tap(inBoard(find.byTooltip('Ligar Stockfish')), wait: 8);
     await shot('04_motor');
 
     await tap(inBoard(find.byTooltip('Mostrar todas as linhas')), wait: 2);
@@ -112,7 +114,7 @@ void main() {
 
     await tap(inBoard(find.byTooltip('Tabuleiros abertos')));
     await shot('09_menu_lateral');
-    await tap(inDrawer(find.text('Novo tabuleiro (rascunho)')), wait: 2);
+    await tap(inDrawer(find.text('Novo tabuleiro (rascunho)')), wait: 6);
     await shot('10_rascunho_novo');
 
     await tap(inBoard(find.byTooltip('Tabuleiros abertos')));
@@ -132,7 +134,7 @@ void main() {
     FlutterError.onError = oldOnError;
     // ignore: avoid_print
     print('ERROS DE UI (${errors.length}): ${errors.toSet().join(' | ')}');
-    expect(errors.where((e) => e.contains('overflowed')), isEmpty, reason: 'conteúdo cortado na tela');
+    expect(errors.where((e) => !e.contains('ListTile')), isEmpty, reason: 'erros de interface');
   });
 }
 

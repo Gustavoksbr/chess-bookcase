@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../chess/move_tree.dart';
@@ -112,12 +113,21 @@ class _GameScreenState extends State<GameScreen> {
     super.dispose();
   }
 
-  void _onEngine() {
-    if (mounted) setState(() {});
-  }
+  void _onEngine() => _safeRebuild();
 
-  void _onSettings() {
-    if (mounted) setState(() {});
+  void _onSettings() => _safeRebuild();
+
+  /// Reconstrói mesmo quando a notificação chega no meio de um frame.
+  void _safeRebuild() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle ||
+        SchedulerBinding.instance.schedulerPhase == SchedulerPhase.postFrameCallbacks) {
+      setState(() {});
+    } else {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -702,32 +712,39 @@ class _GameScreenState extends State<GameScreen> {
     return Scaffold(
       appBar: _appBar(),
       body: LayoutBuilder(builder: (context, c) {
-        const stripH = 44.0;
-        const bottomH = 52.0;
-        final engineLines = _engineOn ? (_engineExpanded ? _settings.multiPv : 1) : 0;
-        final engineH = _engineOn ? 36.0 + 26.0 * engineLines : 0.0;
-        final minRest = _explorerOn ? 220.0 : 120.0;
+        const stripH = 40.0;
+        const bottomH = 48.0;
+        final compactScreen = c.maxHeight < 560;
+        final expanded = _engineExpanded && !compactScreen;
+        final engineLines = _engineOn ? (expanded ? _settings.multiPv : 1) : 0;
+        final engineH = _engineOn ? 34.0 + 24.0 * engineLines : 0.0;
+        // espaço mínimo abaixo do tabuleiro: lances (e o explorador, se aberto)
+        final minRest = _explorerOn ? (compactScreen ? 150.0 : 210.0) : 72.0;
         final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
         final available = c.maxHeight - stripH - bottomH - engineH - minRest;
-        final boardSize = math.max(160.0, math.min(c.maxWidth - evalBar, available));
+        final boardSize = math.max(150.0, math.min(c.maxWidth - evalBar, available));
+        // em telas baixas o explorador ocupa o lugar da lista de lances
+        final explorerOnly = _explorerOn && compactScreen;
         return Column(
           children: [
             SizedBox(height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
-            if (_engineOn) _enginePanel(),
+            if (_engineOn) _enginePanel(expanded, canExpand: !compactScreen),
             _boardArea(boardSize, evalBar),
             Expanded(
-              child: _explorerOn
-                  ? Column(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
+              child: !_explorerOn
+                  ? _movesView()
+                  : explorerOnly
+                      ? ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m))
+                      : Column(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
+                            ),
+                            Container(height: 1, color: AppColors.border),
+                            Expanded(flex: 2, child: _movesView()),
+                          ],
                         ),
-                        Container(height: 1, color: AppColors.border),
-                        Expanded(flex: 2, child: _movesView()),
-                      ],
-                    )
-                  : _movesView(),
             ),
             SizedBox(height: bottomH, child: _bottomBar()),
           ],
@@ -755,6 +772,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   PreferredSizeWidget _appBar() {
+    // (altura menor para sobrar espaço para o tabuleiro)
     final rec = _record;
     String subtitle;
     if (rec != null) {
@@ -771,6 +789,7 @@ class _GameScreenState extends State<GameScreen> {
     final hasSiblings = _siblings.length > 1 && i >= 0;
     return AppBar(
       titleSpacing: 0,
+      toolbarHeight: 50,
       leading: IconButton(
         tooltip: 'Tabuleiros abertos',
         onPressed: widget.host.openDrawer,
@@ -939,7 +958,7 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _enginePanel() {
+  Widget _enginePanel(bool expanded, {bool canExpand = true}) {
     final best = _engine.best;
     final eval = best?.evalText ?? (_current.position.isGameOver ? '—' : '…');
     final status = _engine.error != null
@@ -950,14 +969,14 @@ class _GameScreenState extends State<GameScreen> {
                 ? 'Fim de jogo'
                 : '${_engine.engineName} · prof. ${_engine.depth}/${_settings.infinite ? '∞' : kDepthLimit}'
                     '${_engine.nps > 0 ? ' · ${(_engine.nps / 1000).round()} kn/s' : ''}';
-    final count = _engineExpanded ? _settings.multiPv : 1;
+    final count = expanded ? _settings.multiPv : 1;
     final lines = _engine.lines.take(count).toList();
     return Container(
       color: AppColors.surface,
       child: Column(
         children: [
           SizedBox(
-            height: 36,
+            height: 34,
             child: Row(
               children: [
                 const SizedBox(width: 12),
@@ -972,13 +991,13 @@ class _GameScreenState extends State<GameScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: _engine.error != null ? AppColors.loss : AppColors.textMuted)),
                 ),
-                if (_settings.multiPv > 1)
+                if (_settings.multiPv > 1 && canExpand)
                   IconButton(
                     tooltip: _engineExpanded ? 'Mostrar só a melhor linha' : 'Mostrar todas as linhas',
                     visualDensity: VisualDensity.compact,
                     iconSize: 20,
                     onPressed: () => setState(() => _engineExpanded = !_engineExpanded),
-                    icon: Icon(_engineExpanded ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
+                    icon: Icon(expanded ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
                   ),
                 IconButton(
                   tooltip: 'Configurar Stockfish',
@@ -992,7 +1011,7 @@ class _GameScreenState extends State<GameScreen> {
           ),
           for (var k = 0; k < count; k++)
             SizedBox(
-              height: 26,
+              height: 24,
               child: k < lines.length
                   ? InkWell(
                       onTap: () => _playEngineLine(lines[k]),
