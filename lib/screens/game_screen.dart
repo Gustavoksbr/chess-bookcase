@@ -71,6 +71,7 @@ class _GameScreenState extends State<GameScreen> {
   bool _engineOn = false;
   bool _engineExpanded = false;
   bool _explorerOn = false;
+  double? _boardFraction;
 
   // salvamento automático (modo Editar)
   Timer? _saveTimer;
@@ -227,12 +228,7 @@ class _GameScreenState extends State<GameScreen> {
     if (created) {
       _changed();
       if (!node.isMainContinuation) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            duration: const Duration(milliseconds: 1500),
-            content: Text(_isDraftBoard || _analysis ? 'Nova variante (rascunho)' : 'Nova variante salva na partida'),
-          ));
+        toast(context, _isDraftBoard || _analysis ? 'Nova variante (rascunho)' : 'Nova variante salva na partida');
       }
     }
     _persistBoard();
@@ -366,7 +362,9 @@ class _GameScreenState extends State<GameScreen> {
       return;
     }
     // voltando para Editar
-    if (_draftDirty) {
+    if (_draftDirty && !_settings.confirmDiscard) {
+      _discardDraft();
+    } else if (_draftDirty) {
       final choice = await _askDraft();
       if (choice == null) return;
       if (choice == 'save') {
@@ -421,6 +419,11 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<bool> _confirmLeave() async {
     if (!_draftDirty || !_analysis) return true;
+    if (!_settings.confirmDiscard) {
+      _draftDirty = false;
+      _ob.movetext = '';
+      return true;
+    }
     final choice = await _askDraft();
     if (choice == null) return false;
     if (choice == 'save') {
@@ -442,7 +445,7 @@ class _GameScreenState extends State<GameScreen> {
 
   void _toggleEngine() {
     if (!_settings.engineEnabled) {
-      toast(context, 'O Stockfish está desligado em Ajustes › Motor de análise.');
+      toast(context, 'O Stockfish está desligado em Ajustes › Motor de análise.', important: true);
       return;
     }
     setState(() => _engineOn = !_engineOn);
@@ -714,27 +717,32 @@ class _GameScreenState extends State<GameScreen> {
       body: LayoutBuilder(builder: (context, c) {
         const stripH = 40.0;
         const bottomH = 48.0;
+        const handleH = 18.0;
         final compactScreen = c.maxHeight < 560;
         final expanded = _engineExpanded && !compactScreen;
         final engineLines = _engineOn ? (expanded ? _settings.multiPv : 1) : 0;
         final engineH = _engineOn ? 34.0 + 24.0 * engineLines : 0.0;
-        // espaço mínimo abaixo do tabuleiro: lances (e o explorador, se aberto)
-        final minRest = _explorerOn ? (compactScreen ? 150.0 : 210.0) : 72.0;
         final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
-        final available = c.maxHeight - stripH - bottomH - engineH - minRest;
-        final boardSize = math.max(150.0, math.min(c.maxWidth - evalBar, available));
-        // em telas baixas o explorador ocupa o lugar da lista de lances
-        final explorerOnly = _explorerOn && compactScreen;
+        // maior tabuleiro possível deixando ao menos 2 linhas de lances
+        final maxBoard = math.max(
+            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - 56));
+        const minBoard = 150.0;
+        // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
+        final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);
+        final explorerFull = _explorerOn && (_settings.explorerReplacesMoves || compactScreen);
         return Column(
           children: [
             SizedBox(key: const ValueKey('strip'), height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
-            if (_engineOn) KeyedSubtree(key: const ValueKey('engine'), child: _enginePanel(expanded, canExpand: !compactScreen)),
+            if (_engineOn)
+              KeyedSubtree(
+                  key: const ValueKey('engine'), child: _enginePanel(expanded, canExpand: !compactScreen)),
             // a chave mantém o mesmo tabuleiro quando o painel do motor aparece/some
             KeyedSubtree(key: const ValueKey('board'), child: _boardArea(boardSize, evalBar)),
+            _resizeHandle(handleH, maxBoard - minBoard),
             Expanded(
               child: !_explorerOn
                   ? _movesView()
-                  : explorerOnly
+                  : explorerFull
                       ? ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m))
                       : Column(
                           children: [
@@ -751,6 +759,38 @@ class _GameScreenState extends State<GameScreen> {
           ],
         );
       }),
+    );
+  }
+
+  /// Alça para aumentar/diminuir o tabuleiro arrastando (toque duplo: tamanho máximo).
+  Widget _resizeHandle(double height, double range) {
+    return GestureDetector(
+      key: const ValueKey('board-resize-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: range <= 0
+          ? null
+          : (d) => setState(() {
+                final f = (_boardFraction ?? _settings.boardFraction) + d.delta.dy / range;
+                _boardFraction = f.clamp(0.0, 1.0);
+              }),
+      onVerticalDragEnd: (_) {
+        if (_boardFraction != null) _settings.boardFraction = _boardFraction!;
+      },
+      onDoubleTap: () {
+        setState(() => _boardFraction = 1.0);
+        _settings.boardFraction = 1.0;
+      },
+      child: Container(
+        height: height,
+        width: double.infinity,
+        color: AppColors.strip,
+        alignment: Alignment.center,
+        child: Container(
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(color: AppColors.textFaint, borderRadius: BorderRadius.circular(2)),
+        ),
+      ),
     );
   }
 

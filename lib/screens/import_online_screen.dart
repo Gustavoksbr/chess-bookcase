@@ -68,7 +68,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
         setState(() => _error = 'Baixei os dados, mas não encontrei partidas válidas.');
         return;
       }
-      toast(context, '${ids.length} partida${ids.length == 1 ? '' : 's'} importada${ids.length == 1 ? '' : 's'}.');
+      toast(context, '${ids.length} partida${ids.length == 1 ? '' : 's'} importada${ids.length == 1 ? '' : 's'}.', important: true);
       // Devolve a pasta criada (para abrir) ou true.
       Navigator.of(context).pop<Object>(_newFolder && target != null ? target : true);
     } on ImportException catch (e) {

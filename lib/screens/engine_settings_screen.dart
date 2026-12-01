@@ -88,7 +88,7 @@ class _EngineSettingsScreenState extends State<EngineSettingsScreen> {
               groupValue: s.engineFlavor,
               onChanged: (v) {
                 if (v == EngineFlavor.full && !_hasNet) {
-                  toast(context, 'Baixe a rede neural completa primeiro (botão abaixo).');
+                  toast(context, 'Baixe a rede neural completa primeiro (botão abaixo).', important: true);
                   return;
                 }
                 if (v != null) s.engineFlavor = v;

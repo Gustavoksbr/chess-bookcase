@@ -85,7 +85,7 @@ Future<String> folderPathString(int? folderId, {int? relativeTo}) async {
 Future<void> shareGames(BuildContext context, List<GameRecord> games,
     {required String fileName, int? relativeTo, bool keepFolders = false}) async {
   if (games.isEmpty) {
-    toast(context, 'Nenhuma partida para exportar.');
+    toast(context, 'Nenhuma partida para exportar.', important: true);
     return;
   }
   final buf = StringBuffer();
@@ -242,7 +242,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
       final choice = await pickFolder(context, title: 'Mover "${f.name}" para…', excludeId: f.id);
       if (choice == null) return;
       if (choice.id != null && await _db.isInside(choice.id!, f.id!)) {
-        if (context.mounted) toast(context, 'Não dá para mover uma pasta para dentro dela mesma.');
+        if (context.mounted) toast(context, 'Não dá para mover uma pasta para dentro dela mesma.', important: true);
         return;
       }
       await _db.moveFolder(f.id!, choice.id);

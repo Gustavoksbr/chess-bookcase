@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../db/library_db.dart';
 import '../db/models.dart';
+import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'game_screen.dart';
@@ -195,7 +196,8 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
   }
 
   Future<void> _close(OpenBoard b) async {
-    final hasContent = b.isDraft ? !(b.movetext.trim().isEmpty || b.movetext.trim() == '*') : b.movetext.isNotEmpty;
+    final hasContent = AppSettings.instance.confirmDiscard &&
+        (b.isDraft ? !(b.movetext.trim().isEmpty || b.movetext.trim() == '*') : b.movetext.isNotEmpty);
     if (hasContent) {
       final ok = await confirm(
         context,

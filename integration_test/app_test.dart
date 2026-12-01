@@ -107,11 +107,21 @@ void main() {
     await tap(inBoard(find.byTooltip('Início')));
     await tap(inBoard(find.byTooltip('Explorador (mestres e tablebase)')), wait: 5);
     await shot('06_explorador');
+    final handle = find.byKey(const ValueKey('board-resize-handle'));
+    if (handle.evaluate().isNotEmpty) {
+      await tester.drag(handle, const Offset(0, -160));
+      await _wait(tester, 2);
+    }
+    await shot('06b_tabuleiro_menor');
 
     await tap(find.descendant(of: find.byType(ExplorerPanel), matching: find.text('d4')), wait: 3);
     await shot('07_variante_rascunho');
 
     await tap(inBoard(find.byTooltip('Fechar explorador')));
+    if (handle.evaluate().isNotEmpty) {
+      await tester.drag(handle, const Offset(0, 400));
+      await _wait(tester, 1);
+    }
     await shot('08_rascunho_sem_explorador');
 
     await tap(inBoard(find.byTooltip('Tabuleiros abertos')));

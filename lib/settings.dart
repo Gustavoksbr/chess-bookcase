@@ -94,6 +94,29 @@ class AppSettings extends ChangeNotifier {
   bool get showCoordinates => _b('board.coords', true);
   set showCoordinates(bool v) => _set('board.coords', v);
 
+  // --------------------------------------------------------- comportamento
+  /// Pedir confirmação antes de descartar análises e rascunhos.
+  bool get confirmDiscard => _b('ui.confirmDiscard', false);
+  set confirmDiscard(bool v) => _set('ui.confirmDiscard', v);
+
+  /// Avisos rápidos (ex.: "PGN copiado", "Nova variante"). Erros sempre aparecem.
+  bool get showNotices => _b('ui.notices', false);
+  set showNotices(bool v) => _set('ui.notices', v);
+
+  /// Dicas com o nome do botão ao segurar o dedo nele.
+  bool get showTooltips => _b('ui.tooltips', false);
+  set showTooltips(bool v) => _set('ui.tooltips', v);
+
+  /// O explorador ocupa o lugar da lista de lances (senão divide o espaço).
+  bool get explorerReplacesMoves => _b('ui.explorerFull', true);
+  set explorerReplacesMoves(bool v) => _set('ui.explorerFull', v);
+
+  /// Tamanho do tabuleiro escolhido arrastando (0 = mínimo, 1 = máximo).
+  double get boardFraction => (_prefs.getDouble('board.fraction') ?? 1.0).clamp(0.0, 1.0);
+  set boardFraction(double v) {
+    _prefs.setDouble('board.fraction', v.clamp(0.0, 1.0));
+  }
+
   // ------------------------------------------------------------ biblioteca
   /// Seus nomes/usuários, separados por vírgula: marcam sua cor nas partidas importadas.
   String get myNames => _prefs.getString('me.names') ?? '';

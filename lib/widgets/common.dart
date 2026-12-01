@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
+import '../settings.dart';
 import '../theme.dart';
 
 class SectionHeader extends StatelessWidget {
@@ -299,10 +300,21 @@ Future<bool> confirm(BuildContext context, String title, String message, {String
   return r ?? false;
 }
 
-void toast(BuildContext context, String msg) {
+/// Mostra um aviso no topo da tela (para não cobrir o que se está tocando).
+/// Avisos que não são [important] só aparecem se o usuário ligou "avisos rápidos".
+void toast(BuildContext context, String msg, {bool important = false}) {
+  if (!important && !AppSettings.instance.showNotices) return;
+  final mq = MediaQuery.of(context);
+  final bottom = mq.size.height - mq.padding.top - 140;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+    ..showSnackBar(SnackBar(
+      content: Text(msg),
+      behavior: SnackBarBehavior.floating,
+      duration: Duration(milliseconds: important ? 3500 : 1500),
+      margin: EdgeInsets.fromLTRB(12, 0, 12, bottom > 80 ? bottom : 12),
+      dismissDirection: DismissDirection.up,
+    ));
 }
 
 /// Resultado da escolha de pasta: [id] nulo = raiz da biblioteca.

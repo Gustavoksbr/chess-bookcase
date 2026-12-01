@@ -60,7 +60,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
     try {
       Chess.fromSetup(Setup.parseFen(fen));
     } catch (_) {
-      if (mounted) toast(context, 'FEN inválido.');
+      if (mounted) toast(context, 'FEN inválido.', important: true);
       return;
     }
     await _openNewGame(fen: fen);
@@ -79,7 +79,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
       await _import(text);
     } catch (e) {
-      if (mounted) toast(context, 'Não consegui ler o arquivo: $e');
+      if (mounted) toast(context, 'Não consegui ler o arquivo: $e', important: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -89,7 +89,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
     final ids = await importPgnText(text, widget.folderId);
     if (!mounted) return;
     if (ids.isEmpty) {
-      toast(context, 'Nenhuma partida reconhecida nesse PGN.');
+      toast(context, 'Nenhuma partida reconhecida nesse PGN.', important: true);
       return;
     }
     if (ids.length == 1) {
@@ -100,7 +100,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
         builder: (_) => GameInfoScreen(game: g, openGameAfter: true),
       ));
     } else {
-      toast(context, '${ids.length} partidas importadas.');
+      toast(context, '${ids.length} partidas importadas.', important: true);
       Navigator.of(context).pop();
     }
   }

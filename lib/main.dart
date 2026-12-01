@@ -22,11 +22,21 @@ class ChessBookcaseApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Chess Bookcase',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: const HomeShell(),
+    final settings = AppSettings.instance;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, child) => MaterialApp(
+        title: 'Chess Bookcase',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme().copyWith(
+          // dicas ao segurar os botões só se o usuário quiser
+          tooltipTheme: TooltipThemeData(
+            triggerMode: settings.showTooltips ? TooltipTriggerMode.longPress : TooltipTriggerMode.manual,
+          ),
+        ),
+        home: child,
+      ),
+      child: const HomeShell(),
     );
   }
 }

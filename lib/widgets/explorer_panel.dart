@@ -137,11 +137,11 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   Widget _tabs() {
     Widget tab(ExplorerTab t, String label, IconData icon, {bool enabled = true}) {
       final active = _tab == t;
+      final color = active ? AppColors.textStrong : (enabled ? AppColors.textMuted : AppColors.textFaint);
       return Expanded(
         child: InkWell(
           onTap: !enabled
-              ? () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('A tablebase só vale para posições com até 7 peças.')))
+              ? null
               : () {
                   setState(() => _manualTab = t);
                   _load();
@@ -154,14 +154,23 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 17, color: active ? AppColors.textStrong : (enabled ? AppColors.textMuted : AppColors.textFaint)),
+                Icon(enabled ? icon : Icons.lock_outline, size: 17, color: color),
                 const SizedBox(width: 6),
-                Text(label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: active ? AppColors.textStrong : (enabled ? AppColors.textMuted : AppColors.textFaint),
-                    )),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: color,
+                        )),
+                    // em vez de um aviso, a explicação fica no próprio botão
+                    if (!enabled)
+                      const Text('até 7 peças', style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
+                  ],
+                ),
               ],
             ),
           ),

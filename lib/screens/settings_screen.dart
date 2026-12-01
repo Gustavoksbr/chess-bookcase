@@ -50,9 +50,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
       final ids = await importPgnText(text, null);
-      if (mounted) toast(context, '${ids.length} partida(s) importada(s), com as pastas.');
+      if (mounted) toast(context, '${ids.length} partida(s) importada(s), com as pastas.', important: true);
     } catch (e) {
-      if (mounted) toast(context, 'Não consegui importar: $e');
+      if (mounted) toast(context, 'Não consegui importar: $e', important: true);
     }
   }
 
@@ -150,6 +150,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Mostrar coordenadas'),
             value: s.showCoordinates,
             onChanged: (v) => s.showCoordinates = v,
+          ),
+          const SectionHeader('Comportamento'),
+          SwitchListTile(
+            secondary: const Icon(Icons.help_outline),
+            title: const Text('Confirmar antes de descartar análises'),
+            subtitle: const Text('Ao fechar um tabuleiro ou voltar de Analisar para Editar'),
+            value: s.confirmDiscard,
+            onChanged: (v) => s.confirmDiscard = v,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.notifications_none),
+            title: const Text('Avisos rápidos'),
+            subtitle: const Text('"PGN copiado", "Nova variante"… (erros sempre aparecem)'),
+            value: s.showNotices,
+            onChanged: (v) => s.showNotices = v,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.touch_app_outlined),
+            title: const Text('Dicas ao segurar os botões'),
+            subtitle: const Text('Mostra o nome do botão ao segurar o dedo nele'),
+            value: s.showTooltips,
+            onChanged: (v) => s.showTooltips = v,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.menu_book_outlined),
+            title: const Text('Explorador ocupa o lugar dos lances'),
+            subtitle: const Text('Desligado: divide o espaço com a lista de lances'),
+            value: s.explorerReplacesMoves,
+            onChanged: (v) => s.explorerReplacesMoves = v,
+          ),
+          ListTile(
+            leading: const Icon(Icons.height),
+            title: const Text('Tamanho do tabuleiro'),
+            subtitle: const Text('Arraste a alça abaixo do tabuleiro; toque duplo nela volta ao máximo'),
+            trailing: TextButton(onPressed: () => s.boardFraction = 1.0, child: const Text('Máximo')),
           ),
           const SectionHeader('Biblioteca'),
           ListTile(
