@@ -123,7 +123,7 @@ class _FolderScreenState extends State<FolderScreen> {
               child: RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.only(top: 12, bottom: 160),
+                  padding: const EdgeInsets.only(top: 12, bottom: 240),
                   children: [
                     _infoCard(f),
                     if (_subs.isNotEmpty) ...[

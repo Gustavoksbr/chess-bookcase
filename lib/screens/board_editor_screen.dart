@@ -145,7 +145,8 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
         ],
       ),
       body: LayoutBuilder(builder: (context, c) {
-        final size = math.min(c.maxWidth, c.maxHeight - 300).clamp(200.0, c.maxWidth).toDouble();
+        // o tabuleiro tem prioridade; o resto rola abaixo dele
+        final size = math.min(c.maxWidth, c.maxHeight - 120).clamp(200.0, c.maxWidth).toDouble();
         return ListView(
           children: [
             _paletteRow(_orientation.opposite),
