@@ -202,13 +202,13 @@ class _FolderScreenState extends State<FolderScreen> {
                     for (final g in _games)
                       GameTile(game: g, onTap: () => _openGame(g), onLongPress: () => gameActions(context, g, _load)),
                     if (_games.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
+                      Padding(
+                        padding: const EdgeInsets.all(24),
                         child: Text(
                             _isSource
                                 ? 'Nenhuma partida ainda. Toque em Atualizar para baixar.'
                                 : 'Nenhuma partida aqui ainda. Toque em + Partida.',
-                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
+                            textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
                       ),
                   ],
                 ),

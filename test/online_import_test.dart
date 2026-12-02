@@ -99,14 +99,14 @@ void main() {
     expect(r.count, greaterThan(0));
     expect(PgnGame.parseMultiGamePgn(r.pgn), isNotEmpty);
   }, tags: 'network');
-}
 
-String _firstGameId(String pgn) =>
-    RegExp(r'\[(?:Site "https://lichess\.org/|GameId ")([A-Za-z0-9]{8})').firstMatch(pgn)?.group(1) ??
-    (throw StateError('sem id de partida no PGN:\n${pgn.substring(0, pgn.length < 600 ? pgn.length : 600)}'))
   test('confere contas nos dois sites', () async {
     expect(await verifyAccount('lichess', 'DrNykterstein'), contains('DrNykterstein'));
     expect(await verifyAccount('chesscom', 'hikaru'), contains('Hikaru'));
     expect(() => verifyAccount('lichess', 'zz-conta-que-nao-existe-123'), throwsA(isA<AccountError>()));
   }, tags: 'network');
 }
+
+String _firstGameId(String pgn) =>
+    RegExp(r'\[(?:Site "https://lichess\.org/|GameId ")([A-Za-z0-9]{8})').firstMatch(pgn)?.group(1) ??
+    (throw StateError('sem id de partida no PGN:\n${pgn.substring(0, pgn.length < 600 ? pgn.length : 600)}'));
