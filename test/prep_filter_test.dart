@@ -39,4 +39,22 @@ void main() {
     expect(rec('60').speed, 'Bullet');
     expect(rec('1/86400').speed, 'Correspondência');
   });
+
+  test('identificador de origem e impressão digital', () {
+    GameRecord rec(String headers) => recordFromPgn(PgnGame.parsePgn('$headers\n\n1. e4 e5 *'));
+    expect(rec('[Site "https://lichess.org/AbCd1234"]').sourceId, 'lichess:AbCd1234');
+    expect(rec('[Link "https://www.chess.com/game/live/987654"]').sourceId, 'chesscom:987654');
+    expect(rec('[BookcaseSourceId "chesscom-lib:x-1"]').sourceId, 'chesscom-lib:x-1');
+    final a = rec('[White "A"]\n[Black "B"]\n[Date "2026.12.03"]');
+    final b = rec('[White "A"]\n[Black "B"]\n[Date "2026.12.03"]');
+    expect(a.sourceId, startsWith('fp:'));
+    expect(a.sourceId, b.sourceId);
+    expect(a.uid, isNot(b.uid));
+    final c = rec('[White "A"]\n[Black "C"]\n[Date "2026.12.03"]');
+    expect(c.sourceId, isNot(a.sourceId));
+    // exportar e reimportar mantém os identificadores
+    final back = recordFromPgn(PgnGame.parsePgn(exportPgn(a)));
+    expect(back.sourceId, a.sourceId);
+    expect(back.uid, a.uid);
+  });
 }

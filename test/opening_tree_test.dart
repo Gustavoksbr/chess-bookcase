@@ -36,8 +36,8 @@ void main() {
 
   test('chave de partida para não duplicar', () {
     final a = GameRecord(site: 'https://lichess.org/abcd1234');
-    expect(gameKey(a), 'https://lichess.org/abcd1234');
+    expect(gameKey(a), 'lichess:abcd1234');
     final b = GameRecord(extraHeaders: 'Link\thttps://www.chess.com/game/live/1');
-    expect(gameKey(b), 'https://www.chess.com/game/live/1');
+    expect(gameKey(b), 'chesscom:1');
   });
 }

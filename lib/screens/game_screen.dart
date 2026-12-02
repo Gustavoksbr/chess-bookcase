@@ -19,6 +19,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/explorer_panel.dart';
 import '../widgets/move_list.dart';
+import '../main.dart';
+import 'board_editor_screen.dart';
 import 'engine_settings_screen.dart';
 import 'game_info_screen.dart';
 
@@ -660,6 +662,11 @@ class _GameScreenState extends State<GameScreen> {
         }
       case 'saveDraft':
         await _saveDraftBoard();
+      case 'editor':
+        final fen = await Navigator.of(context).push<String>(MaterialPageRoute(
+            builder: (_) => BoardEditorScreen(initialFen: _current.position.fen, confirmLabel: 'Abrir rascunho')));
+        if (fen == null || !mounted) return;
+        HomeShell.openDraft(context, '', startFen: fen);
     }
   }
 
@@ -879,6 +886,7 @@ class _GameScreenState extends State<GameScreen> {
           onSelected: _menu,
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'flip', child: Text('Virar tabuleiro')),
+            const PopupMenuItem(value: 'editor', child: Text('Montar posição (novo rascunho)')),
             const PopupMenuItem(value: 'comment', child: Text('Comentar lance')),
             if (_isDraftBoard) const PopupMenuItem(value: 'saveDraft', child: Text('Salvar na biblioteca')),
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),

@@ -65,10 +65,12 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
       final ids = await importPgnText(result.pgn, target, extraNames: result.myNames);
       if (!mounted) return;
       if (ids.isEmpty) {
-        setState(() => _error = 'Baixei os dados, mas não encontrei partidas válidas.');
+        setState(() => _error = lastImportSkipped > 0
+            ? 'Nada novo: as $lastImportSkipped partidas já estavam salvas aqui.'
+            : 'Baixei os dados, mas não encontrei partidas válidas.');
         return;
       }
-      toast(context, '${ids.length} partida${ids.length == 1 ? '' : 's'} importada${ids.length == 1 ? '' : 's'}.', important: true);
+      toast(context, '${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.', important: true);
       // Devolve a pasta criada (para abrir) ou true.
       Navigator.of(context).pop<Object>(_newFolder && target != null ? target : true);
     } on ImportException catch (e) {

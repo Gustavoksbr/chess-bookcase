@@ -49,6 +49,9 @@ Future<List<int>> importPgnText(String text, int? folderId, {List<String> extraN
   final games = parseManyPgn(text);
   final ids = <int>[];
   final folderCache = <String, int?>{};
+  // partidas que já estão no destino não entram de novo (retomar importação interrompida)
+  final known = await _db.sourceIdsIn(folderId);
+  lastImportSkipped = 0;
   for (final pg in games) {
     var target = folderId;
     final sub = (pg.headers[kFolderHeader] ?? '').trim();
@@ -56,11 +59,19 @@ Future<List<int>> importPgnText(String text, int? folderId, {List<String> extraN
       target = folderCache[sub] ??= await _ensurePath(folderId, sub);
     }
     final rec = recordFromPgn(pg, folderId: target, myNames: myNames);
+    if (known.contains(rec.sourceId)) {
+      lastImportSkipped++;
+      continue;
+    }
+    known.add(rec.sourceId);
     if (rec.event.isEmpty || rec.site.isEmpty) await inheritFromFolder(rec);
     ids.add(await _db.insertGame(rec));
   }
   return ids;
 }
+
+/// Quantas partidas a última importação ignorou por já existirem.
+int lastImportSkipped = 0;
 
 Future<int?> _ensurePath(int? base, String path) async {
   var current = base;
@@ -147,6 +158,7 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
     case 'dup':
       final copy = g.copy()
         ..id = null
+        ..uid = ''
         ..createdAt = DateTime.now().millisecondsSinceEpoch
         ..openedAt = 0;
       await _db.insertGame(copy);

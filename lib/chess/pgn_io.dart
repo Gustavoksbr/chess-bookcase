@@ -12,6 +12,7 @@ const _knownHeaders = {
   'Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result', 'WhiteElo', 'BlackElo',
   'TimeControl', 'Termination', 'ECO', 'Opening', 'FEN', 'SetUp', 'Annotator', 'PlyCount',
   'BookcaseSide', 'BookcaseSpeed', 'BookcaseTags', 'BookcaseNotes', kFolderHeader,
+  'BookcaseSourceId', 'BookcaseUid',
 };
 
 /// Rótulos dos motivos de resultado (como no Chess.com/Lichess).
@@ -121,6 +122,10 @@ Map<String, String> headersFor(GameRecord g, {String? folderPath}) {
   if (g.tags.isNotEmpty) h['BookcaseTags'] = g.tags;
   if (g.notes.isNotEmpty) h['BookcaseNotes'] = g.notes.replaceAll('\n', ' / ');
   if (folderPath != null && folderPath.isNotEmpty) h[kFolderHeader] = folderPath;
+  // identificadores: reimportar um backup não duplica nada
+  g.ensureIds();
+  h['BookcaseSourceId'] = g.sourceId;
+  h['BookcaseUid'] = g.uid;
   for (final line in g.extraHeaders.split('\n')) {
     final i = line.indexOf('\t');
     if (i > 0) h.putIfAbsent(line.substring(0, i), () => line.substring(i + 1));
@@ -159,6 +164,8 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId, List<String>
   rec.mySide = v('BookcaseSide');
   rec.tags = v('BookcaseTags');
   rec.notes = v('BookcaseNotes');
+  rec.sourceId = v('BookcaseSourceId');
+  rec.uid = v('BookcaseUid');
 
   final tcRaw = v('TimeControl');
   final tc = RegExp(r'^(\d+)\s*\+\s*(\d+)$').firstMatch(tcRaw);
@@ -202,6 +209,7 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId, List<String>
   final tree = MoveTree.fromPgn(game.makePgn(), fen: fen);
   rec.movetext = tree.toMovetext();
   rec.plyCount = tree.mainline.length;
+  rec.ensureIds();
   if (rec.eco.isEmpty || rec.opening.isEmpty) {
     final op = Openings.instance.lookup(tree.mainline);
     if (op != null) {

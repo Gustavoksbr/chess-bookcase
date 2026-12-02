@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../chess/pgn_io.dart';
@@ -10,6 +12,7 @@ import '../widgets/common.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
 import 'add_game_screen.dart';
+import 'game_screen.dart' show GameMode;
 import 'opponent_screen.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
@@ -197,6 +200,16 @@ class _FolderScreenState extends State<FolderScreen> {
           label: const Text('Nova subpasta'),
         ),
         const SizedBox(height: 12),
+        if (!(_folder?.isOpponent ?? false)) ...[
+          FloatingActionButton.extended(
+            heroTag: 'next',
+            backgroundColor: AppColors.good,
+            onPressed: _nextRound,
+            icon: const Icon(Icons.flash_on),
+            label: Text('Rodada ${_nextRoundNumber()}'),
+          ),
+          const SizedBox(height: 12),
+        ],
         FloatingActionButton.extended(
           heroTag: 'game',
           onPressed: () async {
@@ -209,6 +222,75 @@ class _FolderScreenState extends State<FolderScreen> {
         ),
       ],
     );
+  }
+
+  int _nextRoundNumber() {
+    var max = 0;
+    for (final g in _games) {
+      final m = RegExp(r'\d+').firstMatch(g.round);
+      if (m != null) max = math.max(max, int.parse(m.group(0)!));
+    }
+    return max + 1;
+  }
+
+  /// "Próxima partida do torneio": rodada numerada, dados da pasta herdados;
+  /// só falta o adversário e a cor.
+  Future<void> _nextRound() async {
+    final round = _nextRoundNumber();
+    final name = TextEditingController();
+    final elo = TextEditingController();
+    var side = 'white';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Rodada $round'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: name,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Adversário'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: elo,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Rating dele (opcional)'),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 'white', label: Text('Joguei de brancas')),
+                ButtonSegment(value: 'black', label: Text('De pretas')),
+              ],
+              selected: {side},
+              onSelectionChanged: (v) => setD(() => side = v.first),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Começar')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final me = splitNames(AppSettings.instance.myNames).firstOrNull ?? 'Eu';
+    final opp = name.text.trim();
+    final g = await createGame(widget.folderId);
+    g
+      ..round = '$round'
+      ..mySide = side
+      ..white = side == 'white' ? me : opp
+      ..black = side == 'white' ? opp : me
+      ..whiteElo = side == 'white' ? '' : elo.text.trim()
+      ..blackElo = side == 'white' ? elo.text.trim() : ''
+      ..date = pgnDateFrom(DateTime.now());
+    await LibraryDb.instance.updateGame(g);
+    if (!mounted) return;
+    HomeShell.openGame(context, g.id!, mode: GameMode.edit);
   }
 
   Widget _infoCard(Folder f) {

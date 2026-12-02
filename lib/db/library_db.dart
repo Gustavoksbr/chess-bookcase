@@ -16,13 +16,18 @@ class LibraryDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
-      version: 3,
+      version: 4,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, from, to) async {
         if (from < 2) await _createBoards(db);
         if (from < 3) {
           await db.execute("ALTER TABLE folders ADD COLUMN kind TEXT NOT NULL DEFAULT ''");
           await db.execute("ALTER TABLE folders ADD COLUMN meta TEXT NOT NULL DEFAULT ''");
+        }
+        if (from < 4) {
+          await db.execute("ALTER TABLE games ADD COLUMN source_id TEXT NOT NULL DEFAULT ''");
+          await db.execute("ALTER TABLE games ADD COLUMN uid TEXT NOT NULL DEFAULT ''");
+          await db.execute('CREATE INDEX IF NOT EXISTS games_source ON games(source_id)');
         }
       },
       onCreate: (db, version) async {
@@ -71,11 +76,14 @@ class LibraryDb {
             ply_count INTEGER NOT NULL DEFAULT 0,
             last_path TEXT NOT NULL DEFAULT '',
             extra_headers TEXT NOT NULL DEFAULT '',
+            source_id TEXT NOT NULL DEFAULT '',
+            uid TEXT NOT NULL DEFAULT '',
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
             opened_at INTEGER NOT NULL DEFAULT 0
           )''');
         await db.execute('CREATE INDEX games_folder ON games(folder_id)');
+        await db.execute('CREATE INDEX games_source ON games(source_id)');
         await db.execute('CREATE INDEX folders_parent ON folders(parent_id)');
       },
     );
@@ -290,10 +298,34 @@ class LibraryDb {
   }
 
   Future<int> insertGame(GameRecord g) async {
+    g.ensureIds();
     final map = g.toMap()..remove('id');
     final id = await (await db).insert('games', map);
     g.id = id;
     return id;
+  }
+
+  /// Identificadores de origem das partidas de uma pasta (com subpastas);
+  /// [folderId] nulo = biblioteca inteira.
+  Future<Set<String>> sourceIdsIn(int? folderId) async {
+    if (folderId == null) {
+      final rows = await (await db).rawQuery("SELECT source_id FROM games WHERE source_id != ''");
+      return rows.map((r) => r['source_id'] as String).toSet();
+    }
+    return (await gamesDeep(folderId)).map((g) => g.sourceId).where((s) => s.isNotEmpty).toSet();
+  }
+
+  /// Preenche os identificadores das partidas antigas (uma vez, depois da atualização).
+  Future<void> backfillIds() async {
+    final d = await db;
+    final rows = await d.query('games', where: "source_id = '' OR uid = ''");
+    if (rows.isEmpty) return;
+    final batch = d.batch();
+    for (final r in rows) {
+      final g = GameRecord.fromMap(r)..ensureIds();
+      batch.update('games', {'source_id': g.sourceId, 'uid': g.uid}, where: 'id = ?', whereArgs: [g.id]);
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> updateGame(GameRecord g, {bool touch = true}) async {

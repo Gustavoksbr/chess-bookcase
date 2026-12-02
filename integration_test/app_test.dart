@@ -145,6 +145,13 @@ void main() {
     await shot('12b_arvore');
     await tap(inBoard(find.byTooltip('Fechar explorador')));
 
+    // editor de posição pelo menu do tabuleiro
+    await tap(inBoard(find.byTooltip('Mais opções')));
+    await tap(find.text('Montar posição (novo rascunho)'), wait: 2);
+    await shot('12c_editor');
+    await tester.pageBack();
+    await _wait(tester, 1);
+
     await tap(find.text('Ajustes'));
     await shot('13_ajustes');
     await tap(find.text('Motor de análise (Stockfish)'));

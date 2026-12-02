@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Pasta da biblioteca. Pode conter subpastas e partidas.
 class Folder {
   Folder({
@@ -115,6 +117,8 @@ class GameRecord {
     this.plyCount = 0,
     this.lastPath = '',
     this.extraHeaders = '',
+    this.sourceId = '',
+    this.uid = '',
     int? createdAt,
     int? updatedAt,
     this.openedAt = 0,
@@ -156,6 +160,57 @@ class GameRecord {
 
   /// Outros cabeçalhos PGN importados, em linhas "Chave\tValor".
   String extraHeaders;
+
+  /// Identificador da origem (ex.: "lichess:abcd1234", "chesscom:123") ou uma
+  /// impressão digital da partida; evita importar a mesma partida duas vezes.
+  String sourceId;
+
+  /// Identificador interno único (para backup/sincronização).
+  String uid;
+
+  String? header(String name) {
+    for (final line in extraHeaders.split('\n')) {
+      if (line.startsWith('$name\t')) return line.substring(name.length + 1).trim();
+    }
+    return null;
+  }
+
+  /// Calcula [sourceId] e [uid] se ainda estiverem vazios.
+  void ensureIds() {
+    if (sourceId.isEmpty) sourceId = computeSourceId();
+    if (uid.isEmpty) uid = _randomUid();
+  }
+
+  String computeSourceId() {
+    final own = header('BookcaseSourceId');
+    if (own != null && own.isNotEmpty) return own;
+    final gameId = header('GameId');
+    if (gameId != null && gameId.isNotEmpty) return 'lichess:$gameId';
+    final lichess = RegExp(r'lichess\.org/([A-Za-z0-9]{8})').firstMatch(site);
+    if (lichess != null) return 'lichess:${lichess.group(1)}';
+    final chapter = RegExp(r'lichess\.org/study/\w+/(\w+)').firstMatch(header('ChapterURL') ?? '');
+    if (chapter != null) return 'lichess-study:${chapter.group(1)}';
+    final link = header('Link') ?? '';
+    final cc = RegExp(r'chess\.com/(?:game/)?(live|daily)/(?:game/)?(\d+)').firstMatch(link);
+    if (cc != null) return 'chesscom:${cc.group(2)}';
+    if (link.isNotEmpty) return link;
+    // sem identificador: impressão digital (jogadores, data, rodada e lances)
+    final moves = movetext.replaceAll(RegExp(r'\{[^}]*\}'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return 'fp:${_fnv('$white|$black|$date|$round|$startFen|$moves')}';
+  }
+
+  static String _fnv(String s) {
+    var h = 0xcbf29ce484222325;
+    for (final c in s.codeUnits) {
+      h ^= c;
+      h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+    }
+    return h.toUnsigned(64).toRadixString(16);
+  }
+
+  static final _rnd = Random.secure();
+  static String _randomUid() =>
+      List.generate(16, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   int createdAt;
   int updatedAt;
   int openedAt;
@@ -209,6 +264,8 @@ class GameRecord {
         'ply_count': plyCount,
         'last_path': lastPath,
         'extra_headers': extraHeaders,
+        'source_id': sourceId,
+        'uid': uid,
         'created_at': createdAt,
         'updated_at': updatedAt,
         'opened_at': openedAt,
@@ -242,6 +299,8 @@ class GameRecord {
       plyCount: (m['ply_count'] as int?) ?? 0,
       lastPath: s('last_path'),
       extraHeaders: s('extra_headers'),
+      sourceId: s('source_id'),
+      uid: s('uid'),
       createdAt: m['created_at'] as int?,
       updatedAt: m['updated_at'] as int?,
       openedAt: (m['opened_at'] as int?) ?? 0,

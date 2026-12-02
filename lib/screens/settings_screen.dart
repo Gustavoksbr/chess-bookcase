@@ -50,7 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
       final ids = await importPgnText(text, null);
-      if (mounted) toast(context, '${ids.length} partida(s) importada(s), com as pastas.', important: true);
+      if (mounted) toast(context, '${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}, com as pastas.', important: true);
     } catch (e) {
       if (mounted) toast(context, 'Não consegui importar: $e', important: true);
     }

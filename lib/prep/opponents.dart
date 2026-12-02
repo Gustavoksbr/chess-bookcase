@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
@@ -50,14 +51,7 @@ Future<Folder> createOpponent(int? parentId, String name, OpponentAccounts acc, 
 }
 
 /// Chave para não importar a mesma partida duas vezes.
-String gameKey(GameRecord g) {
-  for (final line in g.extraHeaders.split('\n')) {
-    if (line.startsWith('Link\t')) return line.substring(5).trim();
-    if (line.startsWith('GameId\t')) return 'lichess:${line.substring(7).trim()}';
-  }
-  if (g.site.startsWith('http')) return g.site.trim();
-  return '${g.white}|${g.black}|${g.date}|${g.round}|${g.plyCount}';
-}
+String gameKey(GameRecord g) => (g..ensureIds()).sourceId;
 
 /// Cor que o oponente (ou você) jogou numa partida, pela pasta em que ela está.
 String colorOfGame(GameRecord g, Map<int, Folder> folders) {
@@ -108,7 +102,7 @@ class PrepDownloads extends ChangeNotifier {
     final db = LibraryDb.instance;
     final acc = OpponentAccounts.of(f);
     final filter = folderFilter(f);
-    final existing = {for (final g in await db.gamesDeep(f.id!)) gameKey(g): g};
+    final existing = {for (final g in await db.gamesDeep(f.id!)) (g..ensureIds()).sourceId: g};
     final client = http.Client();
     var lastNotify = DateTime.now();
 
@@ -128,7 +122,7 @@ class PrepDownloads extends ChangeNotifier {
       final rec = recordFromPgn(pg, folderId: white ? whiteFolder : blackFolder);
       // a cor não limita o download (o filtro de cor é só para a árvore)
       if (!(filter.copy()..color = '').matches(rec, white ? 'white' : 'black')) return;
-      final k = gameKey(rec);
+      final k = rec.sourceId;
       final old = existing[k];
       if (old != null) {
         // completa dados de partidas baixadas por versões antigas
@@ -154,7 +148,7 @@ class PrepDownloads extends ChangeNotifier {
         try {
           final site = await db.ensureFolder(f.id, kChesscom);
           final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _chesscom(client, acc.chesscom, filter, (pg) => save(pg, acc.chesscom, w, b, kChesscom), tick);
+          await _chesscom(client, f.id!, acc.chesscom, filter, (pg) => save(pg, acc.chesscom, w, b, kChesscom), tick);
         } catch (e) {
           st.errors.add('Chess.com: ${_msg(e)}');
         }
@@ -163,7 +157,7 @@ class PrepDownloads extends ChangeNotifier {
         try {
           final site = await db.ensureFolder(f.id, kLichess);
           final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _lichess(client, acc.lichess, filter, (pg) => save(pg, acc.lichess, w, b, kLichess), tick);
+          await _lichess(client, f.id!, acc.lichess, filter, (pg) => save(pg, acc.lichess, w, b, kLichess), tick);
         } catch (e) {
           st.errors.add('Lichess: ${_msg(e)}');
         }
@@ -192,6 +186,24 @@ class PrepDownloads extends ChangeNotifier {
     return s.replaceFirst('Exception: ', '');
   }
 
+  /// Marcadores de progresso (para retomar um download interrompido sem baixar tudo de novo).
+  Future<Map<String, dynamic>> _cursor(int folderId, String site, PrepFilter filter) async {
+    final f = await LibraryDb.instance.folder(folderId);
+    final c = f == null ? null : folderMeta(f)['cursor_$site'];
+    if (c is Map<String, dynamic> && c['sig'] == filter.downloadSignature) return c;
+    return {'sig': filter.downloadSignature};
+  }
+
+  Future<void> _saveCursor(int folderId, String site, Map<String, dynamic> cursor) async {
+    final db = LibraryDb.instance;
+    final f = await db.folder(folderId);
+    if (f == null) return;
+    final m = folderMeta(f);
+    m['cursor_$site'] = cursor;
+    setFolderMeta(f, m);
+    await db.updateFolder(f);
+  }
+
   Future<String> _get(http.Client c, Uri uri) async {
     final res = await c.get(uri, headers: {'User-Agent': _ua}).timeout(const Duration(seconds: 60));
     if (res.statusCode == 404) throw Exception('usuário não encontrado');
@@ -201,9 +213,11 @@ class PrepDownloads extends ChangeNotifier {
   }
 
   /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
-  Future<void> _chesscom(http.Client c, String user, PrepFilter filter,
+  Future<void> _chesscom(http.Client c, int folderId, String user, PrepFilter filter,
       Future<void> Function(PgnGame<PgnNodeData>) save, void Function(String) tick) async {
     final u = user.toLowerCase();
+    final cursor = await _cursor(folderId, 'chesscom', filter);
+    final done = ((cursor['done'] as List?) ?? const []).map((e) => '$e').toSet();
     final list = jsonDecode(await _get(c, Uri.https('api.chess.com', '/pub/player/$u/games/archives')));
     final archives = ((list as Map)['archives'] as List? ?? const []).cast<String>();
     String month(String url) {
@@ -213,10 +227,14 @@ class PrepDownloads extends ChangeNotifier {
 
     final fromM = filter.from.length >= 7 ? filter.from.substring(0, 7) : '';
     final toM = filter.to.length >= 7 ? filter.to.substring(0, 7) : '';
+    final latest = archives.isEmpty ? '' : month(archives.last);
     final wanted = archives.where((a) {
       final m = month(a);
+      // meses já baixados por completo são pulados (o mês atual sempre é revisto)
+      if (done.contains(m) && m != latest) return false;
       return (fromM.isEmpty || m.compareTo(fromM) >= 0) && (toM.isEmpty || m.compareTo(toM) <= 0);
     }).toList();
+    if (wanted.length < archives.length) tick('Chess.com: continuando (${wanted.length} mês(es) a baixar)…');
     var i = 0;
     for (final url in wanted.reversed) {
       i++;
@@ -230,11 +248,15 @@ class PrepDownloads extends ChangeNotifier {
           await save(pg);
         }
       }
+      done.add(month(url));
+      cursor['done'] = done.toList()..sort();
+      await _saveCursor(folderId, 'chesscom', cursor);
     }
   }
 
-  /// Lichess: recebe as partidas aos poucos (stream), já filtradas pelo servidor.
-  Future<void> _lichess(http.Client c, String user, PrepFilter filter,
+  /// Lichess: recebe as partidas aos poucos (stream, da mais nova para a mais antiga),
+  /// já filtradas pelo servidor. Guarda até onde chegou para retomar depois.
+  Future<void> _lichess(http.Client c, int folderId, String user, PrepFilter filter,
       Future<void> Function(PgnGame<PgnNodeData>) save, void Function(String) tick) async {
     const perf = {
       'Bullet': 'bullet,ultraBullet',
@@ -249,17 +271,71 @@ class PrepDownloads extends ChangeNotifier {
       return (end ? d.add(const Duration(days: 1)) : d).millisecondsSinceEpoch;
     }
 
-    final params = <String, String>{
+    int? gameTime(PgnGame<PgnNodeData> pg) {
+      final d = RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})$').firstMatch(pg.headers['UTCDate'] ?? '');
+      final t = RegExp(r'^(\d{2}):(\d{2}):(\d{2})$').firstMatch(pg.headers['UTCTime'] ?? '');
+      if (d == null) return null;
+      return DateTime.utc(int.parse(d.group(1)!), int.parse(d.group(2)!), int.parse(d.group(3)!),
+              t == null ? 0 : int.parse(t.group(1)!), t == null ? 0 : int.parse(t.group(2)!),
+              t == null ? 0 : int.parse(t.group(3)!))
+          .millisecondsSinceEpoch;
+    }
+
+    final base = <String, String>{
       'clocks': 'false',
       'evals': 'false',
       'opening': 'true',
       if (filter.speeds.isNotEmpty) 'perfType': filter.speeds.map((s) => perf[s]).whereType<String>().join(','),
-      if (ms(filter.from) != null) 'since': '${ms(filter.from)}',
-      if (ms(filter.to, end: true) != null) 'until': '${ms(filter.to, end: true)}',
       if (filter.rated == 'yes') 'rated': 'true',
       if (filter.rated == 'no') 'rated': 'false',
     };
-    tick('Lichess: conectando…');
+    final since = ms(filter.from);
+    final until = ms(filter.to, end: true);
+    final cursor = await _cursor(folderId, 'lichess', filter);
+    final newest = cursor['newest'] as int?;
+    final oldest = cursor['oldest'] as int?;
+    final complete = cursor['complete'] == true;
+
+    // 1) partidas novas desde o último download (só confirma no fim)
+    if (newest != null) {
+      var top = newest;
+      await _lichessStream(c, user, {
+        ...base,
+        'since': '${math.max(since ?? 0, newest + 1)}',
+        if (until != null) 'until': '$until',
+      }, (pg) async {
+        final t = gameTime(pg);
+        if (t != null && t > top) top = t;
+        await save(pg);
+      }, tick, 'novas');
+      cursor['newest'] = top;
+      await _saveCursor(folderId, 'lichess', cursor);
+    }
+
+    // 2) continua para trás de onde parou (ou baixa tudo, na primeira vez)
+    if (!complete) {
+      var count = 0;
+      await _lichessStream(c, user, {
+        ...base,
+        if (since != null) 'since': '$since',
+        if (oldest != null) 'until': '${oldest - 1}' else if (until != null) 'until': '$until',
+      }, (pg) async {
+        final t = gameTime(pg);
+        if (t != null) {
+          if (cursor['newest'] == null || t > (cursor['newest'] as int)) cursor['newest'] = t;
+          if (cursor['oldest'] == null || t < (cursor['oldest'] as int)) cursor['oldest'] = t;
+        }
+        await save(pg);
+        if (++count % 100 == 0) await _saveCursor(folderId, 'lichess', cursor);
+      }, tick, oldest != null ? 'continuando' : 'histórico');
+      cursor['complete'] = true;
+      await _saveCursor(folderId, 'lichess', cursor);
+    }
+  }
+
+  Future<void> _lichessStream(http.Client c, String user, Map<String, String> params,
+      Future<void> Function(PgnGame<PgnNodeData>) onGame, void Function(String) tick, String label) async {
+    tick('Lichess: conectando ($label)…');
     final req = http.Request('GET', Uri.https('lichess.org', '/api/games/user/$user', params))
       ..headers['User-Agent'] = _ua
       ..headers['Accept'] = 'application/x-chess-pgn';
@@ -275,13 +351,13 @@ class PrepDownloads extends ChangeNotifier {
       buffer = parts.removeLast(); // a última pode estar incompleta
       for (final text in parts) {
         for (final pg in parseManyPgn(text)) {
-          await save(pg);
+          await onGame(pg);
         }
       }
     }
     for (final text in splitPgnGames(buffer)) {
       for (final pg in parseManyPgn(text)) {
-        await save(pg);
+        await onGame(pg);
       }
     }
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
+import 'db/library_db.dart';
 import 'screens/board_workspace.dart';
 import 'screens/game_screen.dart';
 import 'screens/library_screen.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppSettings.instance.load();
   await Openings.instance.load();
+  await LibraryDb.instance.backfillIds();
   runApp(const ChessBookcaseApp());
 }
 
@@ -51,7 +53,7 @@ class HomeShell extends StatefulWidget {
   }
 
   /// Abre um rascunho novo na aba Tabuleiro com estes lances.
-  static void openDraft(BuildContext context, String movetext) {
+  static void openDraft(BuildContext context, String movetext, {String startFen = ''}) {
     final shell = context.findAncestorStateOfType<_HomeShellState>();
     if (shell == null) return;
     shell.setState(() {
@@ -60,7 +62,7 @@ class HomeShell extends StatefulWidget {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       shell._navKeys[1].currentState?.popUntil((r) => r.isFirst);
-      shell._workspaceKey.currentState?.newDraft(movetext: movetext);
+      shell._workspaceKey.currentState?.newDraft(movetext: movetext, startFen: startFen);
     });
   }
 

@@ -10,6 +10,7 @@ import '../db/library_db.dart';
 import '../library_actions.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'board_editor_screen.dart';
 import 'folder_screen.dart';
 import 'game_info_screen.dart';
 import '../main.dart';
@@ -55,15 +56,9 @@ class _AddGameScreenState extends State<AddGameScreen> {
   }
 
   Future<void> _fromFen() async {
-    final fen = await askText(context,
-        title: 'Posição inicial (FEN)', hint: 'Cole o FEN aqui', confirm: 'Criar', maxLines: 3);
+    final fen = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const BoardEditorScreen(confirmLabel: 'Criar partida')));
     if (fen == null || fen.isEmpty) return;
-    try {
-      Chess.fromSetup(Setup.parseFen(fen));
-    } catch (_) {
-      if (mounted) toast(context, 'FEN inválido.', important: true);
-      return;
-    }
     await _openNewGame(fen: fen);
   }
 
@@ -90,7 +85,9 @@ class _AddGameScreenState extends State<AddGameScreen> {
     final ids = await importPgnText(text, widget.folderId);
     if (!mounted) return;
     if (ids.isEmpty) {
-      toast(context, 'Nenhuma partida reconhecida nesse PGN.', important: true);
+      toast(context,
+          lastImportSkipped > 0 ? 'Essas partidas já estavam salvas aqui.' : 'Nenhuma partida reconhecida nesse PGN.',
+          important: true);
       return;
     }
     if (ids.length == 1) {
@@ -101,7 +98,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
         builder: (_) => GameInfoScreen(game: g, openGameAfter: true),
       ));
     } else {
-      toast(context, '${ids.length} partidas importadas.', important: true);
+      toast(context, '${ids.length} importadas${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.', important: true);
       Navigator.of(context).pop();
     }
   }
@@ -150,7 +147,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
               if (!mounted || id is! int) return;
               await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: id)));
             }, color: AppColors.loss),
-            _option(Icons.my_location_outlined, 'A partir de uma posição (FEN)', 'Cole o FEN da posição', _fromFen),
+            _option(Icons.my_location_outlined, 'A partir de uma posição', 'Monte no tabuleiro ou cole um FEN', _fromFen),
             _option(Icons.create_new_folder_outlined, 'Nova subpasta', 'Ex.: "Rodada 6", "Preparação"',
                 _newSubfolder,
                 color: AppColors.analysis),

@@ -213,7 +213,9 @@ String? chesscomItemPgn(Object? item) {
   if (data is Map && data['pgn'] is String) pgn = data['pgn'] as String;
   pgn ??= (data is Map && data['shareData'] is Map) ? (data['shareData'] as Map)['pgn'] as String? : null;
   if (pgn == null || pgn.trim().isEmpty) return null;
-  return pgn.trim();
+  // id do item na coleção: reimportar a coleção não duplica
+  final id = item['id'];
+  return id is String && id.isNotEmpty ? '[BookcaseSourceId "chesscom-lib:$id"]\n${pgn.trim()}' : pgn.trim();
 }
 
 /// Separa um texto com várias partidas PGN.
