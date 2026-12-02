@@ -9,15 +9,17 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
-import '../prep/prep_filter.dart';
 import 'add_game_screen.dart';
 import 'opponent_screen.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
 
 class FolderScreen extends StatefulWidget {
-  const FolderScreen({super.key, required this.folderId});
+  const FolderScreen({super.key, required this.folderId, this.colorView});
   final int folderId;
+
+  /// Numa fonte (Chess.com/Lichess): mostra só as partidas em que ele jogou com esta cor.
+  final String? colorView;
 
   @override
   State<FolderScreen> createState() => _FolderScreenState();
@@ -30,6 +32,9 @@ class _FolderScreenState extends State<FolderScreen> {
   List<FolderSummary> _subs = [];
   List<GameRecord> _games = [];
   bool _fabOpen = false;
+  int _whites = 0, _blacks = 0;
+
+  bool get _isSource => _folder?.kind == 'source';
 
   String get _sort => AppSettings.instance.folderSort;
 
@@ -62,10 +67,23 @@ class _FolderScreenState extends State<FolderScreen> {
       return;
     }
     final path = await _db.folderPath(widget.folderId);
-    final subs = await _db.subfolders(widget.folderId);
-    final games = await _db.games(widget.folderId, sort: _sort);
+    var subs = await _db.subfolders(widget.folderId);
+    var games = await _db.games(widget.folderId, sort: _sort);
+    var whites = 0, blacks = 0;
+    if (f.kind == 'source') {
+      final folders = {for (final x in path) x.id!: x};
+      final sides = {for (final g in games) g.id: colorOfGame(g, folders)};
+      whites = sides.values.where((c) => c == 'white').length;
+      blacks = sides.values.where((c) => c == 'black').length;
+      if (widget.colorView != null) {
+        games = games.where((g) => sides[g.id] == widget.colorView).toList();
+        subs = [];
+      }
+    }
     if (!mounted) return;
     setState(() {
+      _whites = whites;
+      _blacks = blacks;
       _folder = f;
       _path = path;
       _subs = subs;
@@ -77,10 +95,13 @@ class _FolderScreenState extends State<FolderScreen> {
     HomeShell.openGame(context, g.id!, siblings: _games.map((e) => e.id!).toList());
   }
 
-  Future<void> _openFolder(Folder f) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FolderScreen(folderId: f.id!)));
+  Future<void> _openFolder(Folder f, {String? colorView}) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => FolderScreen(folderId: f.id!, colorView: colorView)));
     _load();
   }
+
+  String get _viewName => widget.colorView == 'white' ? 'Brancas' : 'Pretas';
 
   Future<void> _editInfo() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FolderInfoScreen(folder: _folder!)));
@@ -90,7 +111,8 @@ class _FolderScreenState extends State<FolderScreen> {
   @override
   Widget build(BuildContext context) {
     final f = _folder;
-    final parentNames = _path.length > 1 ? _path.sublist(0, _path.length - 1).map((e) => e.name).join(' › ') : '';
+    final crumbs = widget.colorView != null ? _path : (_path.length > 1 ? _path.sublist(0, _path.length - 1) : <Folder>[]);
+    final parentNames = crumbs.map((e) => e.name).join(' › ');
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -101,11 +123,12 @@ class _FolderScreenState extends State<FolderScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
-            Text(f?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(widget.colorView != null ? '$_viewName (vista automática)' : f?.name ?? '',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
           ],
         ),
         actions: [
-          if (f != null)
+          if (f != null && widget.colorView == null)
             IconButton(
               tooltip: 'Mais opções da pasta',
               icon: const Icon(Icons.more_vert),
@@ -113,7 +136,7 @@ class _FolderScreenState extends State<FolderScreen> {
             ),
         ],
       ),
-      floatingActionButton: f == null ? null : _fab(),
+      floatingActionButton: f == null || _isSource ? null : _fab(),
       body: f == null
           ? const Center(child: CircularProgressIndicator())
           : GestureDetector(
@@ -123,7 +146,17 @@ class _FolderScreenState extends State<FolderScreen> {
                 child: ListView(
                   padding: const EdgeInsets.only(top: 12, bottom: 170),
                   children: [
-                    _infoCard(f),
+                    if (widget.colorView != null)
+                      _viewNote()
+                    else if (_isSource)
+                      _sourceCard(f)
+                    else
+                      _infoCard(f),
+                    if (_isSource && widget.colorView == null) ...[
+                      const SectionHeader('Vistas por cor'),
+                      _viewTile(f, 'white', _whites),
+                      _viewTile(f, 'black', _blacks),
+                    ],
                     if (_subs.isNotEmpty) ...[
                       const SectionHeader('Subpastas'),
                       for (final s in _subs)
@@ -171,7 +204,10 @@ class _FolderScreenState extends State<FolderScreen> {
                     if (_games.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(24),
-                        child: Text('Nenhuma partida aqui ainda. Toque em + Partida.',
+                        child: Text(
+                            _isSource
+                                ? 'Nenhuma partida ainda. Toque em Atualizar para baixar.'
+                                : 'Nenhuma partida aqui ainda. Toque em + Partida.',
                             textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
                       ),
                   ],
@@ -278,123 +314,227 @@ class _FolderScreenState extends State<FolderScreen> {
     );
   }
 
+  List<Folder> get _sources => _subs.map((e) => e.folder).where((x) => x.kind == 'source').toList();
+
   List<Widget> _opponentActions(Folder f) {
-    final acc = OpponentAccounts.of(f);
     final dl = PrepDownloads.instance;
+    final sources = _sources;
     return [
       const SizedBox(height: 8),
       Text(
-        [
-          if (acc.chesscom.isNotEmpty) 'Chess.com: ${acc.chesscom}',
-          if (acc.lichess.isNotEmpty) 'Lichess: ${acc.lichess}',
-        ].join(' · '),
+        sources.isEmpty
+            ? 'Nenhuma conta ainda: adicione uma do Chess.com ou do Lichess.'
+            : 'Contas: ${sources.map((s) => s.name).join(' · ')}',
         style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong),
       ),
-      const Text('Filtros de download (toque para mudar):', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
-      const SizedBox(height: 4),
-      for (final (site, label, user) in [
-        ('chesscom', 'Chess.com', acc.chesscom),
-        ('lichess', 'Lichess', acc.lichess),
-      ])
-        if (user.isNotEmpty)
-          InkWell(
-            onTap: () async {
-              if (await editSiteFilter(context, f, site)) setState(() {});
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(children: [
-                const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text('$label: ${siteFilter(f, site).summary(withColor: true)}',
-                      style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
-                ),
-              ]),
-            ),
-          ),
-      if (filterChangedSinceDownload(f))
+      if (sources.any(sourceFilterChanged))
         const Padding(
           padding: EdgeInsets.only(top: 2),
           child: Text('Um filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
               style: TextStyle(fontSize: 12, color: AppColors.analysis)),
         ),
-      ListenableBuilder(
-        listenable: dl,
-        builder: (context, _) {
-          final st = dl.stateOf(f.id!);
-          if (st == null) return const SizedBox.shrink();
-          if (!st.running) {
-            // terminou: recarrega a lista uma vez
-            if (_lastDone != st) {
-              _lastDone = st;
-              WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-            }
-          }
-          return Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(children: [
-              if (st.running)
-                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                Icon(st.errors.isEmpty ? Icons.check : Icons.error_outline,
-                    size: 16, color: st.errors.isEmpty ? AppColors.good : AppColors.loss),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  [st.message, ...st.errors].join('\n'),
-                  style: TextStyle(fontSize: 12, color: st.errors.isEmpty ? AppColors.text : AppColors.loss),
-                ),
-              ),
-            ]),
-          );
-        },
-      ),
+      _downloadStatus(f),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 4, children: [
         ListenableBuilder(
           listenable: dl,
           builder: (context, _) => OutlinedButton.icon(
-            onPressed: dl.isRunning(f.id!) ? null : () => dl.start(f),
+            onPressed: dl.isRunning(f.id!) || sources.isEmpty ? null : () => dl.start(f),
             icon: const Icon(Icons.sync, size: 18),
-            label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar partidas'),
+            label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar tudo'),
           ),
         ),
-        FilledButton.icon(
+        OutlinedButton.icon(
           onPressed: () async {
-            final color = await showModalBottomSheet<String>(
-              context: context,
-              showDragHandle: true,
-              builder: (ctx) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Text('Árvore com ele jogando de…', style: TextStyle(fontSize: 16)),
-                  ),
-                  ListTile(
-                      leading: const ColorSwatchBox(white: true, size: 18),
-                      title: const Text('Brancas'),
-                      onTap: () => Navigator.pop(ctx, 'white')),
-                  ListTile(
-                      leading: const ColorSwatchBox(white: false, size: 18),
-                      title: const Text('Pretas'),
-                      onTap: () => Navigator.pop(ctx, 'black')),
-                  ListTile(
-                      leading: const Icon(Icons.all_inclusive),
-                      title: const Text('As duas cores'),
-                      onTap: () => Navigator.pop(ctx, '')),
-                ]),
-              ),
-            );
-            if (color == null || !mounted) return;
-            await openTreeOnBoard(context, f, color);
+            if (await addSourceFlow(context, f)) _load();
           },
-          icon: const Icon(Icons.account_tree_outlined, size: 18),
-          label: const Text('Abrir árvore no tabuleiro'),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Adicionar conta'),
         ),
+        _treeButton(f),
       ]),
     ];
   }
+
+  Widget _downloadStatus(Folder f) {
+    final dl = PrepDownloads.instance;
+    return ListenableBuilder(
+      listenable: dl,
+      builder: (context, _) {
+        final st = dl.stateOf(f.id!);
+        if (st == null) return const SizedBox.shrink();
+        if (!st.running && _lastDone != st) {
+          // terminou: recarrega a lista uma vez
+          _lastDone = st;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(children: [
+            if (st.running)
+              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+            else
+              Icon(st.errors.isEmpty ? Icons.check : Icons.error_outline,
+                  size: 16, color: st.errors.isEmpty ? AppColors.good : AppColors.loss),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                [st.message, ...st.errors].join('\n'),
+                style: TextStyle(fontSize: 12, color: st.errors.isEmpty ? AppColors.text : AppColors.loss),
+              ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _treeButton(Folder f) => FilledButton.icon(
+        onPressed: () async {
+          final color = await showModalBottomSheet<String>(
+            context: context,
+            showDragHandle: true,
+            builder: (ctx) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text('Árvore com ele jogando de…', style: TextStyle(fontSize: 16)),
+                ),
+                ListTile(
+                    leading: const ColorSwatchBox(white: true, size: 18),
+                    title: const Text('Brancas'),
+                    onTap: () => Navigator.pop(ctx, 'white')),
+                ListTile(
+                    leading: const ColorSwatchBox(white: false, size: 18),
+                    title: const Text('Pretas'),
+                    onTap: () => Navigator.pop(ctx, 'black')),
+                ListTile(
+                    leading: const Icon(Icons.all_inclusive),
+                    title: const Text('As duas cores'),
+                    onTap: () => Navigator.pop(ctx, '')),
+              ]),
+            ),
+          );
+          if (color == null || !mounted) return;
+          await openTreeOnBoard(context, f, color);
+        },
+        icon: const Icon(Icons.account_tree_outlined, size: 18),
+        label: const Text('Abrir árvore'),
+      );
+
+  /// Cartão de uma fonte (conta do Chess.com ou do Lichess): só leitura.
+  Widget _sourceCard(Folder f) {
+    final info = SourceInfo.of(f)!;
+    final dl = PrepDownloads.instance;
+    final ignored = ignoredCount(f);
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.bolt, size: 18, color: AppColors.accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('${info.label.toUpperCase()} · ${info.user}',
+                  style: sectionLabelStyle.copyWith(color: AppColors.textStrong)),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Conta sincronizada: as partidas vêm do site e esta pasta é só leitura. '
+              'Para estudar uma linha, use "Copiar para outra pasta" (ex.: Prep).',
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          InkWell(
+            onTap: () async {
+              if (await editSourceFilter(context, f)) setState(() {});
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('Filtro: ${sourceFilter(f).summary(withColor: true)}',
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
+                ),
+              ]),
+            ),
+          ),
+          if (sourceFilterChanged(f))
+            const Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
+                style: TextStyle(fontSize: 12, color: AppColors.analysis)),
+          if (ignored > 0)
+            Row(children: [
+              Expanded(
+                child: Text('$ignored partida(s) apagada(s) ficam de fora ao atualizar.',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+              TextButton(
+                onPressed: () async {
+                  if (!await confirm(context, 'Restaurar as ignoradas?',
+                      'Elas voltam no próximo Atualizar.')) {
+                    return;
+                  }
+                  await restoreIgnored(f);
+                  _load();
+                },
+                child: const Text('Restaurar'),
+              ),
+            ]),
+          _downloadStatus(f),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            ListenableBuilder(
+              listenable: dl,
+              builder: (context, _) => OutlinedButton.icon(
+                onPressed: dl.isRunning(f.id!) ? null : () => dl.start(f),
+                icon: const Icon(Icons.sync, size: 18),
+                label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar'),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: dl,
+              builder: (context, _) => OutlinedButton.icon(
+                onPressed: dl.isRunning(f.id!)
+                    ? null
+                    : () async {
+                        if (await changeUserFlow(context, f)) _load();
+                      },
+                icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                label: const Text('Trocar usuário'),
+              ),
+            ),
+            _treeButton(f),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _viewTile(Folder f, String color, int count) => InkWell(
+        onTap: () => _openFolder(f, colorView: color),
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
+          child: Row(children: [
+            ColorSwatchBox(white: color == 'white', size: 18),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(color == 'white' ? 'Brancas' : 'Pretas',
+                  style: const TextStyle(fontSize: 15, color: AppColors.textStrong)),
+            ),
+            Text('$count', style: const TextStyle(color: AppColors.textMuted)),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ]),
+        ),
+      );
+
+  Widget _viewNote() => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Text('Partidas em que ele jogou com esta cor (pela cor gravada em cada partida).',
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      );
 
   DownloadState? _lastDone;
 

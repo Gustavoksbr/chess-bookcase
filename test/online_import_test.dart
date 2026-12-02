@@ -2,6 +2,7 @@ import 'package:chess_bookcase/chess/move_tree.dart';
 import 'package:chess_bookcase/chess/pgn_io.dart';
 import 'package:chess_bookcase/online_import.dart';
 import 'package:dartchess/dartchess.dart';
+import 'package:chess_bookcase/prep/opponents.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Trecho real de uma partida exportada da biblioteca do Chess.com.
@@ -102,4 +103,10 @@ void main() {
 
 String _firstGameId(String pgn) =>
     RegExp(r'\[(?:Site "https://lichess\.org/|GameId ")([A-Za-z0-9]{8})').firstMatch(pgn)?.group(1) ??
-    (throw StateError('sem id de partida no PGN:\n${pgn.substring(0, pgn.length < 600 ? pgn.length : 600)}'));
+    (throw StateError('sem id de partida no PGN:\n${pgn.substring(0, pgn.length < 600 ? pgn.length : 600)}'))
+  test('confere contas nos dois sites', () async {
+    expect(await verifyAccount('lichess', 'DrNykterstein'), contains('DrNykterstein'));
+    expect(await verifyAccount('chesscom', 'hikaru'), contains('Hikaru'));
+    expect(() => verifyAccount('lichess', 'zz-conta-que-nao-existe-123'), throwsA(isA<AccountError>()));
+  }, tags: 'network');
+}

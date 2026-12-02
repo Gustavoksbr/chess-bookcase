@@ -17,72 +17,256 @@ const kLichess = 'Lichess';
 const kWhite = 'Brancas';
 const kBlack = 'Pretas';
 
-class OpponentAccounts {
-  OpponentAccounts({this.chesscom = '', this.lichess = ''});
-  String chesscom;
-  String lichess;
+/// Subpasta comum criada em cada oponente para as suas linhas.
+const kPrepFolder = 'Prep';
 
-  factory OpponentAccounts.of(Folder f) {
+/// Cabeçalho gravado na partida: cor que o jogador estudado jogou nela.
+const kSubjectHeader = 'BookcaseSubject';
+
+const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+
+String siteLabel(String site) => site == 'chesscom' ? 'Chess.com' : 'Lichess';
+
+/// Uma fonte de partidas: uma conta no Chess.com ou no Lichess. É uma pasta
+/// especial (kind 'source'), só leitura, dentro da pasta do oponente.
+class SourceInfo {
+  SourceInfo(this.site, this.user);
+  final String site; // 'chesscom' | 'lichess'
+  final String user;
+
+  static SourceInfo? of(Folder f) {
+    if (f.kind != 'source') return null;
     final m = folderMeta(f);
-    return OpponentAccounts(chesscom: '${m['chesscom'] ?? ''}', lichess: '${m['lichess'] ?? ''}');
+    return SourceInfo('${m['site'] ?? ''}', '${m['user'] ?? ''}');
   }
 
-  void saveTo(Folder f) {
-    final m = folderMeta(f);
-    m['chesscom'] = chesscom;
-    m['lichess'] = lichess;
-    setFolderMeta(f, m);
-  }
+  String get label => siteLabel(site);
+  String get folderName => '$label ($user)';
 }
 
-/// Cria a pasta especial do oponente com as subpastas por site e cor.
-Future<Folder> createOpponent(int? parentId, String name, OpponentAccounts acc,
-    {required PrepFilter chesscom, required PrepFilter lichess}) async {
-  final db = LibraryDb.instance;
-  final f = Folder(parentId: parentId, name: name, kind: 'opponent', color: 5);
-  acc.saveTo(f);
-  setSiteFilter(f, 'chesscom', chesscom);
-  setSiteFilter(f, 'lichess', lichess);
-  await db.insertFolder(f);
-  for (final site in [if (acc.chesscom.isNotEmpty) kChesscom, if (acc.lichess.isNotEmpty) kLichess]) {
-    final s = await db.ensureFolder(f.id, site);
-    await db.ensureFolder(s, kWhite);
-    await db.ensureFolder(s, kBlack);
-  }
-  return f;
+/// Filtro de download da fonte (a cor faz parte dele).
+PrepFilter sourceFilter(Folder source) => PrepFilter.fromJson(folderMeta(source)['dl_filter']);
+
+void setSourceFilter(Folder source, PrepFilter f) {
+  final m = folderMeta(source);
+  m['dl_filter'] = f.toJson();
+  setFolderMeta(source, m);
 }
 
-/// Assinatura do filtro de download de um site (inclui a cor).
+/// Assinatura do filtro de download (inclui a cor).
 String siteSignature(PrepFilter f) => jsonEncode(f.toJson());
 
-/// O filtro de algum site mudou desde o último download completo?
-bool siteFiltersChanged(Folder f) {
-  final m = folderMeta(f);
-  for (final site in ['chesscom', 'lichess']) {
-    final d = m['downloaded_$site'];
-    if (d is String && d != siteSignature(siteFilter(f, site))) return true;
-  }
-  return false;
+/// O filtro mudou desde o último download completo desta fonte?
+bool sourceFilterChanged(Folder source) {
+  final d = folderMeta(source)['downloaded'];
+  return d is String && d != siteSignature(sourceFilter(source));
 }
 
 /// Chave para não importar a mesma partida duas vezes.
 String gameKey(GameRecord g) => (g..ensureIds()).sourceId;
 
-/// Cor que o oponente (ou você) jogou numa partida, pela pasta em que ela está.
+/// Cor que o jogador estudado jogou na partida (nas suas pastas, a sua cor).
 String colorOfGame(GameRecord g, Map<int, Folder> folders) {
-  final name = folders[g.folderId]?.name;
+  final s = g.header(kSubjectHeader);
+  if (s == 'white' || s == 'black') return s!;
+  final name = folders[g.folderId]?.name; // pastas do formato antigo
   if (name == kWhite) return 'white';
   if (name == kBlack) return 'black';
   return g.mySide;
 }
 
+void setSubject(GameRecord g, String side) {
+  final lines = g.extraHeaders
+      .split('\n')
+      .where((l) => l.isNotEmpty && !l.startsWith('$kSubjectHeader\t'))
+      .toList()
+    ..add('$kSubjectHeader\t$side');
+  g.extraHeaders = lines.join('\n');
+}
+
+/// Pasta-fonte (ou oponente) onde fica a partida, se houver.
+Future<Folder?> sourceFolderOf(GameRecord g) async {
+  if (g.folderId == null) return null;
+  final f = await LibraryDb.instance.folder(g.folderId!);
+  return f != null && f.kind == 'source' ? f : null;
+}
+
+// --------------------------------------------------------- contas e fontes
+
+/// Confere se a conta existe. Devolve um resumo para a pessoa confirmar
+/// (ex.: "Fulano · blitz 1850 · rapid 1920") ou lança um erro legível.
+Future<String> verifyAccount(String site, String user, {http.Client? client}) async {
+  final c = client ?? http.Client();
+  final u = user.trim();
+  try {
+    if (site == 'lichess') {
+      final r = await c.get(Uri.https('lichess.org', '/api/user/$u'), headers: {'User-Agent': _ua})
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode == 404) throw const AccountError('Essa conta não existe no Lichess.');
+      if (r.statusCode != 200) throw AccountError('O Lichess respondeu com erro ${r.statusCode}.');
+      final j = jsonDecode(r.body) as Map;
+      if (j['disabled'] == true) throw const AccountError('Essa conta do Lichess está desativada.');
+      final perfs = (j['perfs'] as Map?) ?? {};
+      final parts = <String>['${j['username'] ?? u}'];
+      final country = (j['profile'] as Map?)?['flag'] ?? (j['profile'] as Map?)?['country'];
+      if (country != null) parts.add('$country');
+      for (final k in ['blitz', 'rapid', 'classical']) {
+        final p = perfs[k];
+        if (p is Map && (p['games'] ?? 0) > 0) parts.add('$k ${p['rating']}');
+      }
+      final n = (j['count'] as Map?)?['all'];
+      if (n != null) parts.add('$n partidas');
+      return parts.join(' · ');
+    } else {
+      final lu = u.toLowerCase();
+      final r = await c.get(Uri.https('api.chess.com', '/pub/player/$lu'), headers: {'User-Agent': _ua})
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode == 404 || r.statusCode == 410) throw const AccountError('Essa conta não existe no Chess.com.');
+      if (r.statusCode != 200) throw AccountError('O Chess.com respondeu com erro ${r.statusCode}.');
+      final j = jsonDecode(r.body) as Map;
+      final parts = <String>['${j['username'] ?? u}${j['name'] != null ? ' (${j['name']})' : ''}'];
+      final country = '${j['country'] ?? ''}';
+      if (country.contains('/country/')) parts.add(country.split('/').last);
+      try {
+        final st = await c.get(Uri.https('api.chess.com', '/pub/player/$lu/stats'), headers: {'User-Agent': _ua})
+            .timeout(const Duration(seconds: 20));
+        if (st.statusCode == 200) {
+          final s = jsonDecode(st.body) as Map;
+          for (final k in ['blitz', 'rapid', 'daily']) {
+            final last = (s['chess_$k'] as Map?)?['last'];
+            if (last is Map) parts.add('$k ${last['rating']}');
+          }
+        }
+      } catch (_) {}
+      return parts.join(' · ');
+    }
+  } on AccountError {
+    rethrow;
+  } catch (_) {
+    throw const AccountError('Sem conexão para conferir a conta.');
+  } finally {
+    if (client == null) c.close();
+  }
+}
+
+class AccountError implements Exception {
+  const AccountError(this.message);
+  final String message;
+  bool get offline => message.startsWith('Sem conexão');
+  @override
+  String toString() => message;
+}
+
+/// Cria a pasta do oponente; as contas entram depois com [addSource].
+Future<Folder> createOpponent(int? parentId, String name) async {
+  final f = Folder(parentId: parentId, name: name, kind: 'opponent', color: 5);
+  await LibraryDb.instance.insertFolder(f);
+  await LibraryDb.instance.ensureFolder(f.id, kPrepFolder);
+  return f;
+}
+
+Future<Folder> addSource(Folder opponent, String site, String user, PrepFilter filter) async {
+  final s = Folder(parentId: opponent.id, name: SourceInfo(site, user).folderName, kind: 'source', color: 5);
+  setFolderMeta(s, {'site': site, 'user': user, 'dl_filter': filter.toJson()});
+  await LibraryDb.instance.insertFolder(s);
+  return s;
+}
+
+Future<List<Folder>> sourcesOf(Folder opponent) async {
+  final subs = await LibraryDb.instance.subfolders(opponent.id);
+  return subs.map((e) => e.folder).where((f) => f.kind == 'source').toList();
+}
+
+/// Troca a conta: apaga as partidas da conta anterior, zera o progresso e as ignoradas.
+Future<void> changeSourceUser(Folder source, String user) async {
+  final db = LibraryDb.instance;
+  await db.deleteGamesIn(source.id!);
+  final m = folderMeta(source);
+  m
+    ..['user'] = user
+    ..remove('cursor')
+    ..remove('downloaded')
+    ..remove('ignored');
+  setFolderMeta(source, m);
+  source.name = SourceInfo('${m['site']}', user).folderName;
+  await db.updateFolder(source);
+}
+
+/// Remove a fonte e as partidas dela.
+Future<void> removeSource(Folder source) async {
+  await LibraryDb.instance.deleteFolder(source.id!); // as partidas saem junto (cascade)
+}
+
+/// Apaga uma partida; se estiver numa fonte, ela não volta no próximo Atualizar.
+Future<void> deleteGameRemembering(GameRecord g) async {
+  final db = LibraryDb.instance;
+  final f = await sourceFolderOf(g);
+  if (f != null) {
+    final m = folderMeta(f);
+    final list = ((m['ignored'] as List?) ?? const []).map((e) => '$e').toSet()..add(gameKey(g));
+    m['ignored'] = list.toList();
+    setFolderMeta(f, m);
+    await db.updateFolder(f);
+  }
+  await db.deleteGame(g.id!);
+}
+
+int ignoredCount(Folder source) => ((folderMeta(source)['ignored'] as List?) ?? const []).length;
+
+/// Esquece as ignoradas e revisita tudo no próximo Atualizar.
+Future<void> restoreIgnored(Folder source) async {
+  final m = folderMeta(source)
+    ..remove('ignored')
+    ..remove('cursor');
+  setFolderMeta(source, m);
+  await LibraryDb.instance.updateFolder(source);
+}
+
+/// Converte os oponentes do formato antigo (subpastas Chess.com/Lichess com
+/// Brancas/Pretas) em fontes especiais. Pode rodar várias vezes.
+Future<void> migrateOldOpponents() async {
+  final db = LibraryDb.instance;
+  final all = await db.allFolders();
+  for (final opp in all.where((f) => f.isOpponent)) {
+    final om = folderMeta(opp);
+    for (final (site, label) in [('chesscom', kChesscom), ('lichess', kLichess)]) {
+      final old = all.where((f) => f.parentId == opp.id && f.kind == '' && f.name == label).firstOrNull;
+      if (old == null) continue;
+      final user = '${om[site] ?? ''}'.trim();
+      final m = <String, dynamic>{
+        'site': site,
+        'user': user,
+        'dl_filter': siteFilter(opp, site).toJson(),
+        if (om['cursor_$site'] != null) 'cursor': om['cursor_$site'],
+        if (om['downloaded_$site'] != null) 'downloaded': om['downloaded_$site'],
+      };
+      old
+        ..kind = 'source'
+        ..name = user.isEmpty ? label : SourceInfo(site, user).folderName;
+      setFolderMeta(old, m);
+      await db.updateFolder(old);
+      for (final sub in all.where((f) => f.parentId == old.id)) {
+        final side = sub.name == kWhite ? 'white' : sub.name == kBlack ? 'black' : '';
+        if (side.isEmpty) continue;
+        for (final g in await db.games(sub.id)) {
+          setSubject(g, side);
+          g.folderId = old.id;
+          await db.updateGame(g, touch: false);
+        }
+        await db.deleteFolder(sub.id!);
+      }
+    }
+  }
+}
+
 // ------------------------------------------------------------- downloads
 
-/// Estado do download de um oponente (mostrado na pasta enquanto acontece).
+/// Estado do download de uma pasta (oponente ou fonte).
 class DownloadState {
   bool running = true;
   int added = 0;
   int skipped = 0;
+  int unidentified = 0;
   String message = 'Começando…';
   final errors = <String>[];
 }
@@ -92,19 +276,34 @@ class PrepDownloads extends ChangeNotifier {
   PrepDownloads._();
   static final PrepDownloads instance = PrepDownloads._();
 
-  static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
   final Map<int, DownloadState> _states = {};
 
   DownloadState? stateOf(int folderId) => _states[folderId];
   bool isRunning(int folderId) => _states[folderId]?.running ?? false;
 
-  /// Baixa as partidas que passam no filtro da pasta (sem limite) e guarda só as novas.
+  /// [f] é o oponente (atualiza todas as fontes dele) ou uma fonte só.
   void start(Folder f) {
     if (isRunning(f.id!)) return;
     final st = DownloadState();
     _states[f.id!] = st;
     notifyListeners();
-    _run(f, st).catchError((Object e) {
+    (() async {
+      final sources = f.kind == 'source' ? [f] : await sourcesOf(f);
+      if (sources.isEmpty) {
+        st.message = 'Nenhuma conta: adicione uma do Chess.com ou do Lichess.';
+        return;
+      }
+      if (f.kind == 'source' && f.parentId != null) _states[f.parentId!] = st;
+      for (final s in sources) {
+        _states[s.id!] = st;
+        await _runSource(s, st);
+      }
+      st.message = st.errors.isEmpty
+          ? 'Concluído: ${st.added} nova(s)${st.skipped > 0 ? ', ${st.skipped} já salvas' : ''}'
+              '${st.unidentified > 0 ? ' · ${st.unidentified} sem o jogador identificado' : ''}'
+          : 'Parou com erro (${st.added} salvas). Toque em Atualizar para continuar.';
+    })()
+        .catchError((Object e) {
       st.errors.add(_msg(e));
       st.message = 'Parou com erro. Toque em Atualizar para continuar.';
     }).whenComplete(() {
@@ -113,13 +312,16 @@ class PrepDownloads extends ChangeNotifier {
     });
   }
 
-  Future<void> _run(Folder f, DownloadState st) async {
+  Future<void> _runSource(Folder source, DownloadState st) async {
     final db = LibraryDb.instance;
-    final acc = OpponentAccounts.of(f);
-    final filters = {'chesscom': siteFilter(f, 'chesscom'), 'lichess': siteFilter(f, 'lichess')};
-    final existing = {for (final g in await db.gamesDeep(f.id!)) (g..ensureIds()).sourceId: g};
+    final info = SourceInfo.of(source)!;
+    if (info.user.isEmpty) return;
+    final filter = sourceFilter(source);
+    final ignored = ((folderMeta(source)['ignored'] as List?) ?? const []).map((e) => '$e').toSet();
+    final existing = {for (final g in await db.gamesDeep(source.id!)) gameKey(g): g};
     final client = http.Client();
     var lastNotify = DateTime.now();
+    final label = info.folderName;
 
     void tick(String msg) {
       st.message = msg;
@@ -130,14 +332,16 @@ class PrepDownloads extends ChangeNotifier {
       }
     }
 
-    Future<void> save(PgnGame<PgnNodeData> pg, String user, int whiteFolder, int blackFolder, String site,
-        PrepFilter filter) async {
-      final white = (pg.headers['White'] ?? '').toLowerCase() == user.toLowerCase();
-      final black = (pg.headers['Black'] ?? '').toLowerCase() == user.toLowerCase();
-      if (!white && !black) return;
-      final rec = recordFromPgn(pg, folderId: white ? whiteFolder : blackFolder);
-      if (!filter.matches(rec, white ? 'white' : 'black')) return;
-      final k = rec.sourceId;
+    Future<void> save(PgnGame<PgnNodeData> pg, String side) async {
+      if (side.isEmpty) {
+        st.unidentified++;
+        return;
+      }
+      final rec = recordFromPgn(pg, folderId: source.id);
+      setSubject(rec, side);
+      if (!filter.matches(rec, side)) return;
+      final k = gameKey(rec);
+      if (ignored.contains(k)) return;
       final old = existing[k];
       if (old != null) {
         // completa dados de partidas baixadas por versões antigas
@@ -155,42 +359,24 @@ class PrepDownloads extends ChangeNotifier {
       existing[k] = rec;
       await db.insertGame(rec);
       st.added++;
-      tick('$site: ${st.added} nova(s)…');
+      tick('$label: ${st.added} nova(s)…');
     }
 
     try {
-      if (acc.chesscom.isNotEmpty) {
-        try {
-          final site = await db.ensureFolder(f.id, kChesscom);
-          final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _chesscom(client, f.id!, acc.chesscom, filters['chesscom']!,
-              (pg) => save(pg, acc.chesscom, w, b, kChesscom, filters['chesscom']!), tick);
-        } catch (e) {
-          st.errors.add('Chess.com: ${_msg(e)}');
-        }
+      if (info.site == 'chesscom') {
+        await _chesscom(client, source.id!, info.user, filter, save, tick);
+      } else {
+        await _lichess(client, source.id!, info.user, filter, save, tick);
       }
-      if (acc.lichess.isNotEmpty) {
-        try {
-          final site = await db.ensureFolder(f.id, kLichess);
-          final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _lichess(client, f.id!, acc.lichess, filters['lichess']!,
-              (pg) => save(pg, acc.lichess, w, b, kLichess, filters['lichess']!), tick);
-        } catch (e) {
-          st.errors.add('Lichess: ${_msg(e)}');
-        }
-      }
-      // lembra com que filtro a pasta foi baixada
-      final fresh = await db.folder(f.id!);
-      if (fresh != null && st.errors.isEmpty) {
+      final fresh = await db.folder(source.id!);
+      if (fresh != null) {
         final m = folderMeta(fresh);
-        m['downloaded_chesscom'] = siteSignature(filters['chesscom']!);
-        m['downloaded_lichess'] = siteSignature(filters['lichess']!);
+        m['downloaded'] = siteSignature(filter);
         setFolderMeta(fresh, m);
         await db.updateFolder(fresh);
       }
-      st.message = st.errors.isEmpty
-          ? 'Concluído: ${st.added} nova(s)${st.skipped > 0 ? ', ${st.skipped} já salvas' : ''}'
-          : 'Parou com erro (${st.added} salvas). Toque em Atualizar para continuar.';
+    } catch (e) {
+      st.errors.add('$label: ${_msg(e)}');
     } finally {
       client.close();
     }
@@ -205,19 +391,19 @@ class PrepDownloads extends ChangeNotifier {
   }
 
   /// Marcadores de progresso (para retomar um download interrompido sem baixar tudo de novo).
-  Future<Map<String, dynamic>> _cursor(int folderId, String site, PrepFilter filter) async {
+  Future<Map<String, dynamic>> _cursor(int folderId, PrepFilter filter) async {
     final f = await LibraryDb.instance.folder(folderId);
-    final c = f == null ? null : folderMeta(f)['cursor_$site'];
+    final c = f == null ? null : folderMeta(f)['cursor'];
     if (c is Map<String, dynamic> && c['sig'] == siteSignature(filter)) return c;
     return {'sig': siteSignature(filter)};
   }
 
-  Future<void> _saveCursor(int folderId, String site, Map<String, dynamic> cursor) async {
+  Future<void> _saveCursor(int folderId, Map<String, dynamic> cursor) async {
     final db = LibraryDb.instance;
     final f = await db.folder(folderId);
     if (f == null) return;
     final m = folderMeta(f);
-    m['cursor_$site'] = cursor;
+    m['cursor'] = cursor;
     setFolderMeta(f, m);
     await db.updateFolder(f);
   }
@@ -232,9 +418,15 @@ class PrepDownloads extends ChangeNotifier {
 
   /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
   Future<void> _chesscom(http.Client c, int folderId, String user, PrepFilter filter,
-      Future<void> Function(PgnGame<PgnNodeData>) save, void Function(String) tick) async {
+      Future<void> Function(PgnGame<PgnNodeData>, String) save, void Function(String) tick) async {
     final u = user.toLowerCase();
-    final cursor = await _cursor(folderId, 'chesscom', filter);
+    // identificador da conta: reconhece o jogador mesmo se ele trocou de nome
+    String? uuid;
+    try {
+      final p = jsonDecode(await _get(c, Uri.https('api.chess.com', '/pub/player/$u')));
+      if (p is Map) uuid = p['uuid'] as String?;
+    } catch (_) {}
+    final cursor = await _cursor(folderId, filter);
     final done = ((cursor['done'] as List?) ?? const []).map((e) => '$e').toSet();
     final list = jsonDecode(await _get(c, Uri.https('api.chess.com', '/pub/player/$u/games/archives')));
     final archives = ((list as Map)['archives'] as List? ?? const []).cast<String>();
@@ -252,30 +444,41 @@ class PrepDownloads extends ChangeNotifier {
       if (done.contains(m) && m != latest) return false;
       return (fromM.isEmpty || m.compareTo(fromM) >= 0) && (toM.isEmpty || m.compareTo(toM) <= 0);
     }).toList();
-    if (wanted.length < archives.length) tick('Chess.com: continuando (${wanted.length} mês(es) a baixar)…');
+    if (wanted.length < archives.length) tick('Chess.com ($user): continuando (${wanted.length} mês(es) a baixar)…');
     var i = 0;
     for (final url in wanted.reversed) {
       i++;
-      tick('Chess.com: mês ${month(url).replaceAll('.', '/')} ($i de ${wanted.length})…');
+      tick('Chess.com ($user): mês ${month(url).replaceAll('.', '/')} ($i de ${wanted.length})…');
       final data = jsonDecode(await _get(c, Uri.parse(url))) as Map;
       for (final g in (data['games'] as List? ?? const [])) {
         if (g is! Map || g['rules'] != 'chess' || g['pgn'] is! String) continue;
+        String sideOf() {
+          for (final color in ['white', 'black']) {
+            final p = g[color];
+            if (p is! Map) continue;
+            if ('${p['username'] ?? ''}'.toLowerCase() == u) return color;
+            if (uuid != null && p['uuid'] == uuid) return color;
+          }
+          return '';
+        }
+
         var pgn = g['pgn'] as String;
         if (g['rated'] is bool) pgn = '[Rated "${g['rated']}"]\n$pgn';
+        final side = sideOf();
         for (final pg in parseManyPgn(pgn)) {
-          await save(pg);
+          await save(pg, side);
         }
       }
       done.add(month(url));
       cursor['done'] = done.toList()..sort();
-      await _saveCursor(folderId, 'chesscom', cursor);
+      await _saveCursor(folderId, cursor);
     }
   }
 
   /// Lichess: recebe as partidas aos poucos (stream, da mais nova para a mais antiga),
   /// já filtradas pelo servidor. Guarda até onde chegou para retomar depois.
   Future<void> _lichess(http.Client c, int folderId, String user, PrepFilter filter,
-      Future<void> Function(PgnGame<PgnNodeData>) save, void Function(String) tick) async {
+      Future<void> Function(PgnGame<PgnNodeData>, String) save, void Function(String) tick) async {
     const perf = {
       'Bullet': 'bullet,ultraBullet',
       'Blitz': 'blitz',
@@ -299,6 +502,13 @@ class PrepDownloads extends ChangeNotifier {
           .millisecondsSinceEpoch;
     }
 
+    final lu = user.toLowerCase();
+    String sideOf(PgnGame<PgnNodeData> pg) => (pg.headers['White'] ?? '').toLowerCase() == lu
+        ? 'white'
+        : (pg.headers['Black'] ?? '').toLowerCase() == lu
+            ? 'black'
+            : '';
+
     final base = <String, String>{
       'clocks': 'false',
       'evals': 'false',
@@ -310,7 +520,7 @@ class PrepDownloads extends ChangeNotifier {
     };
     final since = ms(filter.from);
     final until = ms(filter.to, end: true);
-    final cursor = await _cursor(folderId, 'lichess', filter);
+    final cursor = await _cursor(folderId, filter);
     final newest = cursor['newest'] as int?;
     final oldest = cursor['oldest'] as int?;
     final complete = cursor['complete'] == true;
@@ -325,10 +535,10 @@ class PrepDownloads extends ChangeNotifier {
       }, (pg) async {
         final t = gameTime(pg);
         if (t != null && t > top) top = t;
-        await save(pg);
+        await save(pg, sideOf(pg));
       }, tick, 'novas');
       cursor['newest'] = top;
-      await _saveCursor(folderId, 'lichess', cursor);
+      await _saveCursor(folderId, cursor);
     }
 
     // 2) continua para trás de onde parou (ou baixa tudo, na primeira vez)
@@ -344,17 +554,17 @@ class PrepDownloads extends ChangeNotifier {
           if (cursor['newest'] == null || t > (cursor['newest'] as int)) cursor['newest'] = t;
           if (cursor['oldest'] == null || t < (cursor['oldest'] as int)) cursor['oldest'] = t;
         }
-        await save(pg);
-        if (++count % 100 == 0) await _saveCursor(folderId, 'lichess', cursor);
+        await save(pg, sideOf(pg));
+        if (++count % 100 == 0) await _saveCursor(folderId, cursor);
       }, tick, oldest != null ? 'continuando' : 'histórico');
       cursor['complete'] = true;
-      await _saveCursor(folderId, 'lichess', cursor);
+      await _saveCursor(folderId, cursor);
     }
   }
 
   Future<void> _lichessStream(http.Client c, String user, Map<String, String> params,
       Future<void> Function(PgnGame<PgnNodeData>) onGame, void Function(String) tick, String label) async {
-    tick('Lichess: conectando ($label)…');
+    tick('Lichess ($user): conectando ($label)…');
     final req = http.Request('GET', Uri.https('lichess.org', '/api/games/user/$user', params))
       ..headers['User-Agent'] = _ua
       ..headers['Accept'] = 'application/x-chess-pgn';

@@ -202,7 +202,11 @@ class FolderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = summary.folder;
     final color = AppColors.folderColors[f.color % AppColors.folderColors.length];
-    final icon = f.isOpponent ? Icons.track_changes : Icons.folder_outlined;
+    final icon = f.isOpponent
+        ? Icons.track_changes
+        : f.kind == 'source'
+            ? Icons.bolt
+            : Icons.folder_outlined;
     final meta = <String>['${summary.gameCount} ${summary.gameCount == 1 ? 'partida' : 'partidas'}'];
     final dl = PrepDownloads.instance.stateOf(f.id!);
     if (dl != null && dl.running) meta[0] = 'Baixando… ${dl.added} nova(s)';
@@ -333,7 +337,7 @@ Future<FolderChoice?> pickFolder(BuildContext context, {String title = 'Escolher
   final items = <(Folder, int)>[];
   void walk(int? parent, int depth) {
     for (final f in byParent[parent] ?? const <Folder>[]) {
-      if (f.id == excludeId) continue;
+      if (f.id == excludeId || f.kind == 'source') continue; // fontes são só leitura
       items.add((f, depth));
       walk(f.id, depth + 1);
     }

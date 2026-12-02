@@ -2,6 +2,7 @@ import 'package:chess_bookcase/chess/move_tree.dart';
 import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/prep/opening_tree.dart';
 import 'package:chess_bookcase/prep/opponents.dart';
+import 'package:chess_bookcase/prep/prep_filter.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,5 +40,30 @@ void main() {
     expect(gameKey(a), 'lichess:abcd1234');
     final b = GameRecord(extraHeaders: 'Link\thttps://www.chess.com/game/live/1');
     expect(gameKey(b), 'chesscom:1');
+  });
+
+  test('cor do jogador estudado vem da partida, não da pasta', () {
+    final g = GameRecord(folderId: 7, extraHeaders: 'Rated\ttrue');
+    setSubject(g, 'black');
+    expect(colorOfGame(g, {}), 'black');
+    setSubject(g, 'white');
+    expect(colorOfGame(g, {}), 'white');
+    expect(g.extraHeaders.split('\n').where((l) => l.startsWith(kSubjectHeader)).length, 1);
+    expect(g.extraHeaders.contains('Rated\ttrue'), isTrue);
+    // formato antigo: pela pasta Brancas/Pretas
+    final old = GameRecord(folderId: 3);
+    expect(colorOfGame(old, {3: Folder(id: 3, name: kBlack)}), 'black');
+  });
+
+  test('fonte guarda site, usuário e filtro', () {
+    final f = Folder(name: 'x', kind: 'source');
+    setFolderMeta(f, {'site': 'lichess', 'user': 'Fulano'});
+    setSourceFilter(f, PrepFilter(color: 'white'));
+    final info = SourceInfo.of(f)!;
+    expect(info.folderName, 'Lichess (Fulano)');
+    expect(sourceFilter(f).color, 'white');
+    expect(sourceFilterChanged(f), isFalse);
+    setFolderMeta(f, folderMeta(f)..['downloaded'] = siteSignature(PrepFilter()));
+    expect(sourceFilterChanged(f), isTrue);
   });
 }

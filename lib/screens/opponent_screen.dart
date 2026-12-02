@@ -28,17 +28,29 @@ class _OpponentScreenState extends State<OpponentScreen> {
   final _lichess = TextEditingController();
   PrepFilter _fc = PrepFilter();
   PrepFilter _fl = PrepFilter();
+  bool _busy = false;
 
   Future<void> _create() async {
     final name = _name.text.trim();
-    final acc = OpponentAccounts(chesscom: _chesscom.text.trim(), lichess: _lichess.text.trim());
-    if (name.isEmpty || (acc.chesscom.isEmpty && acc.lichess.isEmpty)) {
+    final cc = _chesscom.text.trim(), li = _lichess.text.trim();
+    if (name.isEmpty || (cc.isEmpty && li.isEmpty)) {
       toast(context, 'Preencha o nome e pelo menos um usuário.', important: true);
       return;
     }
-    final f = await createOpponent(widget.parentId, name, acc, chesscom: _fc, lichess: _fl);
-    PrepDownloads.instance.start(f);
-    if (mounted) Navigator.of(context).pop<Object>(f.id);
+    setState(() => _busy = true);
+    try {
+      // confere as contas antes de criar qualquer coisa
+      if (cc.isNotEmpty && !await confirmAccount(context, 'chesscom', cc)) return;
+      if (!mounted) return;
+      if (li.isNotEmpty && !await confirmAccount(context, 'lichess', li)) return;
+      final f = await createOpponent(widget.parentId, name);
+      if (cc.isNotEmpty) await addSource(f, 'chesscom', cc, _fc);
+      if (li.isNotEmpty) await addSource(f, 'lichess', li, _fl);
+      PrepDownloads.instance.start(f);
+      if (mounted) Navigator.of(context).pop<Object>(f.id);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _filterButton(String site, PrepFilter value, PrepFilter other, String copyLabel,
@@ -76,10 +88,12 @@ class _OpponentScreenState extends State<OpponentScreen> {
                 _filterButton('Lichess', _fl, _fc, 'Igual ao Chess.com', (f) => setState(() => _fl = f)),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: _create,
+                  onPressed: _busy ? null : _create,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                  icon: const Icon(Icons.track_changes),
-                  label: const Text('Criar e baixar partidas'),
+                  icon: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.track_changes),
+                  label: Text(_busy ? 'Conferindo as contas…' : 'Criar e baixar partidas'),
                 ),
               ],
             ),
@@ -87,9 +101,10 @@ class _OpponentScreenState extends State<OpponentScreen> {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Text(
-              'Baixa todas as partidas que passam no filtro (sem limite), em segundo plano: você pode usar o '
-              'app enquanto isso. Elas ficam em Chess.com e Lichess, separadas em Brancas e Pretas pela cor que '
-              'ele jogou. Os filtros (um para cada site) ficam salvos na pasta e são usados no "Atualizar".',
+              'Antes de criar, o app confere se cada conta existe e mostra o perfil para você confirmar. '
+              'Cada conta vira uma pasta especial (só leitura) com o próprio filtro e as vistas Brancas e Pretas. '
+              'O download é em segundo plano e sem limite. Depois dá para adicionar mais contas, trocar um '
+              'usuário digitado errado ou remover uma conta.',
               style: TextStyle(fontSize: 12),
             ),
           ),
@@ -97,6 +112,116 @@ class _OpponentScreenState extends State<OpponentScreen> {
       ),
     );
   }
+}
+
+/// Confere a conta e pergunta "É este jogador?". Sem internet, pergunta se cria mesmo assim.
+Future<bool> confirmAccount(BuildContext context, String site, String user) async {
+  String? summary;
+  AccountError? error;
+  try {
+    summary = await verifyAccount(site, user);
+  } on AccountError catch (e) {
+    error = e;
+  }
+  if (!context.mounted) return false;
+  if (error != null && !error.offline) {
+    toast(context, '${siteLabel(site)}: ${error.message} Confira o nome de usuário.', important: true);
+    return false;
+  }
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(error == null ? 'É este jogador?' : 'Sem conexão'),
+      content: Text(error == null
+          ? '${siteLabel(site)}\n$summary'
+          : 'Não deu para conferir "$user" no ${siteLabel(site)}. Adicionar mesmo assim?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(error == null ? 'Não' : 'Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(error == null ? 'Sim, é ele' : 'Adicionar')),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// "+ Adicionar conta" num oponente.
+Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
+  final site = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text('Adicionar conta de…', style: TextStyle(fontSize: 16)),
+        ),
+        ListTile(leading: const Icon(Icons.bolt), title: const Text('Chess.com'), onTap: () => Navigator.pop(ctx, 'chesscom')),
+        ListTile(leading: const Icon(Icons.bolt), title: const Text('Lichess'), onTap: () => Navigator.pop(ctx, 'lichess')),
+      ]),
+    ),
+  );
+  if (site == null || !context.mounted) return false;
+  final user = await askText(context, title: 'Usuário no ${siteLabel(site)}', confirm: 'Conferir');
+  if (user == null || user.trim().isEmpty || !context.mounted) return false;
+  final existing = await sourcesOf(opponent);
+  if (existing.any((s) => SourceInfo.of(s)!.site == site && SourceInfo.of(s)!.user.toLowerCase() == user.trim().toLowerCase())) {
+    if (context.mounted) toast(context, 'Essa conta já está neste oponente.', important: true);
+    return false;
+  }
+  if (!context.mounted || !await confirmAccount(context, site, user.trim())) return false;
+  // começa com o filtro de outra conta, se houver
+  final base = existing.isEmpty ? PrepFilter() : sourceFilter(existing.first);
+  if (!context.mounted) return false;
+  final filter = await editPrepFilter(context, base,
+          title: 'Filtro do ${siteLabel(site)}', showColor: true) ??
+      base;
+  final s = await addSource(opponent, site, user.trim(), filter);
+  PrepDownloads.instance.start(s);
+  return true;
+}
+
+/// "Trocar usuário" numa fonte: confere a conta nova, apaga as partidas da antiga e baixa de novo.
+Future<bool> changeUserFlow(BuildContext context, Folder source) async {
+  final info = SourceInfo.of(source)!;
+  final user = await askText(context,
+      title: 'Trocar usuário do ${info.label}', initial: info.user, confirm: 'Conferir');
+  if (user == null || user.trim().isEmpty || user.trim() == info.user || !context.mounted) return false;
+  if (!await confirmAccount(context, info.site, user.trim()) || !context.mounted) return false;
+  final n = (await LibraryDb.instance.gamesDeep(source.id!)).length;
+  if (!context.mounted) return false;
+  if (n > 0 &&
+      !await confirm(context, 'Trocar para "${user.trim()}"?',
+          'As $n partida(s) baixadas de "${info.user}" serão apagadas e as da conta nova serão baixadas.')) {
+    return false;
+  }
+  await changeSourceUser(source, user.trim());
+  PrepDownloads.instance.start(source);
+  return true;
+}
+
+/// Edita o filtro de download de uma fonte ("igual ao" das outras contas do oponente).
+Future<bool> editSourceFilter(BuildContext context, Folder source) async {
+  final info = SourceInfo.of(source)!;
+  final others = source.parentId == null
+      ? <Folder>[]
+      : (await LibraryDb.instance.subfolders(source.parentId))
+          .map((e) => e.folder)
+          .where((f) => f.kind == 'source' && f.id != source.id)
+          .toList();
+  if (!context.mounted) return false;
+  final other = others.isEmpty ? null : others.first;
+  final nf = await editPrepFilter(
+    context,
+    sourceFilter(source),
+    title: 'Filtro do ${info.label}',
+    showColor: true,
+    copyLabel: other == null ? null : 'Igual ao ${other.name}',
+    copyFrom: other == null ? null : sourceFilter(other),
+  );
+  if (nf == null) return false;
+  setSourceFilter(source, nf);
+  await LibraryDb.instance.updateFolder(source);
+  return true;
 }
 
 /// Monta a árvore da pasta (com o filtro dela) e abre como rascunho no tabuleiro.
@@ -122,26 +247,6 @@ Future<bool> editFolderFilter(BuildContext context, Folder f) async {
   final nf = await editPrepFilter(context, folderFilter(f));
   if (nf == null) return false;
   setFolderFilter(f, nf);
-  await LibraryDb.instance.updateFolder(f);
-  return true;
-}
-
-/// Aviso quando algum filtro mudou desde o último download (só para oponentes).
-bool filterChangedSinceDownload(Folder f) => siteFiltersChanged(f);
-
-/// Edita o filtro de download de um site ('chesscom' ou 'lichess') na pasta.
-Future<bool> editSiteFilter(BuildContext context, Folder f, String site) async {
-  final other = site == 'chesscom' ? 'lichess' : 'chesscom';
-  final nf = await editPrepFilter(
-    context,
-    siteFilter(f, site),
-    title: 'Filtro do ${site == 'chesscom' ? 'Chess.com' : 'Lichess'}',
-    showColor: true,
-    copyLabel: site == 'chesscom' ? 'Igual ao Lichess' : 'Igual ao Chess.com',
-    copyFrom: siteFilter(f, other),
-  );
-  if (nf == null) return false;
-  setSiteFilter(f, site, nf);
   await LibraryDb.instance.updateFolder(f);
   return true;
 }

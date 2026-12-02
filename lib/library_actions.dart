@@ -9,6 +9,7 @@ import 'chess/pgn_io.dart';
 import 'db/library_db.dart';
 import 'db/models.dart';
 import 'folder_defaults.dart';
+import 'prep/opponents.dart' show sourceFolderOf, deleteGameRemembering;
 import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -105,6 +106,9 @@ Future<void> shareGames(BuildContext context, List<GameRecord> games,
 
 /// Menu de ações de uma partida (toque longo).
 Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChanged) async {
+  final source = await sourceFolderOf(g);
+  if (!context.mounted) return;
+  final fromSource = source != null;
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -116,14 +120,21 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(g.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
-          ListTile(
-              leading: const Icon(Icons.drive_file_move_outline),
-              title: const Text('Mover para outra pasta'),
-              onTap: () => Navigator.pop(ctx, 'move')),
-          ListTile(
-              leading: const Icon(Icons.copy_outlined),
-              title: const Text('Duplicar'),
-              onTap: () => Navigator.pop(ctx, 'dup')),
+          if (fromSource)
+            ListTile(
+                leading: const Icon(Icons.content_copy),
+                title: const Text('Copiar para outra pasta (ex.: prep)'),
+                onTap: () => Navigator.pop(ctx, 'copyto'))
+          else ...[
+            ListTile(
+                leading: const Icon(Icons.drive_file_move_outline),
+                title: const Text('Mover para outra pasta'),
+                onTap: () => Navigator.pop(ctx, 'move')),
+            ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: const Text('Duplicar'),
+                onTap: () => Navigator.pop(ctx, 'dup')),
+          ],
           ListTile(
               leading: const Icon(Icons.ios_share),
               title: const Text('Exportar PGN'),
@@ -131,6 +142,7 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
           ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
               title: const Text('Excluir partida', style: TextStyle(color: AppColors.loss)),
+              subtitle: fromSource ? const Text('Não volta quando você atualizar') : null,
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
       ),
@@ -143,6 +155,18 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
       if (choice == null) return;
       await _db.moveGame(g.id!, choice.id);
       onChanged();
+    case 'copyto':
+      final choice = await pickFolder(context, title: 'Copiar para…');
+      if (choice == null) return;
+      final copy = g.copy()
+        ..id = null
+        ..uid = ''
+        ..folderId = choice.id
+        ..createdAt = DateTime.now().millisecondsSinceEpoch
+        ..openedAt = 0;
+      await _db.insertGame(copy);
+      if (context.mounted) toast(context, 'Copiada.');
+      onChanged();
     case 'dup':
       final copy = g.copy()
         ..id = null
@@ -154,8 +178,13 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
     case 'share':
       await shareGames(context, [g], fileName: g.title);
     case 'delete':
-      if (await confirm(context, 'Excluir partida?', '${g.title} será apagada deste celular.')) {
-        await _db.deleteGame(g.id!);
+      if (await confirm(
+          context,
+          'Excluir partida?',
+          fromSource
+              ? '${g.title} será apagada e não volta no próximo Atualizar (dá para restaurar nas ignoradas).'
+              : '${g.title} será apagada deste celular.')) {
+        await deleteGameRemembering(g);
         onChanged();
       }
   }
@@ -163,6 +192,7 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
 
 /// Menu de ações de uma pasta (toque longo).
 Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChanged) async {
+  final isSource = f.kind == 'source';
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -174,25 +204,28 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(f.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           ),
-          ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Renomear'),
-              onTap: () => Navigator.pop(ctx, 'rename')),
-          ListTile(
-              leading: const Icon(Icons.palette_outlined),
-              title: const Text('Mudar cor'),
-              onTap: () => Navigator.pop(ctx, 'color')),
-          ListTile(
-              leading: const Icon(Icons.drive_file_move_outline),
-              title: const Text('Mover para outra pasta'),
-              onTap: () => Navigator.pop(ctx, 'move')),
+          if (!isSource) ...[
+            ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Renomear'),
+                onTap: () => Navigator.pop(ctx, 'rename')),
+            ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: const Text('Mudar cor'),
+                onTap: () => Navigator.pop(ctx, 'color')),
+            ListTile(
+                leading: const Icon(Icons.drive_file_move_outline),
+                title: const Text('Mover para outra pasta'),
+                onTap: () => Navigator.pop(ctx, 'move')),
+          ],
           ListTile(
               leading: const Icon(Icons.ios_share),
               title: const Text('Exportar todas as partidas (PGN)'),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
-              title: const Text('Excluir pasta', style: TextStyle(color: AppColors.loss)),
+              title: Text(isSource ? 'Remover esta conta' : 'Excluir pasta',
+                  style: const TextStyle(color: AppColors.loss)),
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
       ),
@@ -254,9 +287,13 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
     case 'delete':
       final games = await _db.gamesDeep(f.id!);
       if (!context.mounted) return;
-      if (await confirm(context, 'Excluir "${f.name}"?',
-          'A pasta, as subpastas e ${games.length} partida(s) dentro dela serão apagadas deste celular.')) {
-        await _db.deleteFolder(f.id!);
+      if (await confirm(
+          context,
+          isSource ? 'Remover "${f.name}"?' : 'Excluir "${f.name}"?',
+          isSource
+              ? 'A conta sai deste oponente e as ${games.length} partida(s) baixadas dela são apagadas.'
+              : 'A pasta, as subpastas e ${games.length} partida(s) dentro dela serão apagadas deste celular.')) {
+        await _db.deleteFolder(f.id!); // as partidas saem junto (cascade)
         onChanged();
       }
   }

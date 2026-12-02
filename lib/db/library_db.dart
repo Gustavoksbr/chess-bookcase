@@ -192,6 +192,10 @@ class LibraryDb {
     await (await db).update('folders', f.toMap(), where: 'id = ?', whereArgs: [f.id]);
   }
 
+  Future<void> deleteGamesIn(int folderId) async {
+    await (await db).delete('games', where: 'folder_id = ?', whereArgs: [folderId]);
+  }
+
   Future<void> deleteFolder(int id) async {
     await (await db).delete('folders', where: 'id = ?', whereArgs: [id]);
   }

@@ -4,6 +4,7 @@ import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/library_actions.dart';
 import 'package:chess_bookcase/main.dart';
 import 'package:chess_bookcase/online_import.dart';
+import 'package:chess_bookcase/prep/opponents.dart' show migrateOldOpponents;
 import 'package:chess_bookcase/screens/board_workspace.dart';
 import 'package:chess_bookcase/widgets/explorer_panel.dart';
 import 'package:chess_bookcase/settings.dart';
@@ -65,6 +66,25 @@ void main() {
       final folderId = await db.insertFolder(Folder(name: title, event: 'JAISP 2026', site: 'Votuporanga'));
       await importPgnText(pgn, folderId);
     }
+
+    // oponente no formato antigo, para conferir a migração para contas especiais
+    if (!(await db.allFolders()).any((f) => f.name == 'Fulano (teste)')) {
+      final opp = Folder(name: 'Fulano (teste)', kind: 'opponent', color: 5)
+        ..meta = '{"lichess":"fulano_teste"}';
+      await db.insertFolder(opp);
+      final site = await db.ensureFolder(opp.id, 'Lichess');
+      final w = await db.ensureFolder(site, 'Brancas');
+      final b = await db.ensureFolder(site, 'Pretas');
+      await importPgnText(
+          '[Event "Rated blitz game"]\n[Site "https://lichess.org/aaaa1111"]\n[White "fulano_teste"]\n'
+          '[Black "x"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n',
+          w);
+      await importPgnText(
+          '[Event "Rated blitz game"]\n[Site "https://lichess.org/bbbb2222"]\n[White "y"]\n'
+          '[Black "fulano_teste"]\n[Result "0-1"]\n\n1. d4 Nf6 2. c4 e6 0-1\n',
+          b);
+    }
+    await migrateOldOpponents();
 
     await binding.convertFlutterSurfaceToImage();
     await tester.pumpWidget(const ChessBookcaseApp());
@@ -156,6 +176,32 @@ void main() {
     await shot('13_ajustes');
     await tap(find.text('Motor de análise (Stockfish)'));
     await shot('14_motor_config');
+
+    // oponente com contas especiais
+    await tester.pageBack();
+    await _wait(tester, 1);
+    await tap(find.text('Biblioteca'));
+    for (var i = 0; i < 3 && find.text('Fulano (teste)').evaluate().isEmpty; i++) {
+      await tester.pageBack();
+      await _wait(tester, 1);
+    }
+    await tap(find.text('Fulano (teste)'));
+    await shot('15_oponente');
+    await tap(find.text('Lichess (fulano_teste)'));
+    await shot('16_conta');
+    await tap(find.text('Pretas'));
+    await shot('17_vista_pretas');
+    await tester.pageBack();
+    await _wait(tester, 1);
+    await tester.pageBack();
+    await _wait(tester, 1);
+    await tap(find.text('Adicionar conta'));
+    await tap(find.text('Lichess'));
+    await tester.enterText(find.byType(TextField).last, 'DrNykterstein');
+    await tap(find.text('Conferir'), wait: 6);
+    await shot('18_confirmar_conta');
+    await tap(find.text('Não'), optional: true);
+    await tap(find.text('Cancelar'), optional: true);
 
     FlutterError.onError = oldOnError;
     // ignore: avoid_print
