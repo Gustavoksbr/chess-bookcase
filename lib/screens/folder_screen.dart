@@ -1,10 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
+import '../folder_defaults.dart';
 import '../library_actions.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -12,7 +11,6 @@ import '../widgets/common.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
 import 'add_game_screen.dart';
-import 'game_screen.dart' show GameMode;
 import 'opponent_screen.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
@@ -123,7 +121,7 @@ class _FolderScreenState extends State<FolderScreen> {
               child: RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.only(top: 12, bottom: 240),
+                  padding: const EdgeInsets.only(top: 12, bottom: 170),
                   children: [
                     _infoCard(f),
                     if (_subs.isNotEmpty) ...[
@@ -200,16 +198,6 @@ class _FolderScreenState extends State<FolderScreen> {
           label: const Text('Nova subpasta'),
         ),
         const SizedBox(height: 12),
-        if (!(_folder?.isOpponent ?? false)) ...[
-          FloatingActionButton.extended(
-            heroTag: 'next',
-            backgroundColor: AppColors.good,
-            onPressed: _nextRound,
-            icon: const Icon(Icons.flash_on),
-            label: Text('Rodada ${_nextRoundNumber()}'),
-          ),
-          const SizedBox(height: 12),
-        ],
         FloatingActionButton.extended(
           heroTag: 'game',
           onPressed: () async {
@@ -224,82 +212,13 @@ class _FolderScreenState extends State<FolderScreen> {
     );
   }
 
-  int _nextRoundNumber() {
-    var max = 0;
-    for (final g in _games) {
-      final m = RegExp(r'\d+').firstMatch(g.round);
-      if (m != null) max = math.max(max, int.parse(m.group(0)!));
-    }
-    return max + 1;
-  }
-
-  /// "Próxima partida do torneio": rodada numerada, dados da pasta herdados;
-  /// só falta o adversário e a cor.
-  Future<void> _nextRound() async {
-    final round = _nextRoundNumber();
-    final name = TextEditingController();
-    final elo = TextEditingController();
-    var side = 'white';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text('Rodada $round'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: name,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Adversário'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: elo,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Rating dele (opcional)'),
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'white', label: Text('Joguei de brancas')),
-                ButtonSegment(value: 'black', label: Text('De pretas')),
-              ],
-              selected: {side},
-              onSelectionChanged: (v) => setD(() => side = v.first),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Começar')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final me = splitNames(AppSettings.instance.myNames).firstOrNull ?? 'Eu';
-    final opp = name.text.trim();
-    final g = await createGame(widget.folderId);
-    g
-      ..round = '$round'
-      ..mySide = side
-      ..white = side == 'white' ? me : opp
-      ..black = side == 'white' ? opp : me
-      ..whiteElo = side == 'white' ? '' : elo.text.trim()
-      ..blackElo = side == 'white' ? elo.text.trim() : ''
-      ..date = pgnDateFrom(DateTime.now());
-    await LibraryDb.instance.updateGame(g);
-    if (!mounted) return;
-    HomeShell.openGame(context, g.id!, mode: GameMode.edit);
-  }
-
   Widget _infoCard(Folder f) {
     final items = <(String, String)>[
       if (f.event.isNotEmpty) ('Evento', f.event),
       if (f.site.isNotEmpty) ('Local', f.site),
       if (f.dateStart.isNotEmpty)
         ('Datas', f.dateEnd.isEmpty ? displayDate(f.dateStart) : '${displayDate(f.dateStart)} – ${displayDate(f.dateEnd)}'),
-      if (f.timeControl.isNotEmpty) ('Ritmo', f.timeControl),
+      if (FolderDefaults.of(f).timeLabel.isNotEmpty) ('Ritmo', FolderDefaults.of(f).timeLabel),
     ];
     final scored = _games.where((g) => g.myScore != null).toList();
     final points = scored.fold<double>(0, (s, g) => s + g.myScore!);
@@ -320,7 +239,7 @@ class _FolderScreenState extends State<FolderScreen> {
           Row(
             children: [
               const Expanded(child: Text('INFORMAÇÕES DA PASTA', style: sectionLabelStyle)),
-              TextButton(onPressed: _editInfo, child: const Text('Editar')),
+              TextButton(onPressed: _editInfo, child: const Text('Configurar')),
             ],
           ),
           if (items.isEmpty)
@@ -371,27 +290,33 @@ class _FolderScreenState extends State<FolderScreen> {
         ].join(' · '),
         style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong),
       ),
-      const SizedBox(height: 6),
-      InkWell(
-        onTap: () async {
-          if (await editFolderFilter(context, f)) setState(() {});
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(folderFilter(f).summary(),
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
+      const Text('Filtros de download (toque para mudar):', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+      const SizedBox(height: 4),
+      for (final (site, label, user) in [
+        ('chesscom', 'Chess.com', acc.chesscom),
+        ('lichess', 'Lichess', acc.lichess),
+      ])
+        if (user.isNotEmpty)
+          InkWell(
+            onTap: () async {
+              if (await editSiteFilter(context, f, site)) setState(() {});
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text('$label: ${siteFilter(f, site).summary(withColor: true)}',
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
+                ),
+              ]),
             ),
-          ]),
-        ),
-      ),
+          ),
       if (filterChangedSinceDownload(f))
         const Padding(
           padding: EdgeInsets.only(top: 2),
-          child: Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
+          child: Text('Um filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
               style: TextStyle(fontSize: 12, color: AppColors.analysis)),
         ),
       ListenableBuilder(

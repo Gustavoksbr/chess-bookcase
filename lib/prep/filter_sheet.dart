@@ -6,25 +6,36 @@ import '../widgets/form_fields.dart';
 import 'prep_filter.dart';
 
 /// Editor do filtro da preparação. Devolve o novo filtro ou null se cancelar.
-Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial) {
+Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial,
+    {String title = 'Filtro da preparação', bool showColor = false, String? copyLabel, PrepFilter? copyFrom}) {
   return showModalBottomSheet<PrepFilter>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _FilterSheet(initial: initial.copy()),
+    builder: (ctx) => _FilterSheet(
+      initial: initial.copy(),
+      title: title,
+      showColor: showColor,
+      copyLabel: copyLabel,
+      copyFrom: copyFrom,
+    ),
   );
 }
 
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.initial});
+  const _FilterSheet({required this.initial, required this.title, this.showColor = false, this.copyLabel, this.copyFrom});
   final PrepFilter initial;
+  final String title;
+  final bool showColor;
+  final String? copyLabel;
+  final PrepFilter? copyFrom;
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
 }
 
 class _FilterSheetState extends State<_FilterSheet> {
-  late final PrepFilter f = widget.initial;
+  late PrepFilter f = widget.initial;
   late final _min = TextEditingController(text: f.minOppElo?.toString() ?? '');
   late final _max = TextEditingController(text: f.maxOppElo?.toString() ?? '');
 
@@ -47,8 +58,39 @@ class _FilterSheetState extends State<_FilterSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Filtro da preparação', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              Row(children: [
+                Expanded(
+                    child: Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+                if (widget.copyFrom != null)
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      f = widget.copyFrom!.copy();
+                      _min.text = f.minOppElo?.toString() ?? '';
+                      _max.text = f.maxOppElo?.toString() ?? '';
+                    }),
+                    icon: const Icon(Icons.content_copy, size: 16),
+                    label: Text(widget.copyLabel ?? 'Copiar'),
+                  ),
+              ]),
               const SizedBox(height: 14),
+              if (widget.showColor) ...[
+                Text('Partidas em que ele jogou de', style: label),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'white', label: Text('Brancas')),
+                      ButtonSegment(value: 'black', label: Text('Pretas')),
+                      ButtonSegment(value: '', label: Text('As duas')),
+                    ],
+                    selected: {f.color},
+                    onSelectionChanged: (v) => setState(() => f.color = v.first),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Text('Ritmo (nenhum marcado = todos)', style: label),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -118,7 +160,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               const SizedBox(height: 20),
               Row(children: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, PrepFilter(color: f.color)),
+                  onPressed: () => Navigator.pop(context, PrepFilter(color: widget.showColor ? '' : f.color)),
                   child: const Text('Limpar filtro'),
                 ),
                 const Spacer(),

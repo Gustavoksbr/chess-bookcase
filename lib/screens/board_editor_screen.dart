@@ -25,6 +25,28 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
   Side _orientation = Side.white;
   bool _wK = true, _wQ = true, _bK = true, _bQ = true;
 
+  final _fenCtrl = TextEditingController();
+  String? _fenError;
+
+  void _onFenTyped(String text) {
+    final t = text.trim();
+    try {
+      final setup = Setup.parseFen(t);
+      setState(() {
+        _pieces = readFen(t.split(' ').first);
+        _turn = setup.turn;
+        final c = setup.castlingRights;
+        _wK = c.has(Square.h1);
+        _wQ = c.has(Square.a1);
+        _bK = c.has(Square.h8);
+        _bQ = c.has(Square.a8);
+        _fenError = null;
+      });
+    } catch (_) {
+      setState(() => _fenError = 'FEN inválido: o tabuleiro mostra a última posição válida.');
+    }
+  }
+
   /// Ferramenta escolhida na paleta: uma peça, 'eraser' (null + _erase) ou nada (arrastar).
   Piece? _tool;
   bool _erase = false;
@@ -33,7 +55,21 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
   void initState() {
     super.initState();
     _loadFen(widget.initialFen ?? kInitialFEN);
+    _fenCtrl.text = _fen;
   }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    // tabuleiro mudou (fora do campo de texto) → o FEN acompanha
+    if (!_typing) {
+      _fenError = null;
+      final f = _fen;
+      if (_fenCtrl.text.trim() != f) _fenCtrl.text = f;
+    }
+  }
+
+  bool _typing = false;
 
   void _loadFen(String fen) {
     try {
@@ -193,10 +229,16 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
                 ),
                 ActionChip(
                     label: const Text('Posição inicial'),
-                    onPressed: () => setState(() => _loadFen(kInitialFEN))),
+                    onPressed: () => setState(() {
+                          _loadFen(kInitialFEN);
+                          _fenError = null;
+                        })),
                 ActionChip(
                     label: const Text('Limpar'),
-                    onPressed: () => setState(() => _pieces = {})),
+                    onPressed: () => setState(() {
+                          _pieces = {};
+                          _fenError = null;
+                        })),
               ]),
             ),
             Padding(
@@ -223,33 +265,32 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Row(children: [
-                Expanded(
-                  child: SelectableText(_fen,
-                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.textMuted)),
+              child: Focus(
+                onFocusChange: (f) {
+                  _typing = f;
+                  if (!f && _fenError == null) setState(() => _fenCtrl.text = _fen);
+                },
+                child: TextField(
+                  controller: _fenCtrl,
+                  onChanged: _onFenTyped,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  maxLines: 2,
+                  minLines: 1,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                  decoration: InputDecoration(
+                    labelText: 'FEN (cole ou edite: o tabuleiro acompanha)',
+                    errorText: _fenError,
+                    suffixIcon: IconButton(
+                      tooltip: 'Copiar FEN',
+                      icon: const Icon(Icons.copy, size: 18),
+                      onPressed: () => Clipboard.setData(ClipboardData(text: _fen)),
+                    ),
+                  ),
                 ),
-                IconButton(
-                  tooltip: 'Copiar FEN',
-                  icon: const Icon(Icons.copy, size: 18),
-                  onPressed: () => Clipboard.setData(ClipboardData(text: _fen)),
-                ),
-                IconButton(
-                  tooltip: 'Colar FEN',
-                  icon: const Icon(Icons.content_paste, size: 18),
-                  onPressed: () async {
-                    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
-                    if (t.isEmpty) return;
-                    try {
-                      Setup.parseFen(t);
-                      setState(() => _loadFen(t));
-                    } catch (_) {
-                      if (context.mounted) toast(context, 'O texto copiado não é um FEN válido.', important: true);
-                    }
-                  },
-                ),
-              ]),
+              ),
             ),
-            if (problem != null)
+            if (problem != null && _fenError == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
                 child: Text(problem, style: const TextStyle(color: AppColors.loss, fontSize: 13)),
@@ -257,7 +298,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
             Padding(
               padding: const EdgeInsets.all(12),
               child: FilledButton(
-                onPressed: problem != null ? null : () => Navigator.pop(context, _fen),
+                onPressed: problem != null || _fenError != null ? null : () => Navigator.pop(context, _fen),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                 child: Text(widget.confirmLabel),
               ),

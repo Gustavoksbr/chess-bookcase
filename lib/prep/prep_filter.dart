@@ -64,8 +64,10 @@ class PrepFilter {
   PrepFilter copy() => PrepFilter.fromJson(jsonDecode(jsonEncode(toJson())));
 
   /// Resumo curto para mostrar na pasta.
-  String summary() {
+  String summary({bool withColor = false}) {
     final parts = <String>[
+      if (withColor && color == 'white') 'só de brancas',
+      if (withColor && color == 'black') 'só de pretas',
       if (speeds.isNotEmpty) speeds.join(', '),
       if (from.isNotEmpty && to.isNotEmpty)
         '${displayDate(from)} a ${displayDate(to)}'
@@ -77,7 +79,7 @@ class PrepFilter {
       if (rated == 'no') 'sem rating',
       if (minOppElo != null || maxOppElo != null) 'adversário ${minOppElo ?? 0}–${maxOppElo ?? '∞'}',
     ];
-    return parts.isEmpty ? 'Sem filtro' : parts.join(' · ');
+    return parts.isEmpty ? (withColor ? 'Tudo' : 'Sem filtro') : parts.join(' · ');
   }
 
   /// A partida passa no filtro? [color] é a cor do dono das partidas nela.
@@ -134,3 +136,23 @@ void setFolderFilter(Folder f, PrepFilter filter) {
   m['filter'] = filter.toJson();
   setFolderMeta(f, m);
 }
+
+/// Filtro de download de um site ('chesscom' ou 'lichess') numa pasta de oponente.
+PrepFilter siteFilter(Folder f, String site) {
+  final m = folderMeta(f);
+  final own = m['filter_$site'];
+  if (own != null) return PrepFilter.fromJson(own);
+  return PrepFilter.fromJson(m['filter'])..color = ''; // pastas antigas: um filtro só
+}
+
+void setSiteFilter(Folder f, String site, PrepFilter filter) {
+  final m = folderMeta(f);
+  m['filter_$site'] = filter.toJson();
+  setFolderMeta(f, m);
+}
+
+String colorLabel(String color) => switch (color) {
+      'white' => 'só de brancas',
+      'black' => 'só de pretas',
+      _ => '',
+    };

@@ -26,7 +26,8 @@ class _OpponentScreenState extends State<OpponentScreen> {
   final _name = TextEditingController();
   final _chesscom = TextEditingController();
   final _lichess = TextEditingController();
-  PrepFilter _filter = PrepFilter();
+  PrepFilter _fc = PrepFilter();
+  PrepFilter _fl = PrepFilter();
 
   Future<void> _create() async {
     final name = _name.text.trim();
@@ -35,9 +36,22 @@ class _OpponentScreenState extends State<OpponentScreen> {
       toast(context, 'Preencha o nome e pelo menos um usuário.', important: true);
       return;
     }
-    final f = await createOpponent(widget.parentId, name, acc, _filter);
+    final f = await createOpponent(widget.parentId, name, acc, chesscom: _fc, lichess: _fl);
     PrepDownloads.instance.start(f);
     if (mounted) Navigator.of(context).pop<Object>(f.id);
+  }
+
+  Widget _filterButton(String site, PrepFilter value, PrepFilter other, String copyLabel,
+      ValueChanged<PrepFilter> onChanged) {
+    return OutlinedButton.icon(
+      onPressed: () async {
+        final f = await editPrepFilter(context, value,
+            title: 'Filtro do $site', showColor: true, copyLabel: copyLabel, copyFrom: other);
+        if (f != null) onChanged(f);
+      },
+      icon: const Icon(Icons.filter_list),
+      label: Text('$site: ${value.summary(withColor: true)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
   }
 
   @override
@@ -57,14 +71,9 @@ class _OpponentScreenState extends State<OpponentScreen> {
                 const SizedBox(height: 12),
                 LabeledField(label: 'Usuário no Lichess (opcional)', controller: _lichess),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final f = await editPrepFilter(context, _filter);
-                    if (f != null) setState(() => _filter = f);
-                  },
-                  icon: const Icon(Icons.filter_list),
-                  label: Text('Filtro: ${_filter.summary()}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+                _filterButton('Chess.com', _fc, _fl, 'Igual ao Lichess', (f) => setState(() => _fc = f)),
+                const SizedBox(height: 8),
+                _filterButton('Lichess', _fl, _fc, 'Igual ao Chess.com', (f) => setState(() => _fl = f)),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _create,
@@ -80,7 +89,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
             child: Text(
               'Baixa todas as partidas que passam no filtro (sem limite), em segundo plano: você pode usar o '
               'app enquanto isso. Elas ficam em Chess.com e Lichess, separadas em Brancas e Pretas pela cor que '
-              'ele jogou. O filtro fica salvo na pasta e é usado no "Atualizar".',
+              'ele jogou. Os filtros (um para cada site) ficam salvos na pasta e são usados no "Atualizar".',
               style: TextStyle(fontSize: 12),
             ),
           ),
@@ -117,11 +126,24 @@ Future<bool> editFolderFilter(BuildContext context, Folder f) async {
   return true;
 }
 
-/// Aviso quando o filtro mudou desde o último download (só para oponentes).
-bool filterChangedSinceDownload(Folder f) {
-  final m = folderMeta(f);
-  final d = m['downloaded'];
-  return d is String && d != folderFilter(f).downloadSignature;
+/// Aviso quando algum filtro mudou desde o último download (só para oponentes).
+bool filterChangedSinceDownload(Folder f) => siteFiltersChanged(f);
+
+/// Edita o filtro de download de um site ('chesscom' ou 'lichess') na pasta.
+Future<bool> editSiteFilter(BuildContext context, Folder f, String site) async {
+  final other = site == 'chesscom' ? 'lichess' : 'chesscom';
+  final nf = await editPrepFilter(
+    context,
+    siteFilter(f, site),
+    title: 'Filtro do ${site == 'chesscom' ? 'Chess.com' : 'Lichess'}',
+    showColor: true,
+    copyLabel: site == 'chesscom' ? 'Igual ao Lichess' : 'Igual ao Chess.com',
+    copyFrom: siteFilter(f, other),
+  );
+  if (nf == null) return false;
+  setSiteFilter(f, site, nf);
+  await LibraryDb.instance.updateFolder(f);
+  return true;
 }
 
 /// Cor de destaque usada na pasta de oponentes.

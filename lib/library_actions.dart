@@ -8,6 +8,7 @@ import 'chess/move_tree.dart';
 import 'chess/pgn_io.dart';
 import 'db/library_db.dart';
 import 'db/models.dart';
+import 'folder_defaults.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -16,8 +17,8 @@ final _db = LibraryDb.instance;
 
 /// Cria uma partida vazia na pasta, já com as informações herdadas da pasta.
 Future<GameRecord> createGame(int? folderId, {String fen = ''}) async {
-  final g = GameRecord(folderId: folderId, startFen: fen);
-  await inheritFromFolder(g);
+  final g = GameRecord(folderId: folderId, startFen: fen, date: pgnDateFrom(DateTime.now()));
+  await inheritFromFolder(g, includeRound: true);
   if (fen.isNotEmpty) {
     MoveTree.fromFen(fen); // valida
   }
@@ -25,22 +26,9 @@ Future<GameRecord> createGame(int? folderId, {String fen = ''}) async {
   return g;
 }
 
-/// Preenche torneio, local e ritmo vazios com os dados da pasta (ou das pastas acima).
-Future<void> inheritFromFolder(GameRecord g) async {
-  final path = await _db.folderPath(g.folderId);
-  for (final f in path.reversed) {
-    if (g.event.isEmpty && f.event.isNotEmpty) g.event = f.event;
-    if (g.site.isEmpty && f.site.isNotEmpty) g.site = f.site;
-    if (g.timeInitial.isEmpty && f.timeControl.isNotEmpty) {
-      final m = RegExp(r'(\d+)\D+(\d+)').firstMatch(f.timeControl);
-      if (m != null) {
-        g.timeInitial = m.group(1)!;
-        g.timeIncrement = m.group(2)!;
-        g.speed = speedFor(int.parse(m.group(1)!) * 60, int.parse(m.group(2)!));
-      }
-    }
-  }
-}
+/// Preenche os campos vazios com os padrões da pasta (ver [FolderDefaults]).
+Future<void> inheritFromFolder(GameRecord g, {bool includeRound = false}) =>
+    applyFolderDefaults(g, includeRound: includeRound);
 
 /// Importa um texto PGN (uma ou várias partidas) para a pasta.
 /// Retorna os ids criados.
@@ -64,7 +52,7 @@ Future<List<int>> importPgnText(String text, int? folderId, {List<String> extraN
       continue;
     }
     known.add(rec.sourceId);
-    if (rec.event.isEmpty || rec.site.isEmpty) await inheritFromFolder(rec);
+    await inheritFromFolder(rec);
     ids.add(await _db.insertGame(rec));
   }
   return ids;

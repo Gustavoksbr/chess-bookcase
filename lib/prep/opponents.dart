@@ -36,11 +36,13 @@ class OpponentAccounts {
 }
 
 /// Cria a pasta especial do oponente com as subpastas por site e cor.
-Future<Folder> createOpponent(int? parentId, String name, OpponentAccounts acc, PrepFilter filter) async {
+Future<Folder> createOpponent(int? parentId, String name, OpponentAccounts acc,
+    {required PrepFilter chesscom, required PrepFilter lichess}) async {
   final db = LibraryDb.instance;
   final f = Folder(parentId: parentId, name: name, kind: 'opponent', color: 5);
   acc.saveTo(f);
-  setFolderFilter(f, filter);
+  setSiteFilter(f, 'chesscom', chesscom);
+  setSiteFilter(f, 'lichess', lichess);
   await db.insertFolder(f);
   for (final site in [if (acc.chesscom.isNotEmpty) kChesscom, if (acc.lichess.isNotEmpty) kLichess]) {
     final s = await db.ensureFolder(f.id, site);
@@ -48,6 +50,19 @@ Future<Folder> createOpponent(int? parentId, String name, OpponentAccounts acc, 
     await db.ensureFolder(s, kBlack);
   }
   return f;
+}
+
+/// Assinatura do filtro de download de um site (inclui a cor).
+String siteSignature(PrepFilter f) => jsonEncode(f.toJson());
+
+/// O filtro de algum site mudou desde o último download completo?
+bool siteFiltersChanged(Folder f) {
+  final m = folderMeta(f);
+  for (final site in ['chesscom', 'lichess']) {
+    final d = m['downloaded_$site'];
+    if (d is String && d != siteSignature(siteFilter(f, site))) return true;
+  }
+  return false;
 }
 
 /// Chave para não importar a mesma partida duas vezes.
@@ -101,7 +116,7 @@ class PrepDownloads extends ChangeNotifier {
   Future<void> _run(Folder f, DownloadState st) async {
     final db = LibraryDb.instance;
     final acc = OpponentAccounts.of(f);
-    final filter = folderFilter(f);
+    final filters = {'chesscom': siteFilter(f, 'chesscom'), 'lichess': siteFilter(f, 'lichess')};
     final existing = {for (final g in await db.gamesDeep(f.id!)) (g..ensureIds()).sourceId: g};
     final client = http.Client();
     var lastNotify = DateTime.now();
@@ -115,13 +130,13 @@ class PrepDownloads extends ChangeNotifier {
       }
     }
 
-    Future<void> save(PgnGame<PgnNodeData> pg, String user, int whiteFolder, int blackFolder, String site) async {
+    Future<void> save(PgnGame<PgnNodeData> pg, String user, int whiteFolder, int blackFolder, String site,
+        PrepFilter filter) async {
       final white = (pg.headers['White'] ?? '').toLowerCase() == user.toLowerCase();
       final black = (pg.headers['Black'] ?? '').toLowerCase() == user.toLowerCase();
       if (!white && !black) return;
       final rec = recordFromPgn(pg, folderId: white ? whiteFolder : blackFolder);
-      // a cor não limita o download (o filtro de cor é só para a árvore)
-      if (!(filter.copy()..color = '').matches(rec, white ? 'white' : 'black')) return;
+      if (!filter.matches(rec, white ? 'white' : 'black')) return;
       final k = rec.sourceId;
       final old = existing[k];
       if (old != null) {
@@ -148,7 +163,8 @@ class PrepDownloads extends ChangeNotifier {
         try {
           final site = await db.ensureFolder(f.id, kChesscom);
           final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _chesscom(client, f.id!, acc.chesscom, filter, (pg) => save(pg, acc.chesscom, w, b, kChesscom), tick);
+          await _chesscom(client, f.id!, acc.chesscom, filters['chesscom']!,
+              (pg) => save(pg, acc.chesscom, w, b, kChesscom, filters['chesscom']!), tick);
         } catch (e) {
           st.errors.add('Chess.com: ${_msg(e)}');
         }
@@ -157,7 +173,8 @@ class PrepDownloads extends ChangeNotifier {
         try {
           final site = await db.ensureFolder(f.id, kLichess);
           final w = await db.ensureFolder(site, kWhite), b = await db.ensureFolder(site, kBlack);
-          await _lichess(client, f.id!, acc.lichess, filter, (pg) => save(pg, acc.lichess, w, b, kLichess), tick);
+          await _lichess(client, f.id!, acc.lichess, filters['lichess']!,
+              (pg) => save(pg, acc.lichess, w, b, kLichess, filters['lichess']!), tick);
         } catch (e) {
           st.errors.add('Lichess: ${_msg(e)}');
         }
@@ -166,7 +183,8 @@ class PrepDownloads extends ChangeNotifier {
       final fresh = await db.folder(f.id!);
       if (fresh != null && st.errors.isEmpty) {
         final m = folderMeta(fresh);
-        m['downloaded'] = filter.downloadSignature;
+        m['downloaded_chesscom'] = siteSignature(filters['chesscom']!);
+        m['downloaded_lichess'] = siteSignature(filters['lichess']!);
         setFolderMeta(fresh, m);
         await db.updateFolder(fresh);
       }
@@ -190,8 +208,8 @@ class PrepDownloads extends ChangeNotifier {
   Future<Map<String, dynamic>> _cursor(int folderId, String site, PrepFilter filter) async {
     final f = await LibraryDb.instance.folder(folderId);
     final c = f == null ? null : folderMeta(f)['cursor_$site'];
-    if (c is Map<String, dynamic> && c['sig'] == filter.downloadSignature) return c;
-    return {'sig': filter.downloadSignature};
+    if (c is Map<String, dynamic> && c['sig'] == siteSignature(filter)) return c;
+    return {'sig': siteSignature(filter)};
   }
 
   Future<void> _saveCursor(int folderId, String site, Map<String, dynamic> cursor) async {
@@ -288,6 +306,7 @@ class PrepDownloads extends ChangeNotifier {
       if (filter.speeds.isNotEmpty) 'perfType': filter.speeds.map((s) => perf[s]).whereType<String>().join(','),
       if (filter.rated == 'yes') 'rated': 'true',
       if (filter.rated == 'no') 'rated': 'false',
+      if (filter.color.isNotEmpty) 'color': filter.color,
     };
     final since = ms(filter.from);
     final until = ms(filter.to, end: true);
