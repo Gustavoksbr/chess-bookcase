@@ -126,17 +126,31 @@ class LibraryDb {
 
   Future<List<FolderSummary>> subfolders(int? parentId) async {
     final d = await db;
-    final rows = await d.rawQuery('''
-      SELECT f.*,
-        (SELECT COUNT(*) FROM folders c WHERE c.parent_id = f.id) AS sub_count,
-        (SELECT COUNT(*) FROM games g WHERE g.folder_id = f.id) AS game_count
-      FROM folders f
-      WHERE ${parentId == null ? 'f.parent_id IS NULL' : 'f.parent_id = ?'}
-      ORDER BY f.name COLLATE NOCASE
-    ''', parentId == null ? [] : [parentId]);
-    return rows
-        .map((r) => FolderSummary(Folder.fromMap(r), r['sub_count'] as int, r['game_count'] as int))
+    final all = (await d.query('folders', columns: ['id', 'parent_id']))
+        .map((r) => (r['id'] as int, r['parent_id'] as int?))
         .toList();
+    final direct = {
+      for (final r in await d.rawQuery('SELECT folder_id, COUNT(*) AS n FROM games GROUP BY folder_id'))
+        r['folder_id'] as int?: r['n'] as int
+    };
+    final children = <int?, List<int>>{};
+    for (final (id, parent) in all) {
+      children.putIfAbsent(parent, () => []).add(id);
+    }
+    // total de partidas da pasta somando as subpastas
+    final total = <int, int>{};
+    int count(int id) =>
+        total[id] ??= (direct[id] ?? 0) + (children[id] ?? const <int>[]).fold(0, (s, c) => s + count(c));
+    final rows = await d.query(
+      'folders',
+      where: parentId == null ? 'parent_id IS NULL' : 'parent_id = ?',
+      whereArgs: parentId == null ? [] : [parentId],
+      orderBy: 'name COLLATE NOCASE',
+    );
+    return rows.map((r) {
+      final f = Folder.fromMap(r);
+      return FolderSummary(f, children[f.id]?.length ?? 0, count(f.id!));
+    }).toList();
   }
 
   Future<List<Folder>> allFolders() async {

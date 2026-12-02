@@ -8,6 +8,7 @@ import 'openings.dart';
 const kFolderHeader = 'BookcaseFolder';
 
 const _knownHeaders = {
+  // 'Rated' fica nos cabeçalhos extras (valendo rating no Chess.com)
   'Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result', 'WhiteElo', 'BlackElo',
   'TimeControl', 'Termination', 'ECO', 'Opening', 'FEN', 'SetUp', 'Annotator', 'PlyCount',
   'BookcaseSide', 'BookcaseSpeed', 'BookcaseTags', 'BookcaseNotes', kFolderHeader,
@@ -169,7 +170,12 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId, List<String>
     rec.timeInitial = (base ~/ 60).toString();
     rec.timeIncrement = inc.toString();
     rec.speed = speedFor(base, inc);
-  } else if (v('TimeControl') == '-') {
+  } else if (RegExp(r'^\d+$').hasMatch(tcRaw)) {
+    final base = int.parse(tcRaw);
+    rec.timeInitial = (base ~/ 60).toString();
+    rec.timeIncrement = '0';
+    rec.speed = speedFor(base, 0);
+  } else if (tcRaw == '-' || tcRaw.contains('/')) {
     rec.speed = 'Correspondência';
   }
   if (v('BookcaseSpeed').isNotEmpty) rec.speed = v('BookcaseSpeed');

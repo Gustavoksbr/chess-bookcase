@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../library_actions.dart';
+import '../prep/opponents.dart' show PrepDownloads;
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'add_game_screen.dart';
@@ -34,10 +35,22 @@ class LibraryScreenState extends State<LibraryScreen> {
   void initState() {
     super.initState();
     reload();
+    PrepDownloads.instance.addListener(_onDownloads);
+  }
+
+  DateTime _lastDlReload = DateTime(0);
+
+  void _onDownloads() {
+    // atualiza os contadores no máximo a cada 2 s durante downloads
+    final now = DateTime.now();
+    if (!mounted || now.difference(_lastDlReload).inSeconds < 2) return;
+    _lastDlReload = now;
+    reload();
   }
 
   @override
   void dispose() {
+    PrepDownloads.instance.removeListener(_onDownloads);
     _debounce?.cancel();
     _search.dispose();
     super.dispose();

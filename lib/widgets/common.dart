@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
+import '../prep/opponents.dart' show PrepDownloads;
 import '../settings.dart';
 import '../theme.dart';
 
@@ -202,11 +203,9 @@ class FolderTile extends StatelessWidget {
     final f = summary.folder;
     final color = AppColors.folderColors[f.color % AppColors.folderColors.length];
     final icon = f.isOpponent ? Icons.track_changes : Icons.folder_outlined;
-    final meta = <String>[];
-    if (summary.subfolderCount > 0) {
-      meta.add('${summary.subfolderCount} ${summary.subfolderCount == 1 ? 'subpasta' : 'subpastas'}');
-    }
-    meta.add('${summary.gameCount} ${summary.gameCount == 1 ? 'partida' : 'partidas'}');
+    final meta = <String>['${summary.gameCount} ${summary.gameCount == 1 ? 'partida' : 'partidas'}'];
+    final dl = PrepDownloads.instance.stateOf(f.id!);
+    if (dl != null && dl.running) meta[0] = 'Baixando… ${dl.added} nova(s)';
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,

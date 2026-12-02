@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+
+import '../chess/pgn_io.dart';
+import '../theme.dart';
+import '../widgets/form_fields.dart';
+import 'prep_filter.dart';
+
+/// Editor do filtro da preparação. Devolve o novo filtro ou null se cancelar.
+Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial) {
+  return showModalBottomSheet<PrepFilter>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => _FilterSheet(initial: initial.copy()),
+  );
+}
+
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.initial});
+  final PrepFilter initial;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  late final PrepFilter f = widget.initial;
+  late final _min = TextEditingController(text: f.minOppElo?.toString() ?? '');
+  late final _max = TextEditingController(text: f.maxOppElo?.toString() ?? '');
+
+  void _since(int months) {
+    final d = DateTime.now();
+    setState(() {
+      f.from = pgnDateFrom(DateTime(d.year, d.month - months, d.day));
+      f.to = '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = const TextStyle(fontSize: 12, color: AppColors.textMuted);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Filtro da preparação', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              Text('Ritmo (nenhum marcado = todos)', style: label),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final s in speedOptions)
+                  FilterChip(
+                    label: Text(s),
+                    selected: f.speeds.contains(s),
+                    onSelected: (v) => setState(() => v ? f.speeds.add(s) : f.speeds.remove(s)),
+                  ),
+              ]),
+              const SizedBox(height: 16),
+              Text('Período', style: label),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, children: [
+                ActionChip(label: const Text('Últimos 3 meses'), onPressed: () => _since(3)),
+                ActionChip(label: const Text('Último ano'), onPressed: () => _since(12)),
+                ActionChip(label: const Text('2 anos'), onPressed: () => _since(24)),
+                ActionChip(
+                    label: const Text('Tudo'),
+                    onPressed: () => setState(() {
+                          f.from = '';
+                          f.to = '';
+                        })),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: DateField(label: 'De', value: f.from, onChanged: (v) => setState(() => f.from = v))),
+                const SizedBox(width: 10),
+                Expanded(child: DateField(label: 'Até', value: f.to, onChanged: (v) => setState(() => f.to = v))),
+              ]),
+              const SizedBox(height: 16),
+              Text('Valendo rating', style: label),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: '', label: Text('Tanto faz')),
+                    ButtonSegment(value: 'yes', label: Text('Com rating')),
+                    ButtonSegment(value: 'no', label: Text('Sem rating')),
+                  ],
+                  selected: {f.rated},
+                  onSelectionChanged: (v) => setState(() => f.rated = v.first),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Rating do adversário dele', style: label),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _min,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(hintText: 'mínimo'),
+                  ),
+                ),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('a')),
+                Expanded(
+                  child: TextField(
+                    controller: _max,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(hintText: 'máximo'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 20),
+              Row(children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, PrepFilter(color: f.color)),
+                  child: const Text('Limpar filtro'),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: () {
+                    f.minOppElo = int.tryParse(_min.text.trim());
+                    f.maxOppElo = int.tryParse(_max.text.trim());
+                    Navigator.pop(context, f);
+                  },
+                  child: const Text('Aplicar'),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

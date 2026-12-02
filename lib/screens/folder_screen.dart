@@ -8,6 +8,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
+import '../prep/prep_filter.dart';
 import 'add_game_screen.dart';
 import 'opponent_screen.dart';
 import 'folder_info_screen.dart';
@@ -34,6 +35,22 @@ class _FolderScreenState extends State<FolderScreen> {
   @override
   void initState() {
     super.initState();
+    _load();
+    PrepDownloads.instance.addListener(_onDownloads);
+  }
+
+  @override
+  void dispose() {
+    PrepDownloads.instance.removeListener(_onDownloads);
+    super.dispose();
+  }
+
+  DateTime _lastDlReload = DateTime(0);
+
+  void _onDownloads() {
+    final now = DateTime.now();
+    if (!mounted || now.difference(_lastDlReload).inSeconds < 2) return;
+    _lastDlReload = now;
     _load();
   }
 
@@ -262,6 +279,7 @@ class _FolderScreenState extends State<FolderScreen> {
 
   List<Widget> _opponentActions(Folder f) {
     final acc = OpponentAccounts.of(f);
+    final dl = PrepDownloads.instance;
     return [
       const SizedBox(height: 8),
       Text(
@@ -271,15 +289,69 @@ class _FolderScreenState extends State<FolderScreen> {
         ].join(' · '),
         style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong),
       ),
+      const SizedBox(height: 6),
+      InkWell(
+        onTap: () async {
+          if (await editFolderFilter(context, f)) setState(() {});
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(folderFilter(f).summary(),
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
+            ),
+          ]),
+        ),
+      ),
+      if (filterChangedSinceDownload(f))
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
+              style: TextStyle(fontSize: 12, color: AppColors.analysis)),
+        ),
+      ListenableBuilder(
+        listenable: dl,
+        builder: (context, _) {
+          final st = dl.stateOf(f.id!);
+          if (st == null) return const SizedBox.shrink();
+          if (!st.running) {
+            // terminou: recarrega a lista uma vez
+            if (_lastDone != st) {
+              _lastDone = st;
+              WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+            }
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              if (st.running)
+                const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                Icon(st.errors.isEmpty ? Icons.check : Icons.error_outline,
+                    size: 16, color: st.errors.isEmpty ? AppColors.good : AppColors.loss),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  [st.message, ...st.errors].join('\n'),
+                  style: TextStyle(fontSize: 12, color: st.errors.isEmpty ? AppColors.text : AppColors.loss),
+                ),
+              ),
+            ]),
+          );
+        },
+      ),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 4, children: [
-        OutlinedButton.icon(
-          onPressed: () async {
-            await runOpponentUpdate(context, f);
-            _load();
-          },
-          icon: const Icon(Icons.sync, size: 18),
-          label: const Text('Atualizar partidas'),
+        ListenableBuilder(
+          listenable: dl,
+          builder: (context, _) => OutlinedButton.icon(
+            onPressed: dl.isRunning(f.id!) ? null : () => dl.start(f),
+            icon: const Icon(Icons.sync, size: 18),
+            label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar partidas'),
+          ),
         ),
         FilledButton.icon(
           onPressed: () async {
@@ -316,6 +388,8 @@ class _FolderScreenState extends State<FolderScreen> {
       ]),
     ];
   }
+
+  DownloadState? _lastDone;
 
   Widget _pill(String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

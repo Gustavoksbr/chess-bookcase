@@ -10,7 +10,9 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../main.dart';
 import '../prep/opening_tree.dart';
+import '../prep/filter_sheet.dart';
 import '../prep/opponents.dart';
+import '../prep/prep_filter.dart';
 import '../settings.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -42,6 +44,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   Map<int, GameRecord> _treeGames = {};
   String _treeFolderName = '';
   bool _treeLoading = false;
+  Folder? _treeFolder;
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = false;
@@ -153,10 +156,12 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       if (mounted) setState(() => _treeLoading = false);
       return;
     }
-    final color = s.treeColor;
-    final games = (await db.gamesDeep(id)).where((g) => color.isEmpty || colorOfGame(g, folders) == color).toList();
+    final filter = folderFilter(folder);
+    final games =
+        (await db.gamesDeep(id)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
+    _treeFolder = folder;
     final stamp = games.fold<int>(0, (m, g) => g.updatedAt > m ? g.updatedAt : m);
-    final key = '$id|$color|${games.length}|$stamp';
+    final key = '$id|${jsonEncode(filter.toJson())}|${games.length}|$stamp';
     final tree = _treeCache[key] ?? await OpeningTree.build(games);
     _treeCache[key] = tree;
     if (!mounted) return;
@@ -166,6 +171,18 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       _treeFolderName = folder.name;
       _treeLoading = false;
     });
+  }
+
+  /// Altera o filtro salvo na pasta e remonta a árvore.
+  Future<void> _saveTreeFilter(void Function(PrepFilter) change) async {
+    final folder = _treeFolder;
+    if (folder == null) return;
+    final f = folderFilter(folder);
+    change(f);
+    setFolderFilter(folder, f);
+    await LibraryDb.instance.updateFolder(folder);
+    setState(() => _tree = null);
+    _loadTree();
   }
 
   Future<void> _chooseTreeFolder() async {
@@ -411,12 +428,30 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             ButtonSegment(value: 'white', label: Text('Br', style: TextStyle(fontSize: 11))),
             ButtonSegment(value: 'black', label: Text('Pr', style: TextStyle(fontSize: 11))),
           ],
-          selected: {s.treeColor},
-          onSelectionChanged: (v) {
-            s.treeColor = v.first;
-            setState(() => _tree = null);
-            _loadTree();
-          },
+          selected: {_treeFolder == null ? '' : folderFilter(_treeFolder!).color},
+          onSelectionChanged: (v) => _saveTreeFilter((f) => f.color = v.first),
+        ),
+        IconButton(
+          tooltip: 'Filtro da pasta',
+          visualDensity: VisualDensity.compact,
+          onPressed: _treeFolder == null
+              ? null
+              : () async {
+                  final nf = await editPrepFilter(context, folderFilter(_treeFolder!));
+                  if (nf != null) _saveTreeFilter((f) => f
+                    ..speeds = nf.speeds
+                    ..from = nf.from
+                    ..to = nf.to
+                    ..rated = nf.rated
+                    ..minOppElo = nf.minOppElo
+                    ..maxOppElo = nf.maxOppElo);
+                },
+          icon: Badge(
+            isLabelVisible: _treeFolder != null && !folderFilter(_treeFolder!).isEmpty,
+            smallSize: 8,
+            backgroundColor: AppColors.accent,
+            child: const Icon(Icons.filter_list, size: 20),
+          ),
         ),
       ]),
     );
