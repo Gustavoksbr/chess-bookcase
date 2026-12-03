@@ -338,11 +338,7 @@ class _FolderScreenState extends State<FolderScreen> {
       Wrap(spacing: 8, runSpacing: 4, children: [
         ListenableBuilder(
           listenable: dl,
-          builder: (context, _) => OutlinedButton.icon(
-            onPressed: dl.isRunning(f.id!) || sources.isEmpty ? null : () => dl.start(f),
-            icon: const Icon(Icons.sync, size: 18),
-            label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar tudo'),
-          ),
+          builder: (context, _) => _syncButton(f, sources.isEmpty, 'Atualizar tudo'),
         ),
         OutlinedButton.icon(
           onPressed: () async {
@@ -354,6 +350,25 @@ class _FolderScreenState extends State<FolderScreen> {
         _treeButton(f),
       ]),
     ];
+  }
+
+  /// Atualizar → (baixando) Pausar → (pausado) Continuar.
+  Widget _syncButton(Folder f, bool disabled, String label) {
+    final dl = PrepDownloads.instance;
+    final st = dl.stateOf(f.id!);
+    if (dl.isRunning(f.id!)) {
+      final pausing = st?.pauseRequested ?? false;
+      return OutlinedButton.icon(
+        onPressed: pausing ? null : () => dl.pause(f.id!),
+        icon: const Icon(Icons.pause, size: 18),
+        label: Text(pausing ? 'Pausando…' : 'Pausar'),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: disabled ? null : () => dl.start(f),
+      icon: Icon(dl.isPaused(f.id!) ? Icons.play_arrow : Icons.sync, size: 18),
+      label: Text(dl.isPaused(f.id!) ? 'Continuar' : label),
+    );
   }
 
   Widget _downloadStatus(Folder f) {
@@ -374,8 +389,18 @@ class _FolderScreenState extends State<FolderScreen> {
             if (st.running)
               const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
             else
-              Icon(st.errors.isEmpty ? Icons.check : Icons.error_outline,
-                  size: 16, color: st.errors.isEmpty ? AppColors.good : AppColors.loss),
+              Icon(
+                  st.paused
+                      ? Icons.pause_circle_outline
+                      : st.errors.isEmpty
+                          ? Icons.check
+                          : Icons.error_outline,
+                  size: 16,
+                  color: st.paused
+                      ? AppColors.analysis
+                      : st.errors.isEmpty
+                          ? AppColors.good
+                          : AppColors.loss),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -486,11 +511,7 @@ class _FolderScreenState extends State<FolderScreen> {
           Wrap(spacing: 8, runSpacing: 4, children: [
             ListenableBuilder(
               listenable: dl,
-              builder: (context, _) => OutlinedButton.icon(
-                onPressed: dl.isRunning(f.id!) ? null : () => dl.start(f),
-                icon: const Icon(Icons.sync, size: 18),
-                label: Text(dl.isRunning(f.id!) ? 'Baixando…' : 'Atualizar'),
-              ),
+              builder: (context, _) => _syncButton(f, false, 'Atualizar'),
             ),
             ListenableBuilder(
               listenable: dl,

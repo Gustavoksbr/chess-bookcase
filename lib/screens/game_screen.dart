@@ -20,6 +20,7 @@ import '../widgets/common.dart';
 import '../widgets/explorer_panel.dart';
 import '../widgets/move_list.dart';
 import '../main.dart';
+import '../prep/opponents.dart' show deleteGameRemembering;
 import 'board_editor_screen.dart';
 import 'engine_settings_screen.dart';
 import 'game_info_screen.dart';
@@ -88,6 +89,9 @@ class _GameScreenState extends State<GameScreen> {
 
   String? _autoOpening;
   List<GameRecord> _siblings = [];
+
+  /// Partida baixada do Chess.com/Lichess: guarda o jogo real, não se edita.
+  bool _readOnly = false;
   String _folderLabel = '';
 
   bool get _isDraftBoard => _ob.isDraft;
@@ -163,14 +167,14 @@ class _GameScreenState extends State<GameScreen> {
     if (rec != null) {
       final ids = _ob.siblingIds;
       if (ids.contains(rec.id)) {
-        for (final id in ids) {
-          final g = await _db.game(id);
-          if (g != null) siblings.add(g);
-        }
+        siblings.addAll(await _db.gamesByIds(ids));
       } else {
         siblings.addAll(await _db.games(rec.folderId, sort: _settings.folderSort));
       }
-      folderLabel = (await _db.folderPath(rec.folderId)).map((f) => f.name).join(' › ');
+      final fpath = await _db.folderPath(rec.folderId);
+      folderLabel = fpath.map((f) => f.name).join(' › ');
+      _readOnly = fpath.isNotEmpty && fpath.last.kind == 'source';
+      if (_readOnly) _mode = GameMode.analysis;
     }
     if (!mounted) return;
     _record = rec;
@@ -352,6 +356,14 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<void> _setMode(GameMode m) async {
     if (m == _mode) return;
+    if (_readOnly && m == GameMode.edit) {
+      toast(
+          context,
+          'Partida baixada do site: fica como foi jogada. Para estudar linhas, '
+          'use Analisar ou copie a partida para outra pasta.',
+          important: true);
+      return;
+    }
     if (m == GameMode.analysis) {
       await _saveNow();
       setState(() {
@@ -629,7 +641,8 @@ class _GameScreenState extends State<GameScreen> {
         if (rec == null) return;
         if (_dirty) await _saveNow();
         if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: rec)));
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: rec, readOnly: _readOnly)));
         setState(() {});
       case 'comment':
         await _editComment(_current);
@@ -646,6 +659,18 @@ class _GameScreenState extends State<GameScreen> {
           final copy = rec.copy()..movetext = _tree.toMovetext();
           await shareGames(context, [copy], fileName: rec.title);
         }
+      case 'copyto':
+        if (rec == null) return;
+        final dest = await pickFolder(context, title: 'Copiar para…');
+        if (dest == null) return;
+        final copy = rec.copy()
+          ..id = null
+          ..uid = ''
+          ..folderId = dest.id
+          ..createdAt = DateTime.now().millisecondsSinceEpoch
+          ..openedAt = 0;
+        await _db.insertGame(copy);
+        if (mounted) toast(context, 'Copiada. A cópia pode ser editada à vontade.', important: true);
       case 'move':
         if (rec == null) return;
         final choice = await pickFolder(context, title: 'Mover partida para…');
@@ -655,9 +680,14 @@ class _GameScreenState extends State<GameScreen> {
         if (mounted) toast(context, 'Partida movida.');
       case 'delete':
         if (rec == null) return;
-        if (await confirm(context, 'Excluir partida?', '${rec.title} será apagada deste celular.')) {
+        if (await confirm(
+            context,
+            'Excluir partida?',
+            _readOnly
+                ? '${rec.title} será apagada e não volta no próximo Atualizar.'
+                : '${rec.title} será apagada deste celular.')) {
           _dirty = false;
-          await _db.deleteGame(rec.id!);
+          await deleteGameRemembering(rec);
           await widget.host.closeBoard(_ob);
         }
       case 'saveDraft':
@@ -716,7 +746,19 @@ class _GameScreenState extends State<GameScreen> {
         appBar: AppBar(
           leading: IconButton(icon: const Icon(Icons.menu), onPressed: widget.host.openDrawer),
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            const Text('Carregando partida…', style: TextStyle(color: AppColors.textMuted)),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => widget.host.closeBoard(_ob),
+              icon: const Icon(Icons.close),
+              label: const Text('Cancelar'),
+            ),
+          ]),
+        ),
       );
     }
     return Scaffold(
@@ -892,7 +934,10 @@ class _GameScreenState extends State<GameScreen> {
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
             const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
             if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
-            if (rec != null) const PopupMenuItem(value: 'move', child: Text('Mover para outra pasta')),
+            if (rec != null && _readOnly)
+              const PopupMenuItem(value: 'copyto', child: Text('Copiar para outra pasta'))
+            else if (rec != null)
+              const PopupMenuItem(value: 'move', child: Text('Mover para outra pasta')),
             if (rec != null) const PopupMenuItem(value: 'delete', child: Text('Excluir partida')),
           ],
         ),
@@ -937,6 +982,27 @@ class _GameScreenState extends State<GameScreen> {
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.good)),
         ),
       ]);
+    } else if (_readOnly) {
+      right = Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        if (_draftDirty)
+          TextButton(
+            onPressed: _discardDraft,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFF0D6A8),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Text('Descartar', style: TextStyle(fontSize: 12)),
+          )
+        else ...[
+          const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
+          const SizedBox(width: 4),
+          const Flexible(
+            child: Text('Partida baixada · só leitura',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+          ),
+        ],
+      ]);
     } else if (_draftDirty) {
       right = Row(mainAxisAlignment: MainAxisAlignment.end, children: [
         TextButton(
@@ -974,7 +1040,8 @@ class _GameScreenState extends State<GameScreen> {
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(6)),
             child: Row(children: [
-              seg(GameMode.edit, Icons.edit_outlined, 'Editar', AppColors.good, Colors.white),
+              seg(GameMode.edit, _readOnly ? Icons.lock_outline : Icons.edit_outlined, 'Editar', AppColors.good,
+                  Colors.white),
               seg(GameMode.analysis, Icons.search, 'Analisar', AppColors.analysis, AppColors.background),
             ]),
           ),

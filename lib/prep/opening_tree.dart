@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:dartchess/dartchess.dart';
 
 import '../chess/move_tree.dart';
@@ -27,11 +29,27 @@ class OpeningTree {
   static String key(Position pos) => pos.fen.split(' ').take(4).join(' ');
 
   /// Monta a árvore. [maxPly]: até que lance olhar (abertura e meio-jogo).
-  static Future<OpeningTree> build(List<GameRecord> list, {int maxPly = 50}) async {
+  /// O trabalho pesado roda em outro isolate, para a tela não travar.
+  static Future<OpeningTree> build(List<GameRecord> list, {int maxPly = 50}) {
+    final lite = _lite(list);
+    if (lite.length < 30) return Future.value(_buildSync(lite, maxPly));
+    return Isolate.run(() => _buildSync(lite, maxPly));
+  }
+
+  /// Monta a árvore e já devolve como PGN com variantes (tudo fora da tela principal).
+  static Future<String> buildMovetext(List<GameRecord> list, {int maxPly = 50}) {
+    final lite = _lite(list);
+    return Isolate.run(() => _buildSync(lite, maxPly).toMoveTree().toMovetext());
+  }
+
+  static List<GameRecord> _lite(List<GameRecord> list) => [
+        for (final g in list)
+          GameRecord(id: g.id, movetext: g.movetext, startFen: g.startFen, result: g.result, date: g.date)
+      ];
+
+  static OpeningTree _buildSync(List<GameRecord> list, int maxPly) {
     final t = OpeningTree._();
-    var n = 0;
     for (final g in list) {
-      if (++n % 40 == 0) await Future<void>.delayed(Duration.zero); // não trava a tela
       MoveTree tree;
       try {
         tree = MoveTree.fromPgn(g.movetext, fen: g.startFen);

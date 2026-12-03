@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -223,6 +224,33 @@ class LibraryDb {
   Future<GameRecord?> game(int id) async {
     final rows = await (await db).query('games', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : GameRecord.fromMap(rows.first);
+  }
+
+  /// Várias partidas numa consulta só, na ordem de [ids].
+  Future<List<GameRecord>> gamesByIds(List<int> ids) async {
+    final d = await db;
+    final byId = <int, GameRecord>{};
+    for (var i = 0; i < ids.length; i += 500) {
+      final part = ids.sublist(i, math.min(i + 500, ids.length));
+      final rows = await d.query('games', where: 'id IN (${List.filled(part.length, '?').join(',')})', whereArgs: part);
+      for (final r in rows) {
+        final g = GameRecord.fromMap(r);
+        byId[g.id!] = g;
+      }
+    }
+    return [for (final id in ids) if (byId[id] != null) byId[id]!];
+  }
+
+  /// Insere várias partidas numa transação (muito mais rápido que uma por uma).
+  Future<void> insertGames(List<GameRecord> list) async {
+    if (list.isEmpty) return;
+    final d = await db;
+    await d.transaction((txn) async {
+      for (final g in list) {
+        g.ensureIds();
+        g.id = await txn.insert('games', g.toMap()..remove('id'));
+      }
+    });
   }
 
   Future<List<GameRecord>> games(int? folderId, {String sort = 'round'}) async {

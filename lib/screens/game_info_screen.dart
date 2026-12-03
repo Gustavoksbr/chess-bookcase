@@ -10,9 +10,12 @@ import '../main.dart';
 
 /// Informações opcionais da partida (jogadores, resultado, ritmo, evento…).
 class GameInfoScreen extends StatefulWidget {
-  const GameInfoScreen({super.key, required this.game, this.openGameAfter = false});
+  const GameInfoScreen({super.key, required this.game, this.openGameAfter = false, this.readOnly = false});
   final GameRecord game;
   final bool openGameAfter;
+
+  /// Partida baixada do site: só mostra os dados, como vieram.
+  final bool readOnly;
 
   @override
   State<GameInfoScreen> createState() => _GameInfoScreenState();
@@ -53,7 +56,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
   }
 
   Future<void> _save() async {
-    if (_saved) return;
+    if (_saved || widget.readOnly) return;
     _saved = true;
     g
       ..white = _white.text.trim()
@@ -93,8 +96,39 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
     setState(() => _speed = speedFor(base * 60, inc));
   }
 
+  Widget _readOnlyView() {
+    final headers = headersFor(g)..removeWhere((k, v) => k.startsWith('Bookcase') || v.isEmpty || v == '?');
+    return Scaffold(
+      appBar: AppBar(title: const Text('Informações da partida')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 40),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(children: [
+              Icon(Icons.lock_outline, size: 16, color: AppColors.textMuted),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text('Partida baixada do site: os dados ficam como vieram. '
+                    'Copie para outra pasta se quiser editar.',
+                    style: TextStyle(fontSize: 12)),
+              ),
+            ]),
+          ),
+          for (final e in headers.entries)
+            ListTile(
+              dense: true,
+              title: Text(e.key, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              subtitle: SelectableText(e.value, style: const TextStyle(fontSize: 14.5, color: AppColors.textStrong)),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.readOnly) return _readOnlyView();
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _save();

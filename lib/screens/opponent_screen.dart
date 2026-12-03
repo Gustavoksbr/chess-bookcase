@@ -227,19 +227,21 @@ Future<bool> editSourceFilter(BuildContext context, Folder source) async {
 /// Monta a árvore da pasta (com o filtro dela) e abre como rascunho no tabuleiro.
 Future<void> openTreeOnBoard(BuildContext context, Folder f, String color) async {
   final db = LibraryDb.instance;
-  final folders = {for (final x in await db.allFolders()) x.id!: x};
   final filter = folderFilter(f)..color = color;
-  final games = (await db.gamesDeep(f.id!)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
-  if (!context.mounted) return;
+  final games = await withLoading(context, 'Lendo as partidas…', () async {
+    final folders = {for (final x in await db.allFolders()) x.id!: x};
+    return (await db.gamesDeep(f.id!)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
+  });
+  if (games == null || !context.mounted) return;
   if (games.isEmpty) {
     toast(context, 'Nenhuma partida passa no filtro dessa pasta.', important: true);
     return;
   }
-  final tree = await OpeningTree.build(games);
-  final moves = tree.toMoveTree();
+  final movetext = await withLoading(context, 'Montando a árvore de ${games.length} partidas…',
+      () => OpeningTree.buildMovetext(games));
+  if (movetext == null || !context.mounted) return; // cancelado
   AppSettings.instance.treeFolderId = f.id;
-  if (!context.mounted) return;
-  HomeShell.openDraft(context, moves.toMovetext());
+  HomeShell.openDraft(context, movetext);
 }
 
 /// Edita o filtro salvo na pasta.

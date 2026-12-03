@@ -189,6 +189,11 @@ void main() {
     await shot('15_oponente');
     await tap(find.text('Lichess (fulano_teste)'));
     await shot('16_conta');
+    await tap(find.textContaining("King's Knight"), wait: 3);
+    await shot('16b_partida_baixada');
+    await tap(find.text('Editar'));
+    await shot('16c_editar_bloqueado');
+    await tap(find.text('Biblioteca'));
     await tap(find.text('Pretas'));
     await shot('17_vista_pretas');
     await tester.pageBack();

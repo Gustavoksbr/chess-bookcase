@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../chess/pgn_io.dart';
@@ -377,4 +379,59 @@ Future<FolderChoice?> pickFolder(BuildContext context, {String title = 'Escolher
       ),
     ),
   );
+}
+
+
+/// Roda [task] com uma tela "Carregando…" que tem um X para cancelar.
+/// A tela só aparece se demorar mais que um instante. Devolve null se cancelado.
+Future<T?> withLoading<T>(BuildContext context, String label, Future<T> Function() task) async {
+  final done = Completer<T?>();
+  final nav = Navigator.of(context, rootNavigator: true);
+  var shown = false;
+  var closed = false;
+
+  void cancel() {
+    if (closed) return;
+    closed = true;
+    nav.pop();
+    if (!done.isCompleted) done.complete(null);
+  }
+
+  final timer = Timer(const Duration(milliseconds: 250), () {
+    if (done.isCompleted || !context.mounted) return;
+    shown = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) cancel();
+        },
+        child: AlertDialog(
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 8, 16),
+          content: Row(children: [
+            const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+            IconButton(tooltip: 'Cancelar', icon: const Icon(Icons.close), onPressed: cancel),
+          ]),
+        ),
+      ),
+    );
+  });
+  task().then((v) {
+    if (!done.isCompleted) done.complete(v);
+  }, onError: (Object e, StackTrace st) {
+    if (!done.isCompleted) done.completeError(e, st);
+  });
+  try {
+    return await done.future;
+  } finally {
+    timer.cancel();
+    if (shown && !closed) {
+      closed = true;
+      nav.pop();
+    }
+  }
 }

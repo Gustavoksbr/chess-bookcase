@@ -15,17 +15,25 @@ class Openings {
 
   final Map<String, Opening> _byEpd = {};
 
+  /// Texto original da tabela (para carregar de novo em outro isolate).
+  String raw = '';
+
   Future<void> load() async {
     if (_byEpd.isNotEmpty) return;
     try {
-      final text = await rootBundle.loadString('assets/openings.tsv');
-      for (final line in text.split('\n')) {
-        final parts = line.split('\t');
-        if (parts.length < 3) continue;
-        _byEpd[parts[0]] = Opening(parts[1], parts[2]);
-      }
+      loadFromText(await rootBundle.loadString('assets/openings.tsv'));
     } catch (_) {
       // Sem nomes de abertura: o app continua funcionando.
+    }
+  }
+
+  void loadFromText(String text) {
+    if (_byEpd.isNotEmpty || text.isEmpty) return;
+    raw = text;
+    for (final line in text.split('\n')) {
+      final parts = line.split('\t');
+      if (parts.length < 3) continue;
+      _byEpd[parts[0]] = Opening(parts[1], parts[2]);
     }
   }
 

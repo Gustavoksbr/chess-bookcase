@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../chess/openings.dart';
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
@@ -264,6 +266,8 @@ Future<void> migrateOldOpponents() async {
 /// Estado do download de uma pasta (oponente ou fonte).
 class DownloadState {
   bool running = true;
+  bool pauseRequested = false;
+  bool paused = false;
   int added = 0;
   int skipped = 0;
   int unidentified = 0;
@@ -271,7 +275,56 @@ class DownloadState {
   final errors = <String>[];
 }
 
-/// Downloads em segundo plano: o app continua livre enquanto as partidas chegam.
+class _Paused implements Exception {
+  const _Paused();
+}
+
+/// Uma partida já convertida (fora da tela principal): registro, cor do jogador e horário.
+typedef _Parsed = (GameRecord rec, String side, int? time);
+
+/// Converte um lote de PGNs em partidas. Roda em outro isolate, para a tela não travar.
+/// [items]: (pgn, cor do jogador ou '' para descobrir pelos nomes).
+List<_Parsed> _parseBatch(List<(String, String)> items, String userLower, String openingsTsv) {
+  Openings.instance.loadFromText(openingsTsv);
+  final out = <_Parsed>[];
+  for (final (pgn, knownSide) in items) {
+    for (final pg in parseManyPgn(pgn)) {
+      try {
+        final side = knownSide == '?'
+            ? ''
+            : knownSide.isNotEmpty
+            ? knownSide
+            : (pg.headers['White'] ?? '').toLowerCase() == userLower
+                ? 'white'
+                : (pg.headers['Black'] ?? '').toLowerCase() == userLower
+                    ? 'black'
+                    : '';
+        final rec = recordFromPgn(pg);
+        if (side.isNotEmpty) setSubject(rec, side);
+        out.add((rec, side, _gameTime(pg)));
+      } catch (_) {
+        // partida com PGN inválido: pula
+      }
+    }
+  }
+  return out;
+}
+
+/// Função de nível superior: o isolate recebe só estes argumentos (nada da tela).
+Future<List<_Parsed>> _parseInIsolate(List<(String, String)> items, String userLower, String tsv) =>
+    Isolate.run(() => _parseBatch(items, userLower, tsv));
+
+int? _gameTime(PgnGame<PgnNodeData> pg) {
+  final d = RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})$').firstMatch(pg.headers['UTCDate'] ?? '');
+  final t = RegExp(r'^(\d{2}):(\d{2}):(\d{2})$').firstMatch(pg.headers['UTCTime'] ?? '');
+  if (d == null) return null;
+  return DateTime.utc(int.parse(d.group(1)!), int.parse(d.group(2)!), int.parse(d.group(3)!),
+          t == null ? 0 : int.parse(t.group(1)!), t == null ? 0 : int.parse(t.group(2)!),
+          t == null ? 0 : int.parse(t.group(3)!))
+      .millisecondsSinceEpoch;
+}
+
+/// Downloads em segundo plano: a rede, a leitura dos PGNs e a gravação não prendem a tela.
 class PrepDownloads extends ChangeNotifier {
   PrepDownloads._();
   static final PrepDownloads instance = PrepDownloads._();
@@ -280,6 +333,16 @@ class PrepDownloads extends ChangeNotifier {
 
   DownloadState? stateOf(int folderId) => _states[folderId];
   bool isRunning(int folderId) => _states[folderId]?.running ?? false;
+  bool isPaused(int folderId) => _states[folderId]?.paused ?? false;
+
+  /// Pausa depois do lote atual; o progresso fica salvo e "Continuar" retoma dali.
+  void pause(int folderId) {
+    final st = _states[folderId];
+    if (st == null || !st.running) return;
+    st.pauseRequested = true;
+    st.message = 'Pausando…';
+    notifyListeners();
+  }
 
   /// [f] é o oponente (atualiza todas as fontes dele) ou uma fonte só.
   void start(Folder f) {
@@ -296,6 +359,8 @@ class PrepDownloads extends ChangeNotifier {
       if (f.kind == 'source' && f.parentId != null) _states[f.parentId!] = st;
       for (final s in sources) {
         _states[s.id!] = st;
+      }
+      for (final s in sources) {
         await _runSource(s, st);
       }
       st.message = st.errors.isEmpty
@@ -304,8 +369,13 @@ class PrepDownloads extends ChangeNotifier {
           : 'Parou com erro (${st.added} salvas). Toque em Atualizar para continuar.';
     })()
         .catchError((Object e) {
-      st.errors.add(_msg(e));
-      st.message = 'Parou com erro. Toque em Atualizar para continuar.';
+      if (e is _Paused) {
+        st.paused = true;
+        st.message = 'Pausado: ${st.added} nova(s) salvas até aqui. Toque em Continuar para seguir de onde parou.';
+      } else {
+        st.errors.add(_msg(e));
+        st.message = 'Parou com erro. Toque em Atualizar para continuar.';
+      }
     }).whenComplete(() {
       st.running = false;
       notifyListeners();
@@ -320,8 +390,10 @@ class PrepDownloads extends ChangeNotifier {
     final ignored = ((folderMeta(source)['ignored'] as List?) ?? const []).map((e) => '$e').toSet();
     final existing = {for (final g in await db.gamesDeep(source.id!)) gameKey(g): g};
     final client = http.Client();
-    var lastNotify = DateTime.now();
     final label = info.folderName;
+    final tsv = Openings.instance.raw;
+    final userLower = info.user.toLowerCase();
+    var lastNotify = DateTime.now();
 
     void tick(String msg) {
       st.message = msg;
@@ -332,41 +404,52 @@ class PrepDownloads extends ChangeNotifier {
       }
     }
 
-    Future<void> save(PgnGame<PgnNodeData> pg, String side) async {
-      if (side.isEmpty) {
-        st.unidentified++;
-        return;
-      }
-      final rec = recordFromPgn(pg, folderId: source.id);
-      setSubject(rec, side);
-      if (!filter.matches(rec, side)) return;
-      final k = gameKey(rec);
-      if (ignored.contains(k)) return;
-      final old = existing[k];
-      if (old != null) {
-        // completa dados de partidas baixadas por versões antigas
-        if ((old.speed.isEmpty && rec.speed.isNotEmpty) || (isRated(old) == null && isRated(rec) != null)) {
-          old
-            ..speed = rec.speed
-            ..timeInitial = rec.timeInitial
-            ..timeIncrement = rec.timeIncrement
-            ..extraHeaders = rec.extraHeaders;
-          await db.updateGame(old, touch: false);
+    void checkPause() {
+      if (st.pauseRequested) throw const _Paused();
+    }
+
+    /// Converte (fora da tela), filtra, ignora repetidas e grava tudo numa transação.
+    Future<List<_Parsed>> save(List<(String, String)> items) async {
+      if (items.isEmpty) return const [];
+      final parsed = await _parseInIsolate(items, userLower, tsv);
+      final fresh = <GameRecord>[];
+      for (final (rec, side, _) in parsed) {
+        if (side.isEmpty) {
+          st.unidentified++;
+          continue;
         }
-        st.skipped++;
-        return;
+        if (!filter.matches(rec, side)) continue;
+        final k = gameKey(rec);
+        if (ignored.contains(k)) continue;
+        final old = existing[k];
+        if (old != null) {
+          // completa dados de partidas baixadas por versões antigas
+          if ((old.speed.isEmpty && rec.speed.isNotEmpty) || (isRated(old) == null && isRated(rec) != null)) {
+            old
+              ..speed = rec.speed
+              ..timeInitial = rec.timeInitial
+              ..timeIncrement = rec.timeIncrement
+              ..extraHeaders = rec.extraHeaders;
+            await db.updateGame(old, touch: false);
+          }
+          st.skipped++;
+          continue;
+        }
+        rec.folderId = source.id;
+        existing[k] = rec;
+        fresh.add(rec);
       }
-      existing[k] = rec;
-      await db.insertGame(rec);
-      st.added++;
+      await db.insertGames(fresh);
+      st.added += fresh.length;
       tick('$label: ${st.added} nova(s)…');
+      return parsed;
     }
 
     try {
       if (info.site == 'chesscom') {
-        await _chesscom(client, source.id!, info.user, filter, save, tick);
+        await _chesscom(client, source.id!, info.user, filter, save, tick, checkPause);
       } else {
-        await _lichess(client, source.id!, info.user, filter, save, tick);
+        await _lichess(client, source.id!, info.user, filter, save, tick, checkPause);
       }
       final fresh = await db.folder(source.id!);
       if (fresh != null) {
@@ -375,6 +458,8 @@ class PrepDownloads extends ChangeNotifier {
         setFolderMeta(fresh, m);
         await db.updateFolder(fresh);
       }
+    } on _Paused {
+      rethrow;
     } catch (e) {
       st.errors.add('$label: ${_msg(e)}');
     } finally {
@@ -417,8 +502,14 @@ class PrepDownloads extends ChangeNotifier {
   }
 
   /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
-  Future<void> _chesscom(http.Client c, int folderId, String user, PrepFilter filter,
-      Future<void> Function(PgnGame<PgnNodeData>, String) save, void Function(String) tick) async {
+  Future<void> _chesscom(
+      http.Client c,
+      int folderId,
+      String user,
+      PrepFilter filter,
+      Future<List<_Parsed>> Function(List<(String, String)>) save,
+      void Function(String) tick,
+      void Function() checkPause) async {
     final u = user.toLowerCase();
     // identificador da conta: reconhece o jogador mesmo se ele trocou de nome
     String? uuid;
@@ -444,31 +535,27 @@ class PrepDownloads extends ChangeNotifier {
       if (done.contains(m) && m != latest) return false;
       return (fromM.isEmpty || m.compareTo(fromM) >= 0) && (toM.isEmpty || m.compareTo(toM) <= 0);
     }).toList();
-    if (wanted.length < archives.length) tick('Chess.com ($user): continuando (${wanted.length} mês(es) a baixar)…');
     var i = 0;
     for (final url in wanted.reversed) {
+      checkPause();
       i++;
       tick('Chess.com ($user): mês ${month(url).replaceAll('.', '/')} ($i de ${wanted.length})…');
       final data = jsonDecode(await _get(c, Uri.parse(url))) as Map;
+      final items = <(String, String)>[];
       for (final g in (data['games'] as List? ?? const [])) {
         if (g is! Map || g['rules'] != 'chess' || g['pgn'] is! String) continue;
-        String sideOf() {
-          for (final color in ['white', 'black']) {
-            final p = g[color];
-            if (p is! Map) continue;
-            if ('${p['username'] ?? ''}'.toLowerCase() == u) return color;
-            if (uuid != null && p['uuid'] == uuid) return color;
-          }
-          return '';
+        var side = '';
+        for (final color in ['white', 'black']) {
+          final p = g[color];
+          if (p is! Map) continue;
+          if ('${p['username'] ?? ''}'.toLowerCase() == u || (uuid != null && p['uuid'] == uuid)) side = color;
         }
-
         var pgn = g['pgn'] as String;
         if (g['rated'] is bool) pgn = '[Rated "${g['rated']}"]\n$pgn';
-        final side = sideOf();
-        for (final pg in parseManyPgn(pgn)) {
-          await save(pg, side);
-        }
+        // sem o jogador identificado: marca com '?' para contar e descartar
+        items.add((pgn, side.isEmpty ? '?' : side));
       }
+      await save(items);
       done.add(month(url));
       cursor['done'] = done.toList()..sort();
       await _saveCursor(folderId, cursor);
@@ -477,8 +564,14 @@ class PrepDownloads extends ChangeNotifier {
 
   /// Lichess: recebe as partidas aos poucos (stream, da mais nova para a mais antiga),
   /// já filtradas pelo servidor. Guarda até onde chegou para retomar depois.
-  Future<void> _lichess(http.Client c, int folderId, String user, PrepFilter filter,
-      Future<void> Function(PgnGame<PgnNodeData>, String) save, void Function(String) tick) async {
+  Future<void> _lichess(
+      http.Client c,
+      int folderId,
+      String user,
+      PrepFilter filter,
+      Future<List<_Parsed>> Function(List<(String, String)>) save,
+      void Function(String) tick,
+      void Function() checkPause) async {
     const perf = {
       'Bullet': 'bullet,ultraBullet',
       'Blitz': 'blitz',
@@ -491,23 +584,6 @@ class PrepDownloads extends ChangeNotifier {
       if (d == null) return null;
       return (end ? d.add(const Duration(days: 1)) : d).millisecondsSinceEpoch;
     }
-
-    int? gameTime(PgnGame<PgnNodeData> pg) {
-      final d = RegExp(r'^(\d{4})\.(\d{2})\.(\d{2})$').firstMatch(pg.headers['UTCDate'] ?? '');
-      final t = RegExp(r'^(\d{2}):(\d{2}):(\d{2})$').firstMatch(pg.headers['UTCTime'] ?? '');
-      if (d == null) return null;
-      return DateTime.utc(int.parse(d.group(1)!), int.parse(d.group(2)!), int.parse(d.group(3)!),
-              t == null ? 0 : int.parse(t.group(1)!), t == null ? 0 : int.parse(t.group(2)!),
-              t == null ? 0 : int.parse(t.group(3)!))
-          .millisecondsSinceEpoch;
-    }
-
-    final lu = user.toLowerCase();
-    String sideOf(PgnGame<PgnNodeData> pg) => (pg.headers['White'] ?? '').toLowerCase() == lu
-        ? 'white'
-        : (pg.headers['Black'] ?? '').toLowerCase() == lu
-            ? 'black'
-            : '';
 
     final base = <String, String>{
       'clocks': 'false',
@@ -532,38 +608,43 @@ class PrepDownloads extends ChangeNotifier {
         ...base,
         'since': '${math.max(since ?? 0, newest + 1)}',
         if (until != null) 'until': '$until',
-      }, (pg) async {
-        final t = gameTime(pg);
-        if (t != null && t > top) top = t;
-        await save(pg, sideOf(pg));
-      }, tick, 'novas');
+      }, (texts) async {
+        for (final (_, _, t) in await save(texts)) {
+          if (t != null && t > top) top = t;
+        }
+      }, tick, checkPause, 'novas');
       cursor['newest'] = top;
       await _saveCursor(folderId, cursor);
     }
 
     // 2) continua para trás de onde parou (ou baixa tudo, na primeira vez)
     if (!complete) {
-      var count = 0;
       await _lichessStream(c, user, {
         ...base,
         if (since != null) 'since': '$since',
         if (oldest != null) 'until': '${oldest - 1}' else if (until != null) 'until': '$until',
-      }, (pg) async {
-        final t = gameTime(pg);
-        if (t != null) {
+      }, (texts) async {
+        for (final (_, _, t) in await save(texts)) {
+          if (t == null) continue;
           if (cursor['newest'] == null || t > (cursor['newest'] as int)) cursor['newest'] = t;
           if (cursor['oldest'] == null || t < (cursor['oldest'] as int)) cursor['oldest'] = t;
         }
-        await save(pg, sideOf(pg));
-        if (++count % 100 == 0) await _saveCursor(folderId, cursor);
-      }, tick, oldest != null ? 'continuando' : 'histórico');
+        await _saveCursor(folderId, cursor);
+      }, tick, checkPause, oldest != null ? 'continuando' : 'histórico');
       cursor['complete'] = true;
       await _saveCursor(folderId, cursor);
     }
   }
 
-  Future<void> _lichessStream(http.Client c, String user, Map<String, String> params,
-      Future<void> Function(PgnGame<PgnNodeData>) onGame, void Function(String) tick, String label) async {
+  /// Lê o stream em lotes de até 100 partidas; cada lote é convertido fora da tela.
+  Future<void> _lichessStream(
+      http.Client c,
+      String user,
+      Map<String, String> params,
+      Future<void> Function(List<(String, String)>) onBatch,
+      void Function(String) tick,
+      void Function() checkPause,
+      String label) async {
     tick('Lichess ($user): conectando ($label)…');
     final req = http.Request('GET', Uri.https('lichess.org', '/api/games/user/$user', params))
       ..headers['User-Agent'] = _ua
@@ -573,21 +654,22 @@ class PrepDownloads extends ChangeNotifier {
     if (res.statusCode == 429) throw Exception('muitas requisições, tente daqui a pouco');
     if (res.statusCode != 200) throw Exception('erro ${res.statusCode}');
     var buffer = '';
+    var pending = <(String, String)>[];
     final splitter = RegExp(r'\n\s*\n(?=\[Event )');
     await for (final chunk in res.stream.transform(const Utf8Decoder(allowMalformed: true))) {
+      checkPause();
       buffer += chunk.replaceAll('\r\n', '\n');
+      if (!buffer.contains('[Event ', 1)) continue;
       final parts = buffer.split(splitter);
       buffer = parts.removeLast(); // a última pode estar incompleta
-      for (final text in parts) {
-        for (final pg in parseManyPgn(text)) {
-          await onGame(pg);
-        }
+      pending.addAll(parts.map((t) => (t, '')));
+      if (pending.length >= 100) {
+        final batch = pending;
+        pending = [];
+        await onBatch(batch);
       }
     }
-    for (final text in splitPgnGames(buffer)) {
-      for (final pg in parseManyPgn(text)) {
-        await onGame(pg);
-      }
-    }
+    pending.addAll(splitPgnGames(buffer).map((t) => (t, '')));
+    await onBatch(pending);
   }
 }
