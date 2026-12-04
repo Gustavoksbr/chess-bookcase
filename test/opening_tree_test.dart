@@ -35,6 +35,21 @@ void main() {
     expect(again.root.children.first.comments.single, contains('3×'));
   });
 
+  test('limite de lances corta os raros, não um ramo inteiro', () async {
+    final tree = await OpeningTree.build([
+      for (final (i, r) in ['e5', 'c5', 'e6', 'c6', 'd6', 'g6'].indexed) g(i + 1, '1. e4 $r *', '*'),
+      for (var i = 0; i < 4; i++) g(100 + i, '1. d4 d5 2. c4 *', '*'),
+    ]);
+    final t = tree.toMoveTree(maxNodes: 3);
+    expect(t.root.children.map((n) => n.san), ['e4', 'd4']);
+    expect(t.root.children.last.children.single.san, 'd5');
+    expect(t.gameComments.join(' '), contains('omitidos'));
+    // sem limite apertado, entra tudo
+    final all = tree.toMoveTree();
+    expect(all.root.children.first.children.length, 6);
+    expect(all.gameComments.join(' '), isNot(contains('omitidos')));
+  });
+
   test('chave de partida para não duplicar', () {
     final a = GameRecord(site: 'https://lichess.org/abcd1234');
     expect(gameKey(a), 'lichess:abcd1234');

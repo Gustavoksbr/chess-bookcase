@@ -26,6 +26,9 @@ class OpeningTree {
   final Map<String, List<int>> _gamesAt = {};
   int games = 0;
 
+  /// Partidas cujo PGN não deu para ler (ficam fora da árvore).
+  int failed = 0;
+
   static String key(Position pos) => pos.fen.split(' ').take(4).join(' ');
 
   /// Monta a árvore. [maxPly]: até que lance olhar (abertura e meio-jogo).
@@ -54,6 +57,7 @@ class OpeningTree {
       try {
         tree = MoveTree.fromPgn(g.movetext, fen: g.startFen);
       } catch (_) {
+        t.failed++;
         continue;
       }
       t.games++;
@@ -93,24 +97,95 @@ class OpeningTree {
 
   /// Junta tudo numa partida com variantes (linha principal = lance mais jogado),
   /// com a contagem em comentários. Serve para abrir no tabuleiro e copiar o PGN.
-  MoveTree toMoveTree({int maxPly = 24, int maxNodes = 3000}) {
+  ///
+  /// Os lances entram do mais jogado para o menos jogado no conjunto inteiro
+  /// (não ramo por ramo): se passar de [maxNodes], ficam de fora só os lances
+  /// mais raros, nunca um ramo inteiro como 1.d4.
+  MoveTree toMoveTree({int maxPly = 30, int maxNodes = 4000}) {
     final out = MoveTree.fromFen(null);
-    out.gameComments = ['Árvore de $games partidas'];
-    var nodes = 0;
-    void walk(MoveNode at, int ply) {
-      if (ply >= maxPly || nodes >= maxNodes) return;
+    final heap = _Heap();
+    var seq = 0;
+    void push(MoveNode at, int ply) {
+      if (ply >= maxPly) return;
       for (final m in movesAt(at.position)) {
-        final move = at.position.parseSan(m.san);
-        if (move == null) continue;
-        final child = out.play(at, move);
-        child.comments = ['${m.count}× · +${m.white} =${m.draws} −${m.black}'];
-        nodes++;
-        walk(child, ply + 1);
-        if (nodes >= maxNodes) return;
+        heap.add(_Cand(at, m, ply, seq++));
       }
     }
 
-    walk(out.root, 0);
+    push(out.root, 0);
+    var nodes = 0;
+    var omitted = 0;
+    while (heap.isNotEmpty) {
+      final c = heap.removeFirst();
+      if (nodes >= maxNodes) {
+        omitted++;
+        continue;
+      }
+      final move = c.at.position.parseSan(c.m.san);
+      if (move == null) continue;
+      final child = out.play(c.at, move);
+      child.comments = ['${c.m.count}× · +${c.m.white} =${c.m.draws} −${c.m.black}'];
+      nodes++;
+      push(child, c.ply + 1);
+    }
+    out.gameComments = [
+      'Árvore de $games partidas',
+      if (failed > 0) '$failed partida(s) com PGN ilegível ficaram de fora',
+      if (omitted > 0) 'Mostrando os $nodes lances mais jogados; $omitted lance(s) raros omitidos '
+          '(a aba Árvore do explorador mostra tudo)',
+    ];
     return out;
+  }
+}
+
+class _Cand {
+  _Cand(this.at, this.m, this.ply, this.seq);
+  final MoveNode at;
+  final TreeMove m;
+  final int ply;
+  final int seq;
+
+  /// Mais jogado primeiro; no empate, mais raso; depois na ordem em que apareceu.
+  bool before(_Cand o) =>
+      m.count != o.m.count ? m.count > o.m.count : ply != o.ply ? ply < o.ply : seq < o.seq;
+}
+
+/// Fila de prioridade simples (heap binário).
+class _Heap {
+  final _a = <_Cand>[];
+  bool get isNotEmpty => _a.isNotEmpty;
+
+  void add(_Cand c) {
+    _a.add(c);
+    var i = _a.length - 1;
+    while (i > 0) {
+      final p = (i - 1) >> 1;
+      if (!_a[i].before(_a[p])) break;
+      final t = _a[i];
+      _a[i] = _a[p];
+      _a[p] = t;
+      i = p;
+    }
+  }
+
+  _Cand removeFirst() {
+    final top = _a.first;
+    final last = _a.removeLast();
+    if (_a.isNotEmpty) {
+      _a[0] = last;
+      var i = 0;
+      while (true) {
+        final l = 2 * i + 1, r = l + 1;
+        var m = i;
+        if (l < _a.length && _a[l].before(_a[m])) m = l;
+        if (r < _a.length && _a[r].before(_a[m])) m = r;
+        if (m == i) break;
+        final t = _a[i];
+        _a[i] = _a[m];
+        _a[m] = t;
+        i = m;
+      }
+    }
+    return top;
   }
 }
