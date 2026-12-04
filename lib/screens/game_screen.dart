@@ -826,9 +826,11 @@ class _GameScreenState extends State<GameScreen> {
         // explorador dividindo espaço com os lances precisa de mais altura
         final belowBoard = !_explorerOn
             ? 56.0
-            : explorerFull || compactScreen
+            : explorerFull
                 ? 150.0
-                : 280.0;
+                : compactScreen
+                    ? 200.0
+                    : 280.0;
         // maior tabuleiro possível deixando ao menos 2 linhas de lances (ou o explorador visível)
         final maxBoard = math.max(
             150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - barsH - belowBoard));

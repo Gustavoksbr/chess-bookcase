@@ -30,8 +30,8 @@ Bxf7+ Nxf7 22. Qxc7 Nxg5 23. Rxe7 1-0
 [Black "Gustavo Kenzo Salesi"]
 [Result "1/2-1/2"]
 
-1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 c5 7. O-O dxc4 8. Bxc4
-Nbd7 9. a3 Ba5 10. Qe2 cxd4 11. exd4 Nb6 12. Bb3 Nbd5 13. Bg5 h6 14. Bh4 b6 1/2-1/2
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3
+O-O 9. h3 Na5 10. Bc2 c5 11. d4 Qc7 1/2-1/2
 
 [Event "JAISP 2026"]
 [Round "3"]
