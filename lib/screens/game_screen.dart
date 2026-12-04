@@ -19,6 +19,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/explorer_panel.dart';
 import '../widgets/move_list.dart';
+import '../widgets/player_bar.dart';
 import '../main.dart';
 import '../prep/opponents.dart' show deleteGameRemembering;
 import 'board_editor_screen.dart';
@@ -813,9 +814,13 @@ class _GameScreenState extends State<GameScreen> {
         final engineLines = _engineOn ? (expanded ? _settings.multiPv : 1) : 0;
         final engineH = _engineOn ? 34.0 + 24.0 * engineLines : 0.0;
         final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
+        final (wClock, bClock) = _settings.showClocks ? clocksAt(_current) : (null, null);
+        final hasClock = wClock != null || bClock != null;
+        final bars = _settings.showPlayerNames || _settings.showMaterial || hasClock;
+        final barsH = bars ? 48.0 : 0.0;
         // maior tabuleiro possível deixando ao menos 2 linhas de lances (ou o explorador visível)
         final maxBoard = math.max(
-            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - (_explorerOn ? 150 : 56)));
+            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - barsH - (_explorerOn ? 150 : 56)));
         const minBoard = 150.0;
         // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
         final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);
@@ -829,7 +834,10 @@ class _GameScreenState extends State<GameScreen> {
               KeyedSubtree(
                   key: const ValueKey('engine'), child: _enginePanel(expanded, canExpand: !compactScreen)),
             // a chave mantém o mesmo tabuleiro quando o painel do motor aparece/some
+            if (bars)
+              _barRow(const ValueKey('bar-top'), _orientation.opposite, boardSize + evalBar, wClock, bClock),
             KeyedSubtree(key: const ValueKey('board'), child: _boardArea(boardSize, evalBar)),
+            if (bars) _barRow(const ValueKey('bar-bottom'), _orientation, boardSize + evalBar, wClock, bClock),
             _resizeHandle(handleH, maxBoard - minBoard),
             Expanded(
               child: !_explorerOn
@@ -845,8 +853,9 @@ class _GameScreenState extends State<GameScreen> {
                                   onMove: (m) => _onMove(m),
                                   treeFolderId: _treeFolderId),
                             ),
-                            Container(height: 1, color: AppColors.border),
-                            Expanded(flex: compactScreen ? 1 : 2, child: _movesView()),
+                            _movesToggle(),
+                            if (!_settings.movesCollapsed)
+                              Expanded(flex: compactScreen ? 1 : 2, child: _movesView()),
                           ],
                         ),
             ),
@@ -884,6 +893,64 @@ class _GameScreenState extends State<GameScreen> {
           width: 40,
           height: 4,
           decoration: BoxDecoration(color: AppColors.textFaint, borderRadius: BorderRadius.circular(2)),
+        ),
+      ),
+    );
+  }
+
+  Widget _barRow(Key key, Side side, double width, double? wClock, double? bClock) {
+    final rec = _record;
+    final white = side == Side.white;
+    final name = rec == null
+        ? (white ? 'Brancas' : 'Pretas')
+        : (white ? rec.white : rec.black).trim().isEmpty
+            ? (white ? 'Brancas' : 'Pretas')
+            : (white ? rec.white : rec.black);
+    return SizedBox(
+      key: key,
+      height: 24,
+      child: Center(
+        child: SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: PlayerBar(
+              side: side,
+              position: _current.position,
+              name: name,
+              rating: rec == null ? '' : (white ? rec.whiteElo : rec.blackElo),
+              clock: white ? wClock : bClock,
+              showName: _settings.showPlayerNames,
+              showMaterial: _settings.showMaterial,
+              pieceAssets: _settings.pieceSet.assets,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Barra entre o explorador e a lista de lances: toque para recolher/mostrar os lances.
+  Widget _movesToggle() {
+    final collapsed = _settings.movesCollapsed;
+    final last = _current.move == null
+        ? 'início'
+        : '${_current.moveNumber}${_current.isWhiteMove ? '.' : '…'} ${_current.san}';
+    return Material(
+      color: AppColors.strip,
+      child: InkWell(
+        key: const ValueKey('moves-toggle'),
+        onTap: () => setState(() => _settings.movesCollapsed = !collapsed),
+        child: Container(
+          height: 26,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
+          child: Row(children: [
+            Text(collapsed ? 'Lances · $last' : 'Lances',
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            const Spacer(),
+            Icon(collapsed ? Icons.expand_less : Icons.expand_more, size: 18, color: AppColors.textMuted),
+          ]),
         ),
       ),
     );

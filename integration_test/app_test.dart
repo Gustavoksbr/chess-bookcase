@@ -212,6 +212,9 @@ void main() {
     await shot('19_tabuleiro_arvore');
     await tap(find.text('e4'), wait: 2);
     await shot('20_arvore_e4');
+    await tap(find.text('Lances'));
+    await shot('21_lances_recolhidos');
+    await tap(find.textContaining('Lances ·'), optional: true);
 
     FlutterError.onError = oldOnError;
     // ignore: avoid_print

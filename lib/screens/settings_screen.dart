@@ -174,6 +174,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => s.showTooltips = v,
           ),
           SwitchListTile(
+            secondary: const Icon(Icons.person_outline),
+            title: const Text('Nomes e rating junto ao tabuleiro'),
+            subtitle: const Text('Desligue para sobrar mais espaço em telas pequenas'),
+            value: s.showPlayerNames,
+            onChanged: (v) => s.showPlayerNames = v,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.balance_outlined),
+            title: const Text('Contador de material'),
+            subtitle: const Text('Peças capturadas a mais e a vantagem (+3)'),
+            value: s.showMaterial,
+            onChanged: (v) => s.showMaterial = v,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.timer_outlined),
+            title: const Text('Relógio das partidas'),
+            subtitle: const Text('Tempo restante em cada lance, quando a partida tem (Chess.com, Lichess)'),
+            value: s.showClocks,
+            onChanged: (v) => s.showClocks = v,
+          ),
+          SwitchListTile(
             secondary: const Icon(Icons.menu_book_outlined),
             title: const Text('Explorador ocupa o lugar dos lances'),
             subtitle: const Text('Desligado: divide o espaço com a lista de lances'),

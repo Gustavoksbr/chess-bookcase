@@ -586,7 +586,7 @@ class PrepDownloads extends ChangeNotifier {
     }
 
     final base = <String, String>{
-      'clocks': 'false',
+      'clocks': 'true',
       'evals': 'false',
       'opening': 'true',
       if (filter.speeds.isNotEmpty) 'perfType': filter.speeds.map((s) => perf[s]).whereType<String>().join(','),

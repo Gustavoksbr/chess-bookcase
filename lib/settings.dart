@@ -111,6 +111,18 @@ class AppSettings extends ChangeNotifier {
   bool get explorerReplacesMoves => _b('ui.explorerFull', true);
   set explorerReplacesMoves(bool v) => _set('ui.explorerFull', v);
 
+  /// Faixas acima/abaixo do tabuleiro: nome e rating, material, relógio de cada lance.
+  bool get showPlayerNames => _b('ui.playerNames', true);
+  set showPlayerNames(bool v) => _set('ui.playerNames', v);
+  bool get showMaterial => _b('ui.material', true);
+  set showMaterial(bool v) => _set('ui.material', v);
+  bool get showClocks => _b('ui.clocks', true);
+  set showClocks(bool v) => _set('ui.clocks', v);
+
+  /// Lista de lances recolhida enquanto o explorador está aberto.
+  bool get movesCollapsed => _b('ui.movesCollapsed', false);
+  set movesCollapsed(bool v) => _set('ui.movesCollapsed', v);
+
   /// Tamanho do tabuleiro escolhido arrastando (0 = mínimo, 1 = máximo).
   double get boardFraction => (_prefs.getDouble('board.fraction') ?? 1.0).clamp(0.0, 1.0);
   set boardFraction(double v) {
