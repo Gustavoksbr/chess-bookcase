@@ -23,6 +23,24 @@ const _fallbackPgn = '''[Event "JAISP 2026"]
 exd4 9. Nxd4 Ne5 10. Ba2 Qc7 11. Bf4 Re8 12. h3 Bd7 13. Qd2 Rad8 14. Rad1 Bf8
 15. Kh1 b6 16. Bg5 Be7 17. f4 Ng6 18. e5 dxe5 19. fxe5 Nxe5 20. Qf4 Nh5 21.
 Bxf7+ Nxf7 22. Qxc7 Nxg5 23. Rxe7 1-0
+
+[Event "JAISP 2026"]
+[Round "1"]
+[White "Bruno Henrique Conti"]
+[Black "Gustavo Kenzo Salesi"]
+[Result "1/2-1/2"]
+
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 c5 7. O-O dxc4 8. Bxc4
+Nbd7 9. a3 Ba5 10. Qe2 cxd4 11. exd4 Nb6 12. Bb3 Nbd5 13. Bg5 h6 14. Bh4 b6 1/2-1/2
+
+[Event "JAISP 2026"]
+[Round "3"]
+[White "Gustavo Kenzo Salesi"]
+[Black "Rafael Souza"]
+[Result "0-1"]
+
+1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 8. f3
+Be7 9. Qd2 O-O 10. O-O-O Nbd7 11. g4 b5 12. g5 b4 0-1
 ''';
 
 void main() {

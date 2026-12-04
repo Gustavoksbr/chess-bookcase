@@ -818,15 +818,23 @@ class _GameScreenState extends State<GameScreen> {
         final hasClock = wClock != null || bClock != null;
         final bars = _settings.showPlayerNames || _settings.showMaterial || hasClock;
         final barsH = bars ? 48.0 : 0.0;
+        // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
+        final explorerFull =
+            _explorerOn && _treeFolderId == null && (_settings.explorerReplacesMoves || compactScreen);
+        // explorador dividindo espaço com os lances precisa de mais altura
+        final belowBoard = !_explorerOn
+            ? 56.0
+            : explorerFull || compactScreen
+                ? 150.0
+                : 280.0;
         // maior tabuleiro possível deixando ao menos 2 linhas de lances (ou o explorador visível)
         final maxBoard = math.max(
-            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - barsH - (_explorerOn ? 150 : 56)));
+            150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - barsH - belowBoard));
         const minBoard = 150.0;
         // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
         final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);
         // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
-        final explorerFull =
-            _explorerOn && _treeFolderId == null && (_settings.explorerReplacesMoves || compactScreen);
+
         return Column(
           children: [
             SizedBox(key: const ValueKey('strip'), height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
@@ -855,7 +863,7 @@ class _GameScreenState extends State<GameScreen> {
                             ),
                             _movesToggle(),
                             if (!_settings.movesCollapsed)
-                              Expanded(flex: compactScreen ? 1 : 2, child: _movesView()),
+                              Expanded(flex: 1, child: _movesView()),
                           ],
                         ),
             ),
