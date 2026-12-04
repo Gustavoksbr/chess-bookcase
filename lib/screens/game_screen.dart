@@ -748,7 +748,8 @@ class _GameScreenState extends State<GameScreen> {
     final copy = MoveTree.fromPgn(_tree.toMovetext(), fen: g.startFen.isEmpty ? null : g.startFen)..clearDraft();
     g.movetext = copy.toMovetext();
     await _db.updateGame(g);
-    if (mounted) toast(context, 'Linha salva em ${choice.name}.', important: true);
+    final name = choice.id == null ? 'Biblioteca' : await _db.folderName(choice.id);
+    if (mounted) toast(context, 'Linha salva em $name.', important: true);
   }
 
   Future<void> _saveDraftBoard() async {
