@@ -1,0 +1,456 @@
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.0 available)
+  flutter_lints 5.0.0 (6.0.0 available)
+  lints 5.1.1 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.14 (0.7.15 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+6 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Installing build/app/outputs/flutter-apk/app-debug.apk...           6.6s
+D/FlutterRenderer( 3719): Width is zero. 0,0
+D/FlutterRenderer( 3719): Width is zero. 0,0
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/ProfileInstaller( 3719): Installing profile for com.gustavoksbr.chess_bookcase
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:36633/zpA4Irjzgi0=/
+VMServiceFlutterDriver: Isolate found with number: 5792631267517775
+VMServiceFlutterDriver: Isolate 5792631267517775 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 3719): 00:00 +0: fluxo principal
+VMServiceFlutterDriver: Connected to Flutter application.
+I/Choreographer( 3719): Skipped 56 frames!  The application may be doing too much work on its main thread.
+I/flutter ( 3719): Tela: 411x890 dp (grande)
+I/Choreographer( 3719): Skipped 85 frames!  The application may be doing too much work on its main thread.
+I/OpenGLRenderer( 3719): Davey! duration=1795ms; Flags=1, FrameTimelineVsyncId=9318, IntendedVsync=69614241562, Vsync=71030908172, InputEventId=0, HandleInputStart=71034065219, AnimationStart=71034067883, PerformTraversalsStart=71034069587, DrawStart=71035525593, FrameDeadline=69630908228, FrameInterval=71031815021, FrameStartTime=16666666, SyncQueued=71036172610, SyncStart=71036787227, IssueDrawCommandsStart=71039227530, SwapBuffers=71205253587, FrameCompleted=71410793683, DequeueBufferDuration=1064947, QueueBufferDuration=233916, GpuCompleted=71409672141, SwapBuffersCompleted=71410793683, DisplayPresentTime=0, CommandSubmissionCompleted=71205253587, 
+D/CompatibilityChangeReporter( 3719): Compat change id reported: 236825255; UID 10192; state: ENABLED
+I/Choreographer( 3719): Skipped 58 frames!  The application may be doing too much work on its main thread.
+I/OpenGLRenderer( 3719): Davey! duration=986ms; Flags=0, FrameTimelineVsyncId=9960, IntendedVsync=73314241414, Vsync=74280908042, InputEventId=0, HandleInputStart=74283894256, AnimationStart=74283897130, PerformTraversalsStart=74283898784, DrawStart=74286065857, FrameDeadline=73330908080, FrameInterval=74283475574, FrameStartTime=16666666, SyncQueued=74286371627, SyncStart=74286448884, IssueDrawCommandsStart=74286501552, SwapBuffers=74287351328, FrameCompleted=74300365621, DequeueBufferDuration=2044775, QueueBufferDuration=204091, GpuCompleted=74300365621, SwapBuffersCompleted=74297619004, DisplayPresentTime=0, CommandSubmissionCompleted=74287351328, 
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+W/WindowOnBackDispatcher( 3719): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 3719): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 3719): app_time_stats: avg=189.17ms min=72.97ms max=511.42ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=122.39ms min=34.70ms max=214.06ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=175.03ms min=106.18ms max=452.28ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=2327.90ms min=665.87ms max=3433.06ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=1520.25ms min=1520.25ms max=1520.25ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=137.44ms min=23.76ms max=508.56ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=3191.09ms min=3191.09ms max=3191.09ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=377.28ms min=104.89ms max=760.55ms count=4
+D/EGL_emulation( 3719): app_time_stats: avg=418.45ms min=31.42ms max=1166.58ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=147.90ms min=58.74ms max=491.56ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=117.82ms min=52.63ms max=262.88ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=120.28ms min=105.65ms max=150.25ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=6051.88ms min=6051.88ms max=6051.88ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=324.63ms min=117.67ms max=817.03ms count=5
+D/EGL_emulation( 3719): app_time_stats: avg=121.37ms min=67.31ms max=198.17ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=139.12ms min=80.84ms max=232.05ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=149.89ms min=98.04ms max=226.02ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=126.92ms min=105.91ms max=174.39ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=127.98ms min=104.94ms max=218.12ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=119.25ms min=100.64ms max=162.68ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=132.46ms min=93.58ms max=238.54ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=111.32ms min=80.12ms max=137.44ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=118.68ms min=88.40ms max=151.07ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=11527.48ms min=11527.48ms max=11527.48ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=206.72ms min=100.39ms max=539.00ms count=5
+D/EGL_emulation( 3719): app_time_stats: avg=1045.25ms min=1045.25ms max=1045.25ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=103.85ms min=61.72ms max=133.57ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=114.53ms min=101.27ms max=126.69ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=3905.44ms min=3905.44ms max=3905.44ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=360.91ms min=121.02ms max=635.31ms count=4
+D/EGL_emulation( 3719): app_time_stats: avg=102.98ms min=65.29ms max=132.62ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=173.14ms min=90.62ms max=321.92ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=333.74ms min=191.01ms max=583.11ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=114.63ms min=77.63ms max=141.73ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=119.56ms min=93.85ms max=151.80ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=112.59ms min=82.18ms max=145.14ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=114.01ms min=80.89ms max=176.72ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=162.96ms min=106.75ms max=435.18ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=9454.08ms min=9454.08ms max=9454.08ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=171.09ms min=70.28ms max=482.04ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=116.26ms min=94.12ms max=148.22ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=3305.96ms min=3305.96ms max=3305.96ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=164.69ms min=87.97ms max=470.89ms count=8
+I/.chess_bookcase( 3719): NativeAlloc concurrent copying GC freed 2278(180KB) AllocSpace objects, 14(2208KB) LOS objects, 49% free, 3238KB/6476KB, paused 17us,10us total 404.537ms
+D/EGL_emulation( 3719): app_time_stats: avg=753.33ms min=572.49ms max=934.18ms count=2
+D/EGL_emulation( 3719): app_time_stats: avg=276.84ms min=95.73ms max=439.75ms count=4
+D/EGL_emulation( 3719): app_time_stats: avg=174.96ms min=95.00ms max=328.14ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=120.83ms min=91.68ms max=175.54ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.93ms min=80.80ms max=138.96ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=6599.40ms min=6599.40ms max=6599.40ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=646.97ms min=101.32ms max=1316.96ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=116.85ms min=57.78ms max=272.50ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=112.11ms min=63.96ms max=265.71ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=4475.75ms min=4475.75ms max=4475.75ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=230.85ms min=94.45ms max=529.37ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=126.70ms min=73.91ms max=196.46ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=2349.81ms min=2349.81ms max=2349.81ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=242.61ms min=115.07ms max=457.65ms count=5
+D/EGL_emulation( 3719): app_time_stats: avg=157.84ms min=45.14ms max=257.97ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=122.52ms min=107.95ms max=175.08ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=119.88ms min=103.64ms max=164.95ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.92ms min=95.10ms max=130.03ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=129.16ms min=104.41ms max=217.54ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=114.75ms min=84.88ms max=138.44ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.19ms min=102.11ms max=130.54ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=8549.39ms min=8549.39ms max=8549.39ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=449.99ms min=120.28ms max=699.49ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=113.95ms min=69.72ms max=165.23ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=136.63ms min=37.43ms max=265.34ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=124.46ms min=99.12ms max=180.86ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=126.06ms min=73.65ms max=234.56ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=119.20ms min=104.41ms max=151.63ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=125.04ms min=78.08ms max=183.68ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=150.80ms min=45.24ms max=374.82ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=174.03ms min=77.58ms max=235.97ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=116.12ms min=102.42ms max=143.89ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=113.96ms min=88.58ms max=147.75ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=12416.13ms min=12416.13ms max=12416.13ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=200.74ms min=107.58ms max=519.13ms count=5
+D/EGL_emulation( 3719): app_time_stats: avg=1127.38ms min=1127.38ms max=1127.38ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=101.32ms min=59.28ms max=126.55ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=2708.09ms min=2708.09ms max=2708.09ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=430.08ms min=120.52ms max=757.12ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=102.90ms min=54.33ms max=133.34ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=100.61ms min=51.05ms max=157.95ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=118.51ms min=107.07ms max=125.99ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=147.87ms min=63.65ms max=246.83ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=116.41ms min=102.06ms max=126.04ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=115.99ms min=94.72ms max=142.48ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=114.33ms min=107.39ms max=122.20ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=8633.85ms min=8633.85ms max=8633.85ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=154.64ms min=35.80ms max=426.15ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=102.95ms min=57.88ms max=122.66ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=115.33ms min=84.39ms max=135.37ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=559.03ms min=234.89ms max=883.17ms count=2
+D/EGL_emulation( 3719): app_time_stats: avg=100.53ms min=37.39ms max=121.52ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=116.81ms min=100.64ms max=127.72ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=6441.24ms min=6441.24ms max=6441.24ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=169.42ms min=33.23ms max=411.30ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=112.94ms min=73.28ms max=125.78ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=100.59ms min=21.22ms max=219.54ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=3156.47ms min=3156.47ms max=3156.47ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=262.50ms min=114.76ms max=418.98ms count=4
+E/AccessibilityBridge( 3719): transform has not been initialized for id = 542
+I/AccessibilityBridge( 3719): Semantics tree:SemanticsNode id=0 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:  +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:  +-- rect.ltrb=(0.0, 0.0, 1080.0, 2337.0)
+I/AccessibilityBridge( 3719): Semantics tree:  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:  SemanticsNode id=1 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:    +-- rect.ltrb=(0.0, 0.0, 411.42856, 890.2857)
+I/AccessibilityBridge( 3719): Semantics tree:    +-- transform=[2.625, 0.0, 0.0, 0.0, 0.0, 2.625, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:    SemanticsNode id=2 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:      +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:      +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:      +-- rect.ltrb=(0.0, 0.0, 411.42856, 890.2857)
+I/AccessibilityBridge( 3719): Semantics tree:      +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:      SemanticsNode id=3 identifier=null label=null actions=0 flags=2048
+I/AccessibilityBridge( 3719): Semantics tree:        +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:        +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:        +-- rect.ltrb=(0.0, 0.0, 411.42856, 890.2857)
+I/AccessibilityBridge( 3719): Semantics tree:        +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:        SemanticsNode id=541 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:          +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:          +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:          +-- rect.ltrb=(0.0, 0.0, 411.42856, 834.2857)
+I/AccessibilityBridge( 3719): Semantics tree:          +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:          SemanticsNode id=545 identifier=null label=null actions=0 flags=2048
+I/AccessibilityBridge( 3719): Semantics tree:            +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:            +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:            +-- rect.ltrb=(0.0, 0.0, 410.46362, 834.2857)
+I/AccessibilityBridge( 3719): Semantics tree:            +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.964955, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:            SemanticsNode id=572 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:              +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:              +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:              +-- rect.ltrb=(0.0, 0.0, 410.46362, 104.7619)
+I/AccessibilityBridge( 3719): Semantics tree:              +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:              SemanticsNode id=573 identifier=null label=Back actions=4194305 flags=2097352
+I/AccessibilityBridge( 3719): Semantics tree:                +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                +-- rect.ltrb=(0.0, 0.0, 48.0, 48.0)
+I/AccessibilityBridge( 3719): Semantics tree:                +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 4.0, 52.761906, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:              SemanticsNode id=574 identifier=null label=Motor de análise actions=0 flags=4608
+I/AccessibilityBridge( 3719): Semantics tree:                +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                +-- rect.ltrb=(0.0, 0.0, 134.87498, 21.0)
+I/AccessibilityBridge( 3719): Semantics tree:                +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 72.0, 66.2619, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:            SemanticsNode id=546 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:              +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:              +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:              +-- rect.ltrb=(0.0, 0.0, 410.46362, 729.5238)
+I/AccessibilityBridge( 3719): Semantics tree:              +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 104.7619, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:              SemanticsNode id=571 identifier=null label=null actions=8388624 flags=262144
+I/AccessibilityBridge( 3719): Semantics tree:                +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:                +-- rect.ltrb=(0.0, 0.0, 410.46362, 729.5238)
+I/AccessibilityBridge( 3719): Semantics tree:                +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=547 identifier=null label=Stockfish ligado
+I/AccessibilityBridge( 3719): Roda no próprio celular, sem internet actions=4194305 flags=2293952
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 76.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 14.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=548 identifier=null label=VERSÃO DO MOTOR actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 41.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 90.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=549 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 221.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 131.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=550 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 379.42856, 221.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 16.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                    SemanticsNode id=551 identifier=null label=Stockfish 19 · lite
+I/AccessibilityBridge( 3719): Já vem no app · mais leve, gasta menos bateria actions=4194305 flags=270533059
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- rect.ltrb=(0.0, 0.0, 379.42856, 80.0)
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                    SemanticsNode id=553 identifier=null label=Stockfish 19 · rede completa
+I/AccessibilityBridge( 3719): Mais forte · requer baixar 70 MB uma única vez actions=4194305 flags=270533057
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- rect.ltrb=(0.0, 0.0, 379.42856, 80.0)
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 81.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                    SemanticsNode id=555 identifier=null label=Baixar rede completa actions=4194305 flags=2097352
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- rect.ltrb=(0.0, 0.0, 200.74707, 48.0)
+I/AccessibilityBridge( 3719): Semantics tree:                      +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 89.34075, 161.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=556 identifier=null label=CÁLCULO actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 41.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 352.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=557 identifier=null label=Linhas simultâneas (MultiPV)
+I/AccessibilityBridge( 3719): 3
+I/AccessibilityBridge( 3719): Threads da CPU
+I/AccessibilityBridge( 3719): 1 de 3
+I/AccessibilityBridge( 3719): Memória (hash)
+I/AccessibilityBridge( 3719): 64 MB actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 308.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 393.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=559 identifier=null label=null actions=4194496 flags=10485952
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(2.0, 0.0, 50.0, 48.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 108.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=558 identifier=null label=null actions=4194496 flags=10485952
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(151.71428, 0.0, 199.71428, 48.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 32.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=560 identifier=null label=null actions=4194496 flags=10485952
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(121.77143, 0.0, 169.77142, 48.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 184.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=561 identifier=null label=Análise infinita
+I/AccessibilityBridge( 3719): Sem limite de profundidade (padrão: 22) actions=4194305 flags=270598336
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 351.42856, 72.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 232.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=542 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=null
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 0.0, 0.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=null
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=563 identifier=null label=NO TABULEIRO actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 410.46362, 28.52381)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 701.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                SemanticsNode id=564 identifier=null label=null actions=0 flags=8192
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- rect.ltrb=(0.0, 0.0, 411.42856, 168.0)
+I/AccessibilityBridge( 3719): Semantics tree:                  +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 742.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=565 identifier=null label=Seta do melhor lance actions=4194305 flags=270737600
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 351.42856, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=567 identifier=null label=Barra de avaliação actions=4194305 flags=270606528
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 351.42856, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 56.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:                  SemanticsNode id=569 identifier=null label=Ligar ao abrir uma partida actions=4194305 flags=270606528
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- rect.ltrb=(0.0, 0.0, 351.42856, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:                    +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 112.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:        SemanticsNode id=12 identifier=null label=null actions=0 flags=0
+I/AccessibilityBridge( 3719): Semantics tree:          +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:          +-- textDirection=UNKNOWN
+I/AccessibilityBridge( 3719): Semantics tree:          +-- rect.ltrb=(0.0, 0.0, 411.42856, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:          +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 834.2857, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:          SemanticsNode id=13 identifier=null label=Biblioteca
+I/AccessibilityBridge( 3719): Tab 1 of 3 actions=4194305 flags=270532808
+I/AccessibilityBridge( 3719): Semantics tree:            +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:            +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:            +-- rect.ltrb=(0.0, 0.0, 137.14285, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:            +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:          SemanticsNode id=14 identifier=null label=Tabuleiro
+I/AccessibilityBridge( 3719): Tab 2 of 3 actions=4194305 flags=270532808
+I/AccessibilityBridge( 3719): Semantics tree:            +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:            +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:            +-- rect.ltrb=(0.0, 0.0, 137.14285, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:            +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 137.14285, 0.0, 0.0, 1.0]
+I/AccessibilityBridge( 3719): Semantics tree:          SemanticsNode id=15 identifier=null label=Ajustes
+I/AccessibilityBridge( 3719): Tab 3 of 3 actions=4194305 flags=270532812
+I/AccessibilityBridge( 3719): Semantics tree:            +-- headingLevel=0
+I/AccessibilityBridge( 3719): Semantics tree:            +-- textDirection=LTR
+I/AccessibilityBridge( 3719): Semantics tree:            +-- rect.ltrb=(0.0, 0.0, 137.14285, 56.0)
+I/AccessibilityBridge( 3719): Semantics tree:            +-- transform=[1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 274.2857, 0.0, 0.0, 1.0]
+D/EGL_emulation( 3719): app_time_stats: avg=117.69ms min=29.10ms max=322.45ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=2101.82ms min=2101.82ms max=2101.82ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=212.37ms min=95.78ms max=418.23ms count=5
+D/EGL_emulation( 3719): app_time_stats: avg=105.85ms min=21.09ms max=205.51ms count=10
+D/EGL_emulation( 3719): app_time_stats: avg=131.61ms min=78.56ms max=258.75ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=98.35ms min=18.17ms max=217.33ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=91.56ms min=32.90ms max=121.30ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=114.30ms min=97.71ms max=120.53ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=6063.33ms min=6063.33ms max=6063.33ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=147.97ms min=16.66ms max=417.77ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=153.73ms min=110.75ms max=417.17ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=1854.51ms min=1854.51ms max=1854.51ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=130.71ms min=43.13ms max=359.51ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=116.85ms min=114.76ms max=117.88ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.55ms min=114.96ms max=118.55ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=4252.96ms min=4252.96ms max=4252.96ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=169.45ms min=111.53ms max=460.34ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=125.58ms min=49.58ms max=398.57ms count=8
+D/EGL_emulation( 3719): app_time_stats: avg=167.91ms min=106.22ms max=425.44ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=2087.58ms min=2087.58ms max=2087.58ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=119.33ms min=38.86ms max=313.91ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=89.48ms min=21.85ms max=120.55ms count=12
+D/EGL_emulation( 3719): app_time_stats: avg=3033.42ms min=3033.42ms max=3033.42ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=186.84ms min=116.32ms max=418.33ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=96.94ms min=25.84ms max=120.23ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=88.97ms min=23.51ms max=119.50ms count=12
+D/EGL_emulation( 3719): app_time_stats: avg=88.23ms min=32.30ms max=118.64ms count=12
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:6a04e53b: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+D/InputMethodManager( 3719): showSoftInput() view=io.flutter.embedding.android.FlutterView{9dbfd52 VFE...... .F....ID 0,0-1080,2337 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:6e72a5db: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+D/InputMethodManager( 3719): showSoftInput() view=io.flutter.embedding.android.FlutterView{9dbfd52 VFE...... .F....ID 0,0-1080,2337 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+I/AssistStructure( 3719): Flattened final assist data: 452 bytes, containing 1 windows, 3 views
+D/EGL_emulation( 3719): app_time_stats: avg=4005.24ms min=4005.24ms max=4005.24ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=105.11ms min=37.89ms max=155.48ms count=10
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:4a6ca651: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+D/InputMethodManager( 3719): showSoftInput() view=io.flutter.embedding.android.FlutterView{9dbfd52 VFE...... .F...... 0,0-1080,2337 #1 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:34d5f459: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+D/EGL_emulation( 3719): app_time_stats: avg=151.43ms min=92.67ms max=258.09ms count=7
+D/InsetsController( 3719): show(ime(), fromIme=true)
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:6e72a5db: onShown
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/EGL_emulation( 3719): app_time_stats: avg=1698.45ms min=1698.45ms max=1698.45ms count=1
+D/InsetsController( 3719): show(ime(), fromIme=true)
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:4a6ca651: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+D/EGL_emulation( 3719): app_time_stats: avg=148.41ms min=25.67ms max=321.51ms count=7
+W/WindowOnBackDispatcher( 3719): sendCancelIfRunning: isInProgress=falsecallback=ImeCallback=ImeOnBackInvokedCallback@160512913 Callback=android.window.IOnBackInvokedCallback$Stub$Proxy@da686f1
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:55165b10: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+I/ImeTracker( 3719): com.gustavoksbr.chess_bookcase:34d5f459: onHidden
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/FlutterJNI( 3719): Sending viewport metrics to the engine.
+D/EGL_emulation( 3719): app_time_stats: avg=409.54ms min=65.45ms max=895.91ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=175.13ms min=64.50ms max=348.10ms count=6
+D/EGL_emulation( 3719): app_time_stats: avg=114.28ms min=107.11ms max=121.76ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.70ms min=112.30ms max=120.82ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.77ms min=115.18ms max=118.43ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.60ms min=115.03ms max=118.64ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.46ms min=113.89ms max=120.12ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=6567.36ms min=6567.36ms max=6567.36ms count=1
+D/EGL_emulation( 3719): app_time_stats: avg=144.20ms min=29.47ms max=417.76ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=115.37ms min=100.55ms max=124.96ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=87.80ms min=26.48ms max=125.27ms count=12
+E/FrameTracker( 3719): force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.gustavoksbr.chess_bookcase>
+D/EGL_emulation( 3719): app_time_stats: avg=119.96ms min=39.84ms max=229.10ms count=9
+E/FrameTracker( 3719): force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.gustavoksbr.chess_bookcase>
+D/EGL_emulation( 3719): app_time_stats: avg=115.75ms min=108.44ms max=122.34ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=116.66ms min=107.77ms max=124.76ms count=9
+D/EGL_emulation( 3719): app_time_stats: avg=159.92ms min=105.77ms max=420.05ms count=7
+D/EGL_emulation( 3719): app_time_stats: avg=6740.68ms min=6740.68ms max=6740.68ms count=1
+I/flutter ( 3719): NÃO ENCONTRADO: Found 0 widgets with text "e4": []
+D/EGL_emulation( 3719): app_time_stats: avg=336.54ms min=42.53ms max=653.76ms count=3
+D/EGL_emulation( 3719): app_time_stats: avg=98.86ms min=38.48ms max=120.12ms count=11
+D/EGL_emulation( 3719): app_time_stats: avg=1257.94ms min=657.01ms max=1858.87ms count=2
+D/EGL_emulation( 3719): app_time_stats: avg=169.33ms min=42.27ms max=420.52ms count=6
+I/flutter ( 3719): ERROS DE UI (1): não encontrado: Found 0 widgets with text "e4": []
+I/flutter ( 3719): ══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+I/flutter ( 3719): The following TestFailure was thrown running a test:
+I/flutter ( 3719): Expected: empty
+I/flutter ( 3719):   Actual: WhereIterable<String>:['não encontrado: Found 0 widgets with text "e4": []']
+I/flutter ( 3719): erros de interface
+I/flutter ( 3719): 
+I/flutter ( 3719): When the exception was thrown, this was the stack:
+I/flutter ( 3719): #4      main.<anonymous closure> (file:///home/runner/work/chess-bookcase/chess-bookcase/integration_test/app_test.dart:228:5)
+I/flutter ( 3719): <asynchronous suspension>
+I/flutter ( 3719): #5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+I/flutter ( 3719): <asynchronous suspension>
+I/flutter ( 3719): #6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+I/flutter ( 3719): <asynchronous suspension>
+I/flutter ( 3719): #7      TestWidgetsFlutterBinding._createTestCompletionHandler.<anonymous closure> (package:flutter_test/src/binding.dart:1723:12)
+I/flutter ( 3719): <asynchronous suspension>
+I/flutter ( 3719): 
+I/flutter ( 3719): This was caught by the test expectation on the following line:
+I/flutter ( 3719):   file:///home/runner/work/chess-bookcase/chess-bookcase/integration_test/app_test.dart line 228
+I/flutter ( 3719): The test description was:
+I/flutter ( 3719):   fluxo principal
+I/flutter ( 3719): ════════════════════════════════════════════════════════════════════════════════════════════════════
+I/flutter ( 3719): 02:27 +0: fluxo principal [E]
+I/flutter ( 3719):   Test failed. See exception logs above.
+I/flutter ( 3719):   The test description was: fluxo principal
+I/flutter ( 3719):   
+I/flutter ( 3719): 02:27 +0 -1: (tearDownAll)
+I/Choreographer( 3719): Skipped 41 frames!  The application may be doing too much work on its main thread.
+D/EGL_emulation( 3719): app_time_stats: avg=4348.20ms min=4348.20ms max=4348.20ms count=1
+I/flutter ( 3719): 02:28 +1 -1: Some tests failed.
+I/OpenGLRenderer( 3719): Davey! duration=716ms; Flags=0, FrameTimelineVsyncId=27070, IntendedVsync=216980902334, Vsync=217664235640, InputEventId=0, HandleInputStart=217675839080, AnimationStart=217675842657, PerformTraversalsStart=217675845462, DrawStart=217676729161, FrameDeadline=216997569000, FrameInterval=217675501260, FrameStartTime=16666666, SyncQueued=217677102918, SyncStart=217677126683, IssueDrawCommandsStart=217677161748, SwapBuffers=217678106791, FrameCompleted=217697752157, DequeueBufferDuration=3246, QueueBufferDuration=180807, GpuCompleted=217697752157, SwapBuffersCompleted=217686954539, DisplayPresentTime=0, CommandSubmissionCompleted=217678106791, 
+Failure Details:
+Failure in method: fluxo principal
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞═════════════════
+The following TestFailure was thrown running a test:
+Expected: empty
+  Actual: WhereIterable<String>:['não encontrado: Found 0 widgets
+with text "e4": []']
+erros de interface
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///home/runner/work/chess-bookcase/chess-bookcase/integration_test/app_test.dart:228:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+#7      TestWidgetsFlutterBinding._createTestCompletionHandler.<anonymous closure> (package:flutter_test/src/binding.dart:1723:12)
+<asynchronous suspension>
+
+This was caught by the test expectation on the following line:
+  file:///home/runner/work/chess-bookcase/chess-bookcase/integration_test/app_test.dart line 228
+The test description was:
+  fluxo principal
+═════════════════════════════════════════════════════════════════
+
+end of failure 1
+
+
+
