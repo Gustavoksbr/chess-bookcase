@@ -4,7 +4,6 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../main.dart';
 import '../prep/filter_sheet.dart';
-import '../prep/opening_tree.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
 import '../settings.dart';
@@ -224,24 +223,15 @@ Future<bool> editSourceFilter(BuildContext context, Folder source) async {
   return true;
 }
 
-/// Monta a árvore da pasta (com o filtro dela) e abre como rascunho no tabuleiro.
+/// Abre um tabuleiro vazio com a árvore da pasta (lances, % e resultados de cada posição).
+/// A árvore é só leitura; o que você joga ali é um rascunho seu.
 Future<void> openTreeOnBoard(BuildContext context, Folder f, String color) async {
-  final db = LibraryDb.instance;
   final filter = folderFilter(f)..color = color;
-  final games = await withLoading(context, 'Lendo as partidas…', () async {
-    final folders = {for (final x in await db.allFolders()) x.id!: x};
-    return (await db.gamesDeep(f.id!)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
-  });
-  if (games == null || !context.mounted) return;
-  if (games.isEmpty) {
-    toast(context, 'Nenhuma partida passa no filtro dessa pasta.', important: true);
-    return;
-  }
-  final movetext = await withLoading(context, 'Montando a árvore de ${games.length} partidas…',
-      () => OpeningTree.buildMovetext(games));
-  if (movetext == null || !context.mounted) return; // cancelado
+  setFolderFilter(f, filter);
+  await LibraryDb.instance.updateFolder(f);
   AppSettings.instance.treeFolderId = f.id;
-  HomeShell.openDraft(context, movetext);
+  if (!context.mounted) return;
+  HomeShell.openDraft(context, '', mode: 'tree:${f.id}');
 }
 
 /// Edita o filtro salvo na pasta.

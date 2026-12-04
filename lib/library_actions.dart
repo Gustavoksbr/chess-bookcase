@@ -97,10 +97,15 @@ Future<void> shareGames(BuildContext context, List<GameRecord> games,
     buf.writeln(exportPgn(g, folderPath: path).trim());
     buf.writeln();
   }
+  await sharePgnText(context, buf.toString(), fileName: fileName);
+}
+
+/// Compartilha um texto PGN como arquivo .pgn (salvar, mandar, abrir em outro app).
+Future<void> sharePgnText(BuildContext context, String text, {required String fileName}) async {
   final dir = await getTemporaryDirectory();
   final safe = fileName.replaceAll(RegExp(r'[^\w\- ]'), '_');
   final file = File('${dir.path}/$safe.pgn');
-  await file.writeAsString(buf.toString());
+  await file.writeAsString(text);
   await SharePlus.instance.share(ShareParams(files: [XFile(file.path)], subject: fileName));
 }
 

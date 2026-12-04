@@ -90,6 +90,10 @@ class _GameScreenState extends State<GameScreen> {
   String? _autoOpening;
   List<GameRecord> _siblings = [];
 
+  /// Tabuleiro de árvore (aberto pelo "Abrir árvore" de uma pasta): o explorador mostra
+  /// a árvore dessa pasta e a lista de lances mostra só a linha que você está jogando.
+  int? get _treeFolderId => _ob.mode.startsWith('tree:') ? int.tryParse(_ob.mode.substring(5)) : null;
+
   /// Partida baixada do Chess.com/Lichess: guarda o jogo real, não se edita.
   bool _readOnly = false;
   String _folderLabel = '';
@@ -101,6 +105,7 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     _mode = _ob.mode == 'edit' ? GameMode.edit : GameMode.analysis;
+    if (_treeFolderId != null) _explorerOn = true;
     _engine.addListener(_onEngine);
     _settings.addListener(_onSettings);
     _load();
@@ -328,7 +333,7 @@ class _GameScreenState extends State<GameScreen> {
   /// Guarda o estado do tabuleiro (para reabrir igual, mesmo se o app fechar).
   void _persistBoard({bool now = false}) {
     _ob.path = MoveTree.formatPath(_current.path);
-    _ob.mode = _mode == GameMode.edit ? 'edit' : 'analysis';
+    if (_treeFolderId == null) _ob.mode = _mode == GameMode.edit ? 'edit' : 'analysis';
     if (_isDraftBoard) {
       _ob.movetext = _tree.toMovetext();
       _ob.startFen = _tree.customStart ? _tree.root.position.fen : '';
@@ -659,6 +664,8 @@ class _GameScreenState extends State<GameScreen> {
           final copy = rec.copy()..movetext = _tree.toMovetext();
           await shareGames(context, [copy], fileName: rec.title);
         }
+      case 'saveLine':
+        await _saveTreeLine();
       case 'copyto':
         if (rec == null) return;
         final dest = await pickFolder(context, title: 'Copiar para…');
@@ -711,6 +718,39 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// Rascunho → partida salva na biblioteca.
+  Widget _treeStrip() {
+    return Container(
+      color: AppColors.strip,
+      padding: const EdgeInsets.only(left: 12, right: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.account_tree_outlined, size: 18, color: AppColors.accent),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text('Árvore (só leitura) · sua linha é rascunho',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ),
+          TextButton.icon(
+            onPressed: _tree.root.children.isEmpty ? null : _saveTreeLine,
+            icon: const Icon(Icons.save_alt, size: 18),
+            label: const Text('Salvar linha'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Guarda a linha analisada como partida comum (editável) numa pasta, ex.: Prep.
+  Future<void> _saveTreeLine() async {
+    final choice = await pickFolder(context, title: 'Salvar a linha em… (ex.: Prep)');
+    if (choice == null || !mounted) return;
+    final g = await createGame(choice.id, fen: _tree.customStart ? _tree.root.position.fen : '');
+    final copy = MoveTree.fromPgn(_tree.toMovetext(), fen: g.startFen.isEmpty ? null : g.startFen)..clearDraft();
+    g.movetext = copy.toMovetext();
+    await _db.updateGame(g);
+    if (mounted) toast(context, 'Linha salva em ${choice.name}.', important: true);
+  }
+
   Future<void> _saveDraftBoard() async {
     final choice = await pickFolder(context, title: 'Salvar na biblioteca em…');
     if (choice == null || !mounted) return;
@@ -778,7 +818,9 @@ class _GameScreenState extends State<GameScreen> {
         const minBoard = 150.0;
         // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
         final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);
-        final explorerFull = _explorerOn && (_settings.explorerReplacesMoves || compactScreen);
+        // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
+        final explorerFull =
+            _explorerOn && _treeFolderId == null && (_settings.explorerReplacesMoves || compactScreen);
         return Column(
           children: [
             SizedBox(key: const ValueKey('strip'), height: stripH, child: _isDraftBoard ? _draftStrip() : _modeStrip()),
@@ -796,11 +838,14 @@ class _GameScreenState extends State<GameScreen> {
                       : Column(
                           children: [
                             Expanded(
-                              flex: 3,
-                              child: ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m)),
+                              flex: compactScreen ? 4 : 3,
+                              child: ExplorerPanel(
+                                  position: _current.position,
+                                  onMove: (m) => _onMove(m),
+                                  treeFolderId: _treeFolderId),
                             ),
                             Container(height: 1, color: AppColors.border),
-                            Expanded(flex: 2, child: _movesView()),
+                            Expanded(flex: compactScreen ? 1 : 2, child: _movesView()),
                           ],
                         ),
             ),
@@ -930,7 +975,10 @@ class _GameScreenState extends State<GameScreen> {
             const PopupMenuItem(value: 'flip', child: Text('Virar tabuleiro')),
             const PopupMenuItem(value: 'editor', child: Text('Montar posição (novo rascunho)')),
             const PopupMenuItem(value: 'comment', child: Text('Comentar lance')),
-            if (_isDraftBoard) const PopupMenuItem(value: 'saveDraft', child: Text('Salvar na biblioteca')),
+            if (_isDraftBoard && _treeFolderId == null)
+              const PopupMenuItem(value: 'saveDraft', child: Text('Salvar na biblioteca')),
+            if (_treeFolderId != null)
+              const PopupMenuItem(value: 'saveLine', child: Text('Salvar linha numa pasta')),
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
             const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
             if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
@@ -1053,6 +1101,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Widget _draftStrip() {
+    if (_treeFolderId != null) return _treeStrip();
     return Container(
       color: AppColors.strip,
       padding: const EdgeInsets.only(left: 12, right: 4),

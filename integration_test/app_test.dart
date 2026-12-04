@@ -207,6 +207,11 @@ void main() {
     await shot('18_confirmar_conta');
     await tap(find.text('Não'), optional: true);
     await tap(find.text('Cancelar'), optional: true);
+    await tap(find.text('Abrir árvore'));
+    await tap(find.text('As duas cores'), wait: 3);
+    await shot('19_tabuleiro_arvore');
+    await tap(find.text('e4'), wait: 2);
+    await shot('20_arvore_e4');
 
     FlutterError.onError = oldOnError;
     // ignore: avoid_print

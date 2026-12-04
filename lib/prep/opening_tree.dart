@@ -40,9 +40,9 @@ class OpeningTree {
   }
 
   /// Monta a árvore e já devolve como PGN com variantes (tudo fora da tela principal).
-  static Future<String> buildMovetext(List<GameRecord> list, {int maxPly = 50}) {
+  static Future<String> buildMovetext(List<GameRecord> list, {int maxPly = 50, int maxNodes = 4000}) {
     final lite = _lite(list);
-    return Isolate.run(() => _buildSync(lite, maxPly).toMoveTree().toMovetext());
+    return Isolate.run(() => _buildSync(lite, maxPly).toMoveTree(maxNodes: maxNodes).toMovetext());
   }
 
   static List<GameRecord> _lite(List<GameRecord> list) => [

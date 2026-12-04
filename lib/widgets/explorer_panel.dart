@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
+import '../library_actions.dart' show sharePgnText;
 import '../main.dart';
 import '../prep/opening_tree.dart';
 import '../prep/filter_sheet.dart';
@@ -22,9 +23,12 @@ enum ExplorerTab { masters, tree, tablebase }
 /// Painel com o banco de partidas de mestres e a tablebase do Lichess
 /// (consultados pela internet, sem login).
 class ExplorerPanel extends StatefulWidget {
-  const ExplorerPanel({super.key, required this.position, required this.onMove});
+  const ExplorerPanel({super.key, required this.position, required this.onMove, this.treeFolderId});
   final Position position;
   final ValueChanged<Move> onMove;
+
+  /// Tabuleiro de árvore: fixa a pasta e abre direto na aba Árvore.
+  final int? treeFolderId;
 
   @override
   State<ExplorerPanel> createState() => _ExplorerPanelState();
@@ -36,7 +40,9 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
 
   static ExplorerTab? _lastTab;
-  ExplorerTab? _manualTab = _lastTab;
+  late ExplorerTab? _manualTab = widget.treeFolderId != null ? ExplorerTab.tree : _lastTab;
+
+  int? get _folderId => widget.treeFolderId ?? AppSettings.instance.treeFolderId;
 
   // árvore de uma pasta (preparação contra oponente / repertório)
   static final _treeCache = <String, OpeningTree>{};
@@ -145,14 +151,14 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   Future<void> _loadTree() async {
     final s = AppSettings.instance;
-    final id = s.treeFolderId;
+    final id = _folderId;
     if (id == null) return;
     setState(() => _treeLoading = true);
     final db = LibraryDb.instance;
     final folders = {for (final f in await db.allFolders()) f.id!: f};
     final folder = folders[id];
     if (folder == null) {
-      s.treeFolderId = null;
+      if (widget.treeFolderId == null) s.treeFolderId = null;
       if (mounted) setState(() => _treeLoading = false);
       return;
     }
@@ -191,6 +197,16 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     AppSettings.instance.treeFolderId = choice!.id;
     setState(() => _tree = null);
     _loadTree();
+  }
+
+  /// Gera o PGN da árvore inteira (só para baixar; não aparece na tela).
+  Future<void> _exportTree() async {
+    final games = _treeGames.values.toList();
+    final text = await withLoading(context, 'Gerando o PGN de ${games.length} partidas…',
+        () => OpeningTree.buildMovetext(games, maxNodes: 50000));
+    if (text == null || !mounted) return;
+    final name = 'Árvore - ${_treeFolderName.isEmpty ? 'pasta' : _treeFolderName}';
+    await sharePgnText(context, '[Event "$name"]\n[Result "*"]\n\n$text\n', fileName: name);
   }
 
   void _play(String san) {
@@ -388,8 +404,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   // ---------------------------------------------------------------- árvore
 
   Widget _treeBody() {
-    final s = AppSettings.instance;
-    if (s.treeFolderId == null) {
+    if (_folderId == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -414,7 +429,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         Expanded(
           child: TextButton.icon(
             style: TextButton.styleFrom(alignment: Alignment.centerLeft, visualDensity: VisualDensity.compact),
-            onPressed: _chooseTreeFolder,
+            onPressed: widget.treeFolderId != null ? null : _chooseTreeFolder,
             icon: const Icon(Icons.folder_outlined, size: 18),
             label: Text(_treeFolderName.isEmpty ? '…' : _treeFolderName,
                 maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -453,6 +468,12 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             child: const Icon(Icons.filter_list, size: 20),
           ),
         ),
+        IconButton(
+          tooltip: 'Baixar PGN da árvore',
+          visualDensity: VisualDensity.compact,
+          onPressed: tree == null || tree.games == 0 ? null : _exportTree,
+          icon: const Icon(Icons.download_outlined, size: 20),
+        ),
       ]),
     );
     if (tree == null) {
@@ -470,11 +491,18 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           if (moves.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(
-                  tree.games == 0
-                      ? 'Nenhuma partida nessa pasta com esse filtro.'
-                      : 'Nenhuma das ${tree.games} partidas continuou a partir desta posição.',
-                  textAlign: TextAlign.center),
+              child: tree.games == 0
+                  ? const Text('Nenhuma partida nessa pasta com esse filtro.', textAlign: TextAlign.center)
+                  : gameIds.isEmpty
+                      ? const Column(children: [
+                          Icon(Icons.call_split, color: AppColors.analysis),
+                          SizedBox(height: 6),
+                          Text('Fora da árvore', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.analysis)),
+                          SizedBox(height: 4),
+                          Text('Nenhuma partida chegou a esta posição.', textAlign: TextAlign.center),
+                        ])
+                      : Text('As ${gameIds.length} partida(s) que chegaram aqui terminaram nesta posição '
+                          '(ou a árvore só vai até o lance 25).', textAlign: TextAlign.center),
             )
           else ...[
             _mastersRow('Lance', 'Partidas', null, header: true),

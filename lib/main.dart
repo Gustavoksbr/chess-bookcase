@@ -55,7 +55,7 @@ class HomeShell extends StatefulWidget {
   }
 
   /// Abre um rascunho novo na aba Tabuleiro com estes lances.
-  static void openDraft(BuildContext context, String movetext, {String startFen = ''}) {
+  static void openDraft(BuildContext context, String movetext, {String startFen = '', String mode = 'edit'}) {
     final shell = context.findAncestorStateOfType<_HomeShellState>();
     if (shell == null) return;
     shell.setState(() {
@@ -64,7 +64,7 @@ class HomeShell extends StatefulWidget {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       shell._navKeys[1].currentState?.popUntil((r) => r.isFirst);
-      shell._workspaceKey.currentState?.newDraft(movetext: movetext, startFen: startFen);
+      shell._workspaceKey.currentState?.newDraft(movetext: movetext, startFen: startFen, mode: mode);
     });
   }
 
