@@ -5,16 +5,16 @@ import 'package:dartchess/dartchess.dart';
 import 'package:chess_bookcase/prep/opponents.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Trecho real de uma partida exportada da biblioteca do Chess.com.
+// Partida no formato exportado pela biblioteca do Chess.com (nomes fictícios).
 const chesscomPgn = r'''[Event "?"]
-[Site "Votuporanga"]
-[Date "2026.10.14"]
+[Site "Cidade Teste"]
+[Date "2026.01.01"]
 [Round "4"]
-[White "Gustavo Kenzo Salesi"]
-[Black "Bruno Henrique Conti"]
+[White "Ana Souza"]
+[Black "Pedro Alves"]
 [Result "*"]
-[WhiteElo "1709"]
-[BlackElo "1957"]
+[WhiteElo "1700"]
+[BlackElo "1900"]
 [TimeControl "90 + 30"]
 
 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bc4 e6 7. Bb3 Be7 (7...
@@ -35,7 +35,7 @@ void main() {
   test('PGN do Chess.com com marcas e símbolos estranhos', () {
     final games = parseManyPgn(chesscomPgn);
     expect(games.length, 1);
-    final rec = recordFromPgn(games.first, myNames: ['gustavo kenzo salesi']);
+    final rec = recordFromPgn(games.first, myNames: ['ana souza']);
     expect(rec.mySide, 'white');
     expect(rec.timeInitial, '90');
     expect(rec.timeIncrement, '30');
@@ -51,8 +51,8 @@ void main() {
 
   test('id da coleção no HTML da página', () {
     const html = r"""libraryLocked: true,
-      libraryCollection: JSON.parse('{"id":"43066ec8-c977-11f1-9f52-4dd6882d1e07","slug":"jaisp\u00')""";
-    expect(extractChesscomCollectionId(html), '43066ec8-c977-11f1-9f52-4dd6882d1e07');
+      libraryCollection: JSON.parse('{"id":"00000000-1111-2222-3333-444444444444","slug":"teste\u00')""";
+    expect(extractChesscomCollectionId(html), '00000000-1111-2222-3333-444444444444');
   });
 
   test('separa várias partidas', () {
@@ -65,24 +65,6 @@ void main() {
     expect(chesscomItemPgn({'typeSpecificData': {}}), isNull);
   });
 
-  test('importa a coleção JAISP 2026 do Chess.com', () async {
-    final importer = OnlineImporter();
-    final r = await importer.fetch(
-        'https://www.chess.com/analysis/collection/jaisp-2026-votuporanga-21x2gATWW/2XF871uGSi');
-    importer.close();
-    expect(r.title, 'JAISP 2026 Votuporanga');
-    expect(r.count, 5);
-    final games = parseManyPgn(r.pgn);
-    expect(games.length, 5);
-    for (final g in games) {
-      final rec = recordFromPgn(g, myNames: ['Gustavo Kenzo Salesi']);
-      expect(rec.plyCount, greaterThan(20), reason: rec.title);
-      expect(rec.mySide, isNotEmpty, reason: rec.title);
-      // ignore: avoid_print
-      print('R${rec.round} ${rec.title} ${rec.result} ${rec.plyCount} meios-lances ${rec.mySide}');
-    }
-  }, tags: 'network');
-
   test('importa estudo e usuário do Lichess', () async {
     final importer = OnlineImporter();
     final user = await importer.fetch('DrNykterstein', userSource: OnlineSource.lichess, maxGames: 5);
@@ -94,7 +76,7 @@ void main() {
 
   test('importa usuário do Chess.com', () async {
     final importer = OnlineImporter();
-    final r = await importer.fetch('Gustavoksbr', userSource: OnlineSource.chesscom, maxGames: 5);
+    final r = await importer.fetch('hikaru', userSource: OnlineSource.chesscom, maxGames: 5);
     importer.close();
     expect(r.count, greaterThan(0));
     expect(PgnGame.parseMultiGamePgn(r.pgn), isNotEmpty);

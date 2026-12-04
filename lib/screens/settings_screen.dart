@@ -218,7 +218,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final v = await askText(context,
                   title: 'Seus nomes (separados por vírgula)',
                   initial: s.myNames,
-                  hint: 'Ex.: Gustavo Kenzo Salesi, Gustavoksbr');
+                  hint: 'Ex.: Ana Souza, anasouza');
               if (v != null) s.myNames = v;
             },
           ),

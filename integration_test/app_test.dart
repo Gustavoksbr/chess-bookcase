@@ -3,7 +3,6 @@ import 'package:chess_bookcase/db/library_db.dart';
 import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/library_actions.dart';
 import 'package:chess_bookcase/main.dart';
-import 'package:chess_bookcase/online_import.dart';
 import 'package:chess_bookcase/prep/opponents.dart' show migrateOldOpponents;
 import 'package:chess_bookcase/screens/board_workspace.dart';
 import 'package:chess_bookcase/widgets/explorer_panel.dart';
@@ -13,10 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 
-const _fallbackPgn = '''[Event "JAISP 2026"]
+const _fallbackPgn = '''[Event "Torneio Teste"]
 [Round "2"]
-[White "Gustavo Kenzo Salesi"]
-[Black "Guilherme Pereira De Almeida"]
+[White "Ana Souza"]
+[Black "Carlos Lima"]
 [Result "1-0"]
 
 1. e4 d6 2. d4 Nf6 3. Nc3 e5 4. Nf3 Nbd7 5. Bc4 Be7 6. O-O O-O 7. Re1 c6 8. a4
@@ -24,19 +23,19 @@ exd4 9. Nxd4 Ne5 10. Ba2 Qc7 11. Bf4 Re8 12. h3 Bd7 13. Qd2 Rad8 14. Rad1 Bf8
 15. Kh1 b6 16. Bg5 Be7 17. f4 Ng6 18. e5 dxe5 19. fxe5 Nxe5 20. Qf4 Nh5 21.
 Bxf7+ Nxf7 22. Qxc7 Nxg5 23. Rxe7 1-0
 
-[Event "JAISP 2026"]
+[Event "Torneio Teste"]
 [Round "1"]
-[White "Bruno Henrique Conti"]
-[Black "Gustavo Kenzo Salesi"]
+[White "Pedro Alves"]
+[Black "Ana Souza"]
 [Result "1/2-1/2"]
 
 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3
 O-O 9. h3 Na5 10. Bc2 c5 11. d4 Qc7 1/2-1/2
 
-[Event "JAISP 2026"]
+[Event "Torneio Teste"]
 [Round "3"]
-[White "Gustavo Kenzo Salesi"]
-[Black "Rafael Souza"]
+[White "Ana Souza"]
+[Black "Rafael Costa"]
 [Result "0-1"]
 
 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3 e5 7. Nb3 Be6 8. f3
@@ -63,25 +62,14 @@ void main() {
 
     await AppSettings.instance.load();
     await Openings.instance.load();
-    AppSettings.instance.myNames = 'Gustavo Kenzo Salesi';
+    AppSettings.instance.myNames = 'Ana Souza';
     AppSettings.instance.engineOnOpen = false;
 
     final db = LibraryDb.instance;
     if ((await db.subfolders(null)).isEmpty) {
-      var pgn = _fallbackPgn;
-      var title = 'JAISP 2026 Votuporanga';
-      try {
-        final r = await OnlineImporter().fetch(
-            'https://www.chess.com/analysis/collection/jaisp-2026-votuporanga-21x2gATWW/2XF871uGSi');
-        pgn = r.pgn;
-        title = r.title;
-        // ignore: avoid_print
-        print('Importado do Chess.com: ${r.count} partidas');
-      } catch (e) {
-        // ignore: avoid_print
-        print('Sem Chess.com no emulador ($e); usando PGN local');
-      }
-      final folderId = await db.insertFolder(Folder(name: title, event: 'JAISP 2026', site: 'Votuporanga'));
+      const pgn = _fallbackPgn;
+      const title = 'Torneio Teste 2026';
+      final folderId = await db.insertFolder(Folder(name: title, event: 'Torneio Teste', site: 'Cidade Teste'));
       await importPgnText(pgn, folderId);
     }
 
@@ -129,10 +117,10 @@ void main() {
     Finder inDrawer(Finder f) => find.descendant(of: find.byType(Drawer), matching: f);
 
     await shot('01_biblioteca');
-    await tap(find.text('JAISP 2026 Votuporanga'));
+    await tap(find.text('Torneio Teste 2026'));
     await shot('02_pasta');
 
-    await tap(find.textContaining('Bruno Henrique Conti'), wait: 3);
+    await tap(find.textContaining('Pedro Alves'), wait: 3);
     await shot('03_partida_analisar');
 
     await tap(inBoard(find.byTooltip('Ligar Stockfish')), wait: 8);
@@ -168,7 +156,7 @@ void main() {
     await shot('10_rascunho_novo');
 
     await tap(inBoard(find.byTooltip('Tabuleiros abertos')));
-    await tap(inDrawer(find.textContaining('Bruno Henrique Conti')), wait: 3);
+    await tap(inDrawer(find.textContaining('Pedro Alves')), wait: 3);
     await tap(inBoard(find.text('Descartar')), wait: 1);
     await tap(inBoard(find.byTooltip('Próxima partida da pasta')), wait: 3);
     await shot('11_proxima_partida');

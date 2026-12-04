@@ -238,5 +238,5 @@ String? resultFromPosition(Position pos) {
 
 String _norm(String s) => s.toLowerCase().trim();
 
-/// Nomes separados por vírgula (ex.: "Gustavo Kenzo Salesi, gustavoksbr").
+/// Nomes separados por vírgula (ex.: "Ana Souza, anasouza").
 List<String> splitNames(String s) => s.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();

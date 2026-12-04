@@ -171,7 +171,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                   LabeledField(
                     label: 'Seus nomes nas partidas (separados por vírgula)',
                     controller: _me,
-                    hint: 'Ex.: Gustavo Kenzo Salesi, Gustavoksbr',
+                    hint: 'Ex.: Ana Souza, anasouza',
                   ),
                   const SizedBox(height: 4),
                   const Text('Usado para marcar com que cor você jogou e calcular o placar da pasta.',
