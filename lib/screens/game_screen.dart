@@ -816,7 +816,9 @@ class _GameScreenState extends State<GameScreen> {
         final evalBar = _engineOn && _settings.showEvalBar ? 10.0 : 0.0;
         final (wClock, bClock) = _settings.showClocks ? clocksAt(_current) : (null, null);
         final hasClock = wClock != null || bClock != null;
-        final bars = _settings.showPlayerNames || _settings.showMaterial || hasClock;
+        // em telas baixas com o explorador aberto as faixas saem, para sobrar espaço
+        final bars = (_settings.showPlayerNames || _settings.showMaterial || hasClock) &&
+            !(compactScreen && _explorerOn);
         final barsH = bars ? 48.0 : 0.0;
         // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
         final explorerFull =
@@ -855,7 +857,7 @@ class _GameScreenState extends State<GameScreen> {
                       : Column(
                           children: [
                             Expanded(
-                              flex: compactScreen ? 4 : 3,
+                              flex: 3,
                               child: ExplorerPanel(
                                   position: _current.position,
                                   onMove: (m) => _onMove(m),
@@ -863,7 +865,9 @@ class _GameScreenState extends State<GameScreen> {
                             ),
                             _movesToggle(),
                             if (!_settings.movesCollapsed)
-                              Expanded(flex: 1, child: _movesView()),
+                              compactScreen
+                                  ? SizedBox(height: 44, child: _movesView())
+                                  : Expanded(flex: 1, child: _movesView()),
                           ],
                         ),
             ),
