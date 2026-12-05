@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'chess/openings.dart';
 import 'db/library_db.dart';
 import 'prep/opponents.dart' show migrateOldOpponents;
+import 'prep/position_index.dart' show PositionIndexer;
 import 'screens/board_workspace.dart';
 import 'screens/game_screen.dart';
 import 'screens/library_screen.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   await Openings.instance.load();
   await LibraryDb.instance.backfillIds();
   await migrateOldOpponents();
+  PositionIndexer.instance.catchUp(); // índice da árvore, em segundo plano
   runApp(const ChessBookcaseApp());
 }
 

@@ -11,6 +11,7 @@ import '../db/models.dart';
 import '../library_actions.dart' show sharePgnText;
 import '../main.dart';
 import '../prep/opening_tree.dart';
+import '../prep/position_index.dart';
 import '../prep/filter_sheet.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
@@ -45,8 +46,10 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   int? get _folderId => widget.treeFolderId ?? AppSettings.instance.treeFolderId;
 
   // árvore de uma pasta (preparação contra oponente / repertório)
-  static final _treeCache = <String, OpeningTree>{};
-  OpeningTree? _tree;
+  static final _treeCache = <String, IndexedTree>{};
+  IndexedTree? _tree;
+  String _treeProgress = '';
+  (List<TreeMove>, List<int>)? _lastHit; // mostrado enquanto a próxima posição carrega
   Map<int, GameRecord> _treeGames = {};
   String _treeFolderName = '';
   bool _treeLoading = false;
@@ -168,11 +171,19 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     _treeFolder = folder;
     final stamp = games.fold<int>(0, (m, g) => g.updatedAt > m ? g.updatedAt : m);
     final key = '$id|${jsonEncode(filter.toJson())}|${games.length}|$stamp';
-    final tree = _treeCache[key] ?? await OpeningTree.build(games);
-    _treeCache[key] = tree;
+    var tree = _treeCache[key];
+    if (tree == null) {
+      // só na primeira vez: processa as partidas que ainda não estão no índice
+      await PositionIndexer.instance.ensure(games.map((g) => g.id!), onProgress: (done, total) {
+        if (total == 0 || !mounted) return;
+        setState(() => _treeProgress = 'Preparando a árvore: $done de $total partidas (só na primeira vez)…');
+      });
+      tree = _treeCache[key] = IndexedTree(games);
+    }
     if (!mounted) return;
     setState(() {
       _tree = tree;
+      _treeProgress = '';
       _treeGames = {for (final g in games) g.id!: g};
       _treeFolderName = folder.name;
       _treeLoading = false;
@@ -187,7 +198,10 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     change(f);
     setFolderFilter(folder, f);
     await LibraryDb.instance.updateFolder(folder);
-    setState(() => _tree = null);
+    setState(() {
+      _tree = null;
+      _lastHit = null;
+    });
     _loadTree();
   }
 
@@ -195,7 +209,10 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     final choice = await pickFolder(context, title: 'Árvore de qual pasta?');
     if (choice?.id == null) return;
     AppSettings.instance.treeFolderId = choice!.id;
-    setState(() => _tree = null);
+    setState(() {
+      _tree = null;
+      _lastHit = null;
+    });
     _loadTree();
   }
 
@@ -476,15 +493,30 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         ),
       ]),
     );
-    if (tree == null) {
+    final posKey = OpeningTree.key(widget.position);
+    final hit = tree?.peek(posKey);
+    if (tree != null && hit == null) {
+      tree.at(posKey).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+    if (hit != null) _lastHit = hit;
+    final shown = tree == null ? null : hit ?? _lastHit;
+    if (tree == null || shown == null) {
       return ListView(children: [
         header,
         const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+        if (_treeProgress.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(_treeProgress, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+          ),
       ]);
     }
-    final moves = tree.movesAt(widget.position);
+    final (moves, gameIds) = shown;
+    final pos = widget.position;
+    final ply = (pos.fullmoves - 1) * 2 + (pos.turn == Side.black ? 1 : 0);
     final total = moves.fold<int>(0, (n, m) => n + m.count);
-    final gameIds = tree.gamesAt(widget.position).toSet().toList();
     // tudo rolável (cabe até em telas pequenas)
     return ListView(padding: EdgeInsets.zero, children: [
       header,
@@ -493,6 +525,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
               padding: const EdgeInsets.all(16),
               child: tree.games == 0
                   ? const Text('Nenhuma partida nessa pasta com esse filtro.', textAlign: TextAlign.center)
+                  : gameIds.isEmpty && ply >= kIndexPlies
+                      ? const Text('A árvore vai até o lance 25.', textAlign: TextAlign.center)
                   : gameIds.isEmpty
                       ? const Column(children: [
                           Icon(Icons.call_split, color: AppColors.analysis),
@@ -502,7 +536,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
                           Text('Nenhuma partida chegou a esta posição.', textAlign: TextAlign.center),
                         ])
                       : Text('As ${gameIds.length} partida(s) que chegaram aqui terminaram nesta posição '
-                          '(ou a árvore só vai até o lance 25).', textAlign: TextAlign.center),
+                          '(ou passaram do lance 25, onde a árvore para).', textAlign: TextAlign.center),
             )
           else ...[
             _mastersRow('Lance', 'Partidas', null, header: true),

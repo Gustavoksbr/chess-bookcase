@@ -17,7 +17,7 @@ class LibraryDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
-      version: 4,
+      version: 5,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
       onUpgrade: (db, from, to) async {
         if (from < 2) await _createBoards(db);
@@ -30,6 +30,7 @@ class LibraryDb {
           await db.execute("ALTER TABLE games ADD COLUMN uid TEXT NOT NULL DEFAULT ''");
           await db.execute('CREATE INDEX IF NOT EXISTS games_source ON games(source_id)');
         }
+        if (from < 5) await _createPositions(db, alterGames: true);
       },
       onCreate: (db, version) async {
         await _createBoards(db);
@@ -81,13 +82,32 @@ class LibraryDb {
             uid TEXT NOT NULL DEFAULT '',
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
-            opened_at INTEGER NOT NULL DEFAULT 0
+            opened_at INTEGER NOT NULL DEFAULT 0,
+            pos_indexed INTEGER NOT NULL DEFAULT 0
           )''');
         await db.execute('CREATE INDEX games_folder ON games(folder_id)');
         await db.execute('CREATE INDEX games_source ON games(source_id)');
         await db.execute('CREATE INDEX folders_parent ON folders(parent_id)');
+        await _createPositions(db, alterGames: false);
       },
     );
+  }
+
+  /// Índice de posições (como o explorador do Lichess): cada partida é processada uma
+  /// vez e cada posição por que ela passou vira uma linha. A árvore consulta isso.
+  static Future<void> _createPositions(Database db, {required bool alterGames}) async {
+    if (alterGames) {
+      await db.execute('ALTER TABLE games ADD COLUMN pos_indexed INTEGER NOT NULL DEFAULT 0');
+    }
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS positions (
+        game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+        ply INTEGER NOT NULL,
+        pos INTEGER NOT NULL,
+        san TEXT NOT NULL
+      )''');
+    await db.execute('CREATE INDEX IF NOT EXISTS positions_pos ON positions(pos)');
+    await db.execute('CREATE INDEX IF NOT EXISTS positions_game ON positions(game_id)');
   }
 
   static Future<void> _createBoards(Database db) async {
@@ -362,7 +382,48 @@ class LibraryDb {
 
   Future<void> updateGame(GameRecord g, {bool touch = true}) async {
     if (touch) g.updatedAt = DateTime.now().millisecondsSinceEpoch;
-    await (await db).update('games', g.toMap(), where: 'id = ?', whereArgs: [g.id]);
+    // os lances podem ter mudado: o índice de posições desta partida é refeito depois
+    await (await db).update('games', g.toMap()..['pos_indexed'] = 0, where: 'id = ?', whereArgs: [g.id]);
+  }
+
+  /// Partidas ainda sem índice de posições (entre [ids], ou todas se nulo).
+  Future<List<int>> unindexedGames({Iterable<int>? ids, int limit = 400}) async {
+    final d = await db;
+    if (ids == null) {
+      final rows = await d.query('games', columns: ['id'], where: 'pos_indexed = 0', limit: limit);
+      return [for (final r in rows) r['id'] as int];
+    }
+    final all = ids.toList();
+    final out = <int>[];
+    for (var i = 0; i < all.length; i += 500) {
+      final part = all.sublist(i, math.min(i + 500, all.length));
+      final rows = await d.query('games',
+          columns: ['id'], where: 'pos_indexed = 0 AND id IN (${List.filled(part.length, '?').join(',')})', whereArgs: part);
+      out.addAll(rows.map((r) => r['id'] as int));
+    }
+    return out;
+  }
+
+  /// Grava o índice de posições de algumas partidas (substitui o anterior delas).
+  Future<void> savePositions(Map<int, List<(int, int, String)>> byGame) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      final b = txn.batch();
+      for (final e in byGame.entries) {
+        b.delete('positions', where: 'game_id = ?', whereArgs: [e.key]);
+        for (final (ply, pos, san) in e.value) {
+          b.insert('positions', {'game_id': e.key, 'ply': ply, 'pos': pos, 'san': san});
+        }
+        b.update('games', {'pos_indexed': 1}, where: 'id = ?', whereArgs: [e.key]);
+      }
+      await b.commit(noResult: true);
+    });
+  }
+
+  /// Linhas do índice numa posição: (partida, lance jogado ali; '' = a partida terminou ali).
+  Future<List<(int, String)>> positionRows(int pos) async {
+    final rows = await (await db).rawQuery('SELECT game_id, san FROM positions WHERE pos = ?', [pos]);
+    return [for (final r in rows) (r['game_id'] as int, r['san'] as String)];
   }
 
   Future<void> markOpened(int id) async {

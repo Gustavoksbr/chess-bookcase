@@ -2,6 +2,7 @@ import 'package:chess_bookcase/chess/move_tree.dart';
 import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/prep/opening_tree.dart';
 import 'package:chess_bookcase/prep/opponents.dart';
+import 'package:chess_bookcase/prep/position_index.dart';
 import 'package:chess_bookcase/prep/prep_filter.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,5 +81,18 @@ void main() {
     expect(sourceFilterChanged(f), isFalse);
     setFolderMeta(f, folderMeta(f)..['downloaded'] = siteSignature(PrepFilter()));
     expect(sourceFilterChanged(f), isTrue);
+  });
+
+  test('índice de posições: lances, fim da partida e transposições', () {
+    final rows = positionRowsOf('1. e4 e5 *', '');
+    expect(rows.map((r) => r.$3), ['e4', 'e5', '']);
+    expect(rows.map((r) => r.$1), [0, 1, 2]);
+    final a = positionRowsOf('1. e4 e6 2. d4 *', '').last.$2;
+    final b = positionRowsOf('1. d4 e6 2. e4 *', '').last.$2;
+    expect(a, b);
+    expect(positionRowsOf('1. e4 *', '').first.$2, isNot(a));
+    // para no limite do índice
+    final long = List.generate(40, (i) => '${i + 1}. ${i.isEven ? 'Nf3 Nf6' : 'Ng1 Ng8'}').join(' ');
+    expect(positionRowsOf('$long *', '').length, kIndexPlies);
   });
 }

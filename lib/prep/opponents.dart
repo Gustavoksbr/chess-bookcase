@@ -12,6 +12,7 @@ import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../online_import.dart' show splitPgnGames;
+import 'position_index.dart' show PositionIndexer;
 import 'prep_filter.dart';
 
 const kChesscom = 'Chess.com';
@@ -379,6 +380,7 @@ class PrepDownloads extends ChangeNotifier {
     }).whenComplete(() {
       st.running = false;
       notifyListeners();
+      PositionIndexer.instance.catchUp(); // deixa a árvore pronta para abrir rápido
     });
   }
 

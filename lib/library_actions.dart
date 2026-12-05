@@ -10,6 +10,7 @@ import 'db/library_db.dart';
 import 'db/models.dart';
 import 'folder_defaults.dart';
 import 'prep/opponents.dart' show sourceFolderOf, deleteGameRemembering;
+import 'prep/position_index.dart' show PositionIndexer;
 import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -56,6 +57,7 @@ Future<List<int>> importPgnText(String text, int? folderId, {List<String> extraN
     await inheritFromFolder(rec);
     ids.add(await _db.insertGame(rec));
   }
+  if (ids.isNotEmpty) PositionIndexer.instance.catchUp();
   return ids;
 }
 
