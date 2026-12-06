@@ -555,6 +555,17 @@ class _GameScreenState extends State<GameScreen> {
                   onTap: () => Navigator.pop(ctx, 'up'),
                 ),
               ListTile(
+                leading: const Icon(Icons.content_copy),
+                title: const Text('Copiar PGN desta linha'),
+                subtitle: const Text('Do início até o fim desta variante, sem as outras'),
+                onTap: () => Navigator.pop(ctx, 'copyline'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.grid_on),
+                title: const Text('Copiar FEN desta posição'),
+                onTap: () => Navigator.pop(ctx, 'copyfen'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.content_cut, color: AppColors.loss),
                 title: const Text('Excluir a partir daqui', style: TextStyle(color: AppColors.loss)),
                 onTap: () => Navigator.pop(ctx, 'delete'),
@@ -589,6 +600,12 @@ class _GameScreenState extends State<GameScreen> {
             ? 'Jogue o lance alternativo: ele vira uma variante de ${node.san} (rascunho).'
             : 'Jogue o lance alternativo: ele vira uma variante de ${node.san} e é salvo na partida.',
       );
+    } else if (action == 'copyline') {
+      await Clipboard.setData(ClipboardData(text: _linePgn(node)));
+      if (mounted) toast(context, 'PGN da linha copiado.', important: true);
+    } else if (action == 'copyfen') {
+      await Clipboard.setData(ClipboardData(text: node.position.fen));
+      if (mounted) toast(context, 'FEN copiado.', important: true);
     } else if (action == 'comment') {
       await _editComment(node);
     } else if (action == 'main') {
@@ -602,6 +619,29 @@ class _GameScreenState extends State<GameScreen> {
       _goTo(parent, animate: false);
       _changed();
     }
+  }
+
+  /// PGN só da linha deste lance: do início até ele e depois a continuação principal dele.
+  String _linePgn(MoveNode node) {
+    final line = <MoveNode>[];
+    for (MoveNode? n = node; n != null && n.move != null; n = n.parent) {
+      line.insert(0, n);
+    }
+    for (var n = node; n.children.isNotEmpty;) {
+      n = n.children.first;
+      line.add(n);
+    }
+    final startFen = _tree.root.position.fen;
+    final custom = startFen != kInitialFEN;
+    final out = MoveTree.fromFen(custom ? startFen : null);
+    var cur = out.root;
+    for (final n in line) {
+      cur = out.play(cur, n.move!)
+        ..comments = [...n.comments]
+        ..nags.addAll(n.nags);
+    }
+    final headers = custom ? '[SetUp "1"]\n[FEN "$startFen"]\n\n' : '';
+    return '$headers${out.toMovetext()}';
   }
 
   bool _isMainline(MoveNode node) {

@@ -188,6 +188,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => s.showMaterial = v,
           ),
           SwitchListTile(
+            secondary: const Icon(Icons.vertical_split_outlined),
+            title: const Text('Barra de avaliação do motor'),
+            subtitle: const Text('Ao lado do tabuleiro, quando o Stockfish está ligado'),
+            value: s.showEvalBar,
+            onChanged: (v) => s.showEvalBar = v,
+          ),
+          SwitchListTile(
             secondary: const Icon(Icons.timer_outlined),
             title: const Text('Relógio das partidas'),
             subtitle: const Text('Tempo restante em cada lance, quando a partida tem (Chess.com, Lichess)'),
