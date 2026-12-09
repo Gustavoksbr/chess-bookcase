@@ -29,13 +29,26 @@ class _OpponentScreenState extends State<OpponentScreen> {
   final _lichess = TextEditingController();
   PrepFilter _fc = PrepFilter();
   PrepFilter _fl = PrepFilter();
+  FidePlayer? _fide;
   bool _busy = false;
+
+  Future<void> _pickFide() async {
+    final p = await pickFidePlayer(context, initialQuery: _name.text.trim());
+    if (p == null || !mounted) return;
+    setState(() {
+      _fide = p;
+      if (_name.text.trim().isEmpty) {
+        // "Silva, João" → "João Silva"
+        _name.text = p.name.contains(',') ? p.name.split(',').reversed.map((e) => e.trim()).join(' ') : p.name;
+      }
+    });
+  }
 
   Future<void> _create() async {
     final name = _name.text.trim();
     final cc = _chesscom.text.trim(), li = _lichess.text.trim();
-    if (name.isEmpty || (cc.isEmpty && li.isEmpty)) {
-      toast(context, 'Preencha o nome e pelo menos um usuário.', important: true);
+    if (name.isEmpty || (cc.isEmpty && li.isEmpty && _fide == null)) {
+      toast(context, 'Preencha o nome e pelo menos um usuário ou o jogador FIDE.', important: true);
       return;
     }
     setState(() => _busy = true);
@@ -47,7 +60,17 @@ class _OpponentScreenState extends State<OpponentScreen> {
       final f = await createOpponent(widget.parentId, name);
       if (cc.isNotEmpty) await addSource(f, 'chesscom', cc, _fc);
       if (li.isNotEmpty) await addSource(f, 'lichess', li, _fl);
-      PrepDownloads.instance.start(f);
+      Folder? otb;
+      if (_fide != null) {
+        setFolderFide(f, _fide);
+        await LibraryDb.instance.updateFolder(f);
+        otb = await addOtbSource(f, _fide!, PrepFilter());
+      }
+      if (cc.isNotEmpty || li.isNotEmpty) PrepDownloads.instance.start(f);
+      // presencial: já oferece escolher as transmissões do Lichess
+      if (otb != null && mounted && await manageOtbTours(context, otb) && otbTours(otb).isNotEmpty) {
+        PrepDownloads.instance.start(otb);
+      }
       if (mounted) Navigator.of(context).pop<Object>(f.id);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -87,6 +110,24 @@ class _OpponentScreenState extends State<OpponentScreen> {
                 _filterButton('Chess.com', _fc, _fl, 'Igual ao Lichess', (f) => setState(() => _fc = f)),
                 const SizedBox(height: 8),
                 _filterButton('Lichess', _fl, _fc, 'Igual ao Chess.com', (f) => setState(() => _fl = f)),
+                const SizedBox(height: 16),
+                const Text('Jogador FIDE (opcional)', style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  onPressed: _pickFide,
+                  icon: const Icon(Icons.badge_outlined),
+                  label: Text(
+                    _fide == null ? 'Vincular jogador FIDE' : '${_fide!.name} · FIDE ${_fide!.id}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (_fide != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('${_fide!.ratingsLine}\nCria a fonte Presencial (transmissões e PGNs de torneios).',
+                        style: const TextStyle(fontSize: 12)),
+                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _busy ? null : _create,
@@ -103,6 +144,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
             padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Text(
               'Antes de criar, o app confere se cada conta existe e mostra o perfil para você confirmar. '
+              'Com o jogador FIDE, entram também a ficha (rating) e as partidas presenciais. '
               'Cada conta vira uma pasta especial (só leitura) com o próprio filtro e as vistas Brancas e Pretas. '
               'O download é em segundo plano e sem limite. Depois dá para adicionar mais contas, trocar um '
               'usuário digitado errado ou remover uma conta.',
