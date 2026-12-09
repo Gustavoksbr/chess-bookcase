@@ -10,6 +10,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../prep/otb.dart';
 import '../widgets/common.dart';
+import '../widgets/account_field.dart';
 import 'fide_screens.dart';
 import '../widgets/form_fields.dart';
 
@@ -29,7 +30,9 @@ class _OpponentScreenState extends State<OpponentScreen> {
   final _lichess = TextEditingController();
   PrepFilter _fc = PrepFilter();
   PrepFilter _fl = PrepFilter();
+  PrepFilter _fo = PrepFilter();
   FidePlayer? _fide;
+  final _verified = <String>{}; // contas escolhidas da lista (já conferidas)
   bool _busy = false;
 
   Future<void> _pickFide() async {
@@ -54,9 +57,10 @@ class _OpponentScreenState extends State<OpponentScreen> {
     setState(() => _busy = true);
     try {
       // confere as contas antes de criar qualquer coisa
-      if (cc.isNotEmpty && !await confirmAccount(context, 'chesscom', cc)) return;
+      bool ok(String site, String u) => _verified.contains('$site:${u.toLowerCase()}');
+      if (cc.isNotEmpty && !ok('chesscom', cc) && !await confirmAccount(context, 'chesscom', cc)) return;
       if (!mounted) return;
-      if (li.isNotEmpty && !await confirmAccount(context, 'lichess', li)) return;
+      if (li.isNotEmpty && !ok('lichess', li) && !await confirmAccount(context, 'lichess', li)) return;
       final f = await createOpponent(widget.parentId, name);
       if (cc.isNotEmpty) await addSource(f, 'chesscom', cc, _fc);
       if (li.isNotEmpty) await addSource(f, 'lichess', li, _fl);
@@ -64,7 +68,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
       if (_fide != null) {
         setFolderFide(f, _fide);
         await LibraryDb.instance.updateFolder(f);
-        otb = await addOtbSource(f, _fide!, PrepFilter());
+        otb = await addOtbSource(f, _fide!, _fo);
       }
       if (cc.isNotEmpty || li.isNotEmpty) PrepDownloads.instance.start(f);
       // presencial: já oferece escolher as transmissões do Lichess
@@ -103,16 +107,22 @@ class _OpponentScreenState extends State<OpponentScreen> {
               children: [
                 LabeledField(label: 'Nome do oponente', controller: _name, hint: 'Ex.: João Silva'),
                 const SizedBox(height: 12),
-                LabeledField(label: 'Usuário no Chess.com (opcional)', controller: _chesscom),
+                AccountField(
+                  site: 'chesscom',
+                  label: 'Usuário no Chess.com (opcional)',
+                  controller: _chesscom,
+                  onVerified: (u) => _verified.add('chesscom:${u.toLowerCase()}'),
+                ),
                 const SizedBox(height: 12),
-                LabeledField(label: 'Usuário no Lichess (opcional)', controller: _lichess),
+                AccountField(
+                  site: 'lichess',
+                  label: 'Usuário no Lichess (opcional)',
+                  controller: _lichess,
+                  onVerified: (u) => _verified.add('lichess:${u.toLowerCase()}'),
+                ),
                 const SizedBox(height: 12),
-                _filterButton('Chess.com', _fc, _fl, 'Igual ao Lichess', (f) => setState(() => _fc = f)),
-                const SizedBox(height: 8),
-                _filterButton('Lichess', _fl, _fc, 'Igual ao Chess.com', (f) => setState(() => _fl = f)),
-                const SizedBox(height: 16),
-                const Text('Jogador FIDE (opcional)', style: TextStyle(fontSize: 13)),
-                const SizedBox(height: 6),
+                const Text('Jogador FIDE (opcional)', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 4),
                 OutlinedButton.icon(
                   onPressed: _pickFide,
                   icon: const Icon(Icons.badge_outlined),
@@ -128,6 +138,16 @@ class _OpponentScreenState extends State<OpponentScreen> {
                     child: Text('${_fide!.ratingsLine}\nCria a fonte Presencial (transmissões e PGNs de torneios).',
                         style: const TextStyle(fontSize: 12)),
                   ),
+                const SizedBox(height: 16),
+                const Text('O que baixar de cada fonte', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 4),
+                _filterButton('Chess.com', _fc, _fl, 'Igual ao Lichess', (f) => setState(() => _fc = f)),
+                const SizedBox(height: 8),
+                _filterButton('Lichess', _fl, _fc, 'Igual ao Chess.com', (f) => setState(() => _fl = f)),
+                if (_fide != null) ...[
+                  const SizedBox(height: 8),
+                  _filterButton('Presencial', _fo, _fl, 'Igual ao Lichess', (f) => setState(() => _fo = f)),
+                ],
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _busy ? null : _create,
