@@ -8,7 +8,9 @@ import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../prep/otb.dart';
 import '../widgets/common.dart';
+import 'fide_screens.dart';
 import '../widgets/form_fields.dart';
 
 /// Cria a pasta de preparação contra um oponente e começa a baixar as partidas
@@ -156,10 +158,17 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
         ),
         ListTile(leading: const Icon(Icons.bolt), title: const Text('Chess.com'), onTap: () => Navigator.pop(ctx, 'chesscom')),
         ListTile(leading: const Icon(Icons.bolt), title: const Text('Lichess'), onTap: () => Navigator.pop(ctx, 'lichess')),
+        ListTile(
+          leading: const Icon(Icons.event_seat_outlined),
+          title: const Text('Presencial (FIDE)'),
+          subtitle: const Text('Transmissões do Lichess e PGNs de torneios'),
+          onTap: () => Navigator.pop(ctx, 'otb'),
+        ),
       ]),
     ),
   );
   if (site == null || !context.mounted) return false;
+  if (site == 'otb') return _addOtb(context, opponent);
   final user = await askText(context, title: 'Usuário no ${siteLabel(site)}', confirm: 'Conferir');
   if (user == null || user.trim().isEmpty || !context.mounted) return false;
   final existing = await sourcesOf(opponent);
@@ -176,6 +185,26 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
       base;
   final s = await addSource(opponent, site, user.trim(), filter);
   PrepDownloads.instance.start(s);
+  return true;
+}
+
+/// Fonte presencial: usa a ficha FIDE do oponente (ou pede para vincular uma).
+Future<bool> _addOtb(BuildContext context, Folder opponent) async {
+  var p = folderFide(opponent);
+  if (p == null) {
+    p = await pickFidePlayer(context, initialQuery: opponent.name);
+    if (p == null || !context.mounted) return false;
+    setFolderFide(opponent, p);
+    await LibraryDb.instance.updateFolder(opponent);
+  }
+  final existing = await sourcesOf(opponent);
+  if (existing.any((s) => SourceInfo.of(s)!.isOtb && SourceInfo.of(s)!.user == '${p!.id}')) {
+    if (context.mounted) toast(context, 'Este oponente já tem a fonte presencial.', important: true);
+    return false;
+  }
+  final s = await addOtbSource(opponent, p!, PrepFilter());
+  if (!context.mounted) return true;
+  if (await manageOtbTours(context, s) && otbTours(s).isNotEmpty) PrepDownloads.instance.start(s);
   return true;
 }
 

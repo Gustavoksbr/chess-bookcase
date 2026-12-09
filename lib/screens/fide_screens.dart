@@ -1,0 +1,524 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../db/library_db.dart';
+import '../db/models.dart';
+import '../prep/opponents.dart';
+import '../prep/otb.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// Busca um jogador na base FIDE (por nome ou ID) e devolve o escolhido.
+Future<FidePlayer?> pickFidePlayer(BuildContext context, {String initialQuery = ''}) =>
+    Navigator.of(context).push<FidePlayer>(MaterialPageRoute(builder: (_) => _FideSearchScreen(initialQuery)));
+
+class _FideSearchScreen extends StatefulWidget {
+  const _FideSearchScreen(this.initial);
+  final String initial;
+
+  @override
+  State<_FideSearchScreen> createState() => _FideSearchScreenState();
+}
+
+class _FideSearchScreenState extends State<_FideSearchScreen> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+  Timer? _debounce;
+  List<FidePlayer> _results = [];
+  bool _loading = false;
+  String _error = '';
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial.trim().length >= 3) _search();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), _search);
+  }
+
+  Future<void> _search() async {
+    final q = _ctrl.text.trim();
+    if (q.length < 3) return;
+    final seq = ++_seq;
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    try {
+      final r = await searchFide(q);
+      if (!mounted || seq != _seq) return;
+      setState(() => _results = r);
+    } catch (e) {
+      if (!mounted || seq != _seq) return;
+      setState(() => _error = 'Não deu para buscar (sem conexão?).');
+    } finally {
+      if (mounted && seq == _seq) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jogador FIDE')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            controller: _ctrl,
+            autofocus: widget.initial.isEmpty,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'Nome ou ID FIDE',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : null,
+            ),
+            onChanged: _onChanged,
+            onSubmitted: (_) => _search(),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text('Base de jogadores da FIDE (via Lichess). Dica: "Sobrenome Nome" acha mais fácil.',
+              style: TextStyle(fontSize: 12)),
+        ),
+        if (_error.isNotEmpty)
+          Padding(padding: const EdgeInsets.all(16), child: Text(_error, style: const TextStyle(color: AppColors.loss))),
+        Expanded(
+          child: ListView(children: [
+            for (final p in _results)
+              ListTile(
+                title: Text(p.name, style: const TextStyle(color: AppColors.textStrong)),
+                subtitle: Text('${p.subtitle}\n${p.ratingsLine}'),
+                isThreeLine: true,
+                onTap: () => Navigator.pop(context, p),
+              ),
+            if (!_loading && _results.isEmpty && _ctrl.text.trim().length >= 3 && _error.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Ninguém encontrado. Jogadores sem rating FIDE não estão nessa base.',
+                    textAlign: TextAlign.center),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+Future<void> _open(BuildContext context, String url) async {
+  final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) toast(context, 'Não consegui abrir o navegador.', important: true);
+}
+
+/// Ficha FIDE no topo da pasta do oponente, com atalhos para achar mais partidas.
+class FideCard extends StatefulWidget {
+  const FideCard({super.key, required this.folder, required this.onChanged});
+  final Folder folder;
+  final VoidCallback onChanged;
+
+  @override
+  State<FideCard> createState() => _FideCardState();
+}
+
+class _FideCardState extends State<FideCard> {
+  List<(int, int, int)> _history = [];
+  String _historyKind = '';
+  int? _loadedFor;
+
+  FidePlayer? get _p => folderFide(widget.folder);
+
+  void _loadHistory() {
+    final p = _p;
+    if (p == null || _loadedFor == p.id) return;
+    _loadedFor = p.id;
+    fideHistory(p.id).then((h) {
+      if (!mounted) return;
+      // o ritmo com mais pontos
+      final best = h.entries.where((e) => e.value.length >= 2).fold<MapEntry<String, List<(int, int, int)>>?>(
+          null, (a, e) => a == null || e.value.length > a.value.length ? e : a);
+      setState(() {
+        _history = best?.value ?? [];
+        _historyKind = switch (best?.key) { 'standard' => 'Clássico', 'rapid' => 'Rápido', 'blitz' => 'Blitz', _ => '' };
+      });
+    }).catchError((Object _) {});
+  }
+
+  Future<void> _link() async {
+    final p = await pickFidePlayer(context, initialQuery: _p?.name ?? widget.folder.name);
+    if (p == null) return;
+    setFolderFide(widget.folder, p);
+    await LibraryDb.instance.updateFolder(widget.folder);
+    _loadedFor = null;
+    widget.onChanged();
+  }
+
+  Future<void> _refresh() async {
+    final p = _p;
+    if (p == null) return;
+    try {
+      final fresh = await getFide(p.id);
+      setFolderFide(widget.folder, fresh);
+      await LibraryDb.instance.updateFolder(widget.folder);
+      _loadedFor = null;
+      widget.onChanged();
+      if (mounted) toast(context, 'Ficha atualizada.', important: true);
+    } catch (_) {
+      if (mounted) toast(context, 'Sem conexão para atualizar a ficha.', important: true);
+    }
+  }
+
+  void _shortcuts() {
+    final p = _p;
+    final name = p?.name ?? widget.folder.name;
+    // "Sobrenome, Nome" → "Nome Sobrenome" para a busca
+    final natural = name.contains(',') ? name.split(',').reversed.map((e) => e.trim()).join(' ') : name;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Procurar mais partidas e contas dele', style: TextStyle(fontSize: 16)),
+          ),
+          if (p != null)
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Perfil na FIDE'),
+              subtitle: const Text('Torneios e histórico de rating'),
+              onTap: () => _open(context, 'https://ratings.fide.com/profile/${p.id}'),
+            ),
+          ListTile(
+            leading: const Icon(Icons.emoji_events_outlined),
+            title: const Text('Chess-results'),
+            subtitle: const Text('Busca de jogador: torneios, emparceiramentos e às vezes o PGN'),
+            onTap: () => _open(context, 'https://chess-results.com/SpielerSuche.aspx?lan=10'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.travel_explore),
+            title: const Text('Google: contas online'),
+            subtitle: Text('"$natural" no Chess.com e no Lichess'),
+            onTap: () => _open(
+                context,
+                'https://www.google.com/search?q=${Uri.encodeQueryComponent('"$natural" (chess.com OR lichess.org)')}'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.search),
+            title: const Text('Google: xadrez'),
+            subtitle: Text('"$natural" xadrez'),
+            onTap: () =>
+                _open(context, 'https://www.google.com/search?q=${Uri.encodeQueryComponent('"$natural" xadrez')}'),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _p;
+    if (p != null) _loadHistory();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (p == null)
+          Row(children: [
+            const Expanded(
+              child: Text('Sem ficha FIDE. Vincule para ver o rating e buscar partidas presenciais.',
+                  style: TextStyle(fontSize: 12.5)),
+            ),
+            TextButton.icon(onPressed: _link, icon: const Icon(Icons.badge_outlined, size: 18), label: const Text('Vincular')),
+          ])
+        else ...[
+          Row(children: [
+            const Icon(Icons.badge_outlined, size: 16, color: AppColors.accent),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
+            ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_horiz, size: 20),
+              onSelected: (v) {
+                if (v == 'refresh') _refresh();
+                if (v == 'change') _link();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'refresh', child: Text('Atualizar ficha')),
+                PopupMenuItem(value: 'change', child: Text('Trocar jogador FIDE')),
+              ],
+            ),
+          ]),
+          Text(p.subtitle, style: const TextStyle(fontSize: 12)),
+          Text(p.ratingsLine, style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong)),
+          if (_history.length >= 2) ...[
+            const SizedBox(height: 6),
+            SizedBox(height: 36, child: CustomPaint(size: Size.infinite, painter: _Spark(_history))),
+            Text(
+              '$_historyKind: ${_history.first.$3} (${_history.first.$2.toString().padLeft(2, '0')}/${_history.first.$1})'
+              ' → ${_history.last.$3} (${_history.last.$2.toString().padLeft(2, '0')}/${_history.last.$1})',
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _shortcuts,
+            icon: const Icon(Icons.travel_explore, size: 18),
+            label: const Text('Procurar partidas e contas dele'),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Spark extends CustomPainter {
+  _Spark(this.points);
+  final List<(int, int, int)> points;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final xs = [for (final p in points) p.$1 * 12 + p.$2];
+    final ys = [for (final p in points) p.$3];
+    final x0 = xs.first, x1 = xs.last == xs.first ? xs.first + 1 : xs.last;
+    var y0 = ys.reduce((a, b) => a < b ? a : b), y1 = ys.reduce((a, b) => a > b ? a : b);
+    if (y1 == y0) y1 = y0 + 1;
+    Offset at(int i) => Offset((xs[i] - x0) / (x1 - x0) * size.width,
+        size.height - 2 - (ys[i] - y0) / (y1 - y0) * (size.height - 4));
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < points.length; i++) {
+      // degraus: o rating vale até o próximo registro
+      path.lineTo(at(i).dx, at(i - 1).dy);
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = AppColors.accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6);
+  }
+
+  @override
+  bool shouldRepaint(_Spark old) => old.points != points;
+}
+
+/// Escolhe as transmissões do Lichess que a fonte presencial acompanha.
+Future<bool> manageOtbTours(BuildContext context, Folder source) async {
+  final changed = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute(builder: (_) => _ToursScreen(source)));
+  return changed == true;
+}
+
+class _ToursScreen extends StatefulWidget {
+  const _ToursScreen(this.source);
+  final Folder source;
+
+  @override
+  State<_ToursScreen> createState() => _ToursScreenState();
+}
+
+class _ToursScreenState extends State<_ToursScreen> {
+  late List<BroadcastTour> _tours = otbTours(widget.source);
+  late final _ctrl = TextEditingController(text: _defaultQuery());
+  List<BroadcastTour> _found = [];
+  bool _loading = false;
+  bool _changed = false;
+  String _msg = '';
+
+  String _defaultQuery() {
+    final n = '${folderMeta(widget.source)['name'] ?? ''}';
+    return n.contains(',') ? n.split(',').first.trim() : n;
+  }
+
+  Future<void> _save() async {
+    await setOtbTours(widget.source, _tours);
+    _changed = true;
+    setState(() {});
+  }
+
+  Future<void> _search() async {
+    final q = _ctrl.text.trim();
+    if (q.isEmpty) return;
+    setState(() {
+      _loading = true;
+      _msg = '';
+    });
+    try {
+      final r = await searchBroadcasts(q);
+      if (!mounted) return;
+      setState(() {
+        _found = r;
+        if (r.isEmpty) _msg = 'Nenhuma transmissão encontrada. A busca só cobre transmissões oficiais do Lichess; '
+            'para outras, cole o link.';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _msg = 'Não deu para buscar (sem conexão?).');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _addLink() async {
+    final link = await askText(context,
+        title: 'Link da transmissão no Lichess', hint: 'https://lichess.org/broadcast/…', confirm: 'Adicionar');
+    if (link == null || link.isEmpty || !mounted) return;
+    try {
+      final t = await resolveBroadcastLink(link);
+      if (!mounted) return;
+      if (t == null) {
+        toast(context, 'Esse link não parece ser de uma transmissão do Lichess.', important: true);
+        return;
+      }
+      _add(t);
+    } catch (_) {
+      if (mounted) toast(context, 'Não consegui abrir esse link (sem conexão?).', important: true);
+    }
+  }
+
+  void _add(BroadcastTour t) {
+    if (_tours.any((x) => x.id == t.id)) return;
+    _tours = [..._tours, t];
+    _save();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, _changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Transmissões acompanhadas')),
+        body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+                'Torneios presenciais transmitidos no Lichess. Ao atualizar, o app baixa cada um e guarda só '
+                'as partidas dele (pelo ID FIDE; sem ID, pelo nome).',
+                style: TextStyle(fontSize: 12.5)),
+          ),
+          const SectionHeader('Acompanhando'),
+          if (_tours.isEmpty)
+            const Padding(padding: EdgeInsets.all(16), child: Text('Nenhuma ainda.')),
+          for (final t in _tours)
+            ListTile(
+              leading: const Icon(Icons.cell_tower),
+              title: Text(t.name),
+              trailing: IconButton(
+                tooltip: 'Parar de acompanhar',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _tours = _tours.where((x) => x.id != t.id).toList();
+                  _save();
+                },
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: OutlinedButton.icon(
+              onPressed: _addLink,
+              icon: const Icon(Icons.link),
+              label: const Text('Colar link de uma transmissão'),
+            ),
+          ),
+          const SectionHeader('Procurar nas transmissões oficiais'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: _ctrl,
+              decoration: InputDecoration(
+                hintText: 'Nome do jogador ou do torneio',
+                suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _search),
+              ),
+              onSubmitted: (_) => _search(),
+            ),
+          ),
+          if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+          if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(_msg)),
+          for (final t in _found)
+            ListTile(
+              title: Text(t.name),
+              subtitle: t.date == null ? null : Text('${t.date!.day}/${t.date!.month}/${t.date!.year}'),
+              trailing: _tours.any((x) => x.id == t.id)
+                  ? const Icon(Icons.check, color: AppColors.good)
+                  : IconButton(icon: const Icon(Icons.add), onPressed: () => _add(t)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Importa PGN (arquivo ou colado) para a fonte presencial.
+Future<bool> importOtbFlow(BuildContext context, Folder source) async {
+  final how = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text('Importar partidas presenciais', style: TextStyle(fontSize: 16)),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text('Entram só as partidas em que ele aparece (pelo ID FIDE ou pelo nome).',
+              style: TextStyle(fontSize: 12)),
+        ),
+        ListTile(
+            leading: const Icon(Icons.upload_file),
+            title: const Text('Arquivo .pgn'),
+            onTap: () => Navigator.pop(ctx, 'file')),
+        ListTile(
+            leading: const Icon(Icons.content_paste),
+            title: const Text('Colar PGN'),
+            onTap: () => Navigator.pop(ctx, 'paste')),
+      ]),
+    ),
+  );
+  if (how == null || !context.mounted) return false;
+  String? text;
+  if (how == 'file') {
+    final file = await FilePicker.pickFile(type: FileType.any);
+    if (file == null) return false;
+    text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
+  } else {
+    text = await askText(context, title: 'Cole o PGN', maxLines: 10, confirm: 'Importar');
+  }
+  if (text == null || text.trim().isEmpty || !context.mounted) return false;
+  final pgn = text;
+  final r = await withLoading(context, 'Importando…', () => importOtbPgn(source, pgn));
+  if (r == null || !context.mounted) return false;
+  final (added, dup, notHim) = r;
+  toast(
+      context,
+      '$added nova(s)'
+      '${dup > 0 ? ', $dup já estavam aqui' : ''}'
+      '${notHim > 0 ? ', $notHim sem ele (ignoradas)' : ''}.',
+      important: true);
+  return added > 0;
+}

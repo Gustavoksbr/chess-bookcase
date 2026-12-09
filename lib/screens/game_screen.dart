@@ -861,8 +861,8 @@ class _GameScreenState extends State<GameScreen> {
             !(compactScreen && _explorerOn);
         final barsH = bars ? 48.0 : 0.0;
         // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
-        final explorerFull =
-            _explorerOn && _treeFolderId == null && (_settings.explorerReplacesMoves || compactScreen);
+        // o explorador divide o espaço com a barra "Lances", que recolhe a lista quando você quiser
+        const explorerFull = false;
         // explorador dividindo espaço com os lances precisa de mais altura
         // espaço mínimo abaixo do tabuleiro no tamanho máximo; o resto quem decide é a
         // alça (arraste para cima para ver mais do explorador, para baixo para o tabuleiro)

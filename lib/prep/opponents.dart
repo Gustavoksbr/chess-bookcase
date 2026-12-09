@@ -12,6 +12,7 @@ import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../online_import.dart' show splitPgnGames;
+import 'otb.dart';
 import 'position_index.dart' show PositionIndexer;
 import 'prep_filter.dart';
 
@@ -28,13 +29,17 @@ const kSubjectHeader = 'BookcaseSubject';
 
 const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
 
-String siteLabel(String site) => site == 'chesscom' ? 'Chess.com' : 'Lichess';
+String siteLabel(String site) => switch (site) {
+      'chesscom' => 'Chess.com',
+      'otb' => 'Presencial',
+      _ => 'Lichess',
+    };
 
 /// Uma fonte de partidas: uma conta no Chess.com ou no Lichess. É uma pasta
 /// especial (kind 'source'), só leitura, dentro da pasta do oponente.
 class SourceInfo {
   SourceInfo(this.site, this.user);
-  final String site; // 'chesscom' | 'lichess'
+  final String site; // 'chesscom' | 'lichess' | 'otb' (presencial; user = ID FIDE)
   final String user;
 
   static SourceInfo? of(Folder f) {
@@ -44,7 +49,71 @@ class SourceInfo {
   }
 
   String get label => siteLabel(site);
-  String get folderName => '$label ($user)';
+  String get folderName => site == 'otb' ? 'Presencial (FIDE $user)' : '$label ($user)';
+  bool get isOtb => site == 'otb';
+}
+
+// ------------------------------------------------------------ presencial
+
+/// Cria a fonte "Presencial" ligada a um jogador FIDE.
+Future<Folder> addOtbSource(Folder opponent, FidePlayer p, PrepFilter filter) async {
+  final s = Folder(parentId: opponent.id, name: SourceInfo('otb', '${p.id}').folderName, kind: 'source', color: 5);
+  setFolderMeta(s, {'site': 'otb', 'user': '${p.id}', 'name': p.name, 'dl_filter': filter.toJson(), 'tours': []});
+  await LibraryDb.instance.insertFolder(s);
+  return s;
+}
+
+/// Transmissões do Lichess acompanhadas por esta fonte.
+List<BroadcastTour> otbTours(Folder source) => [
+      for (final t in (folderMeta(source)['tours'] as List?) ?? const [])
+        if (t is Map) BroadcastTour('${t['id']}', '${t['name'] ?? t['id']}', null)
+    ];
+
+Future<void> setOtbTours(Folder source, List<BroadcastTour> tours) async {
+  final m = folderMeta(source);
+  m['tours'] = [
+    for (final t in tours) {'id': t.id, 'name': t.name}
+  ];
+  setFolderMeta(source, m);
+  await LibraryDb.instance.updateFolder(source);
+}
+
+/// Importa um PGN (arquivo, colado, do organizador) para a fonte presencial.
+/// Entram só as partidas em que o jogador aparece (pelo ID FIDE ou pelo nome).
+/// Devolve (novas, já existiam, sem ele).
+Future<(int, int, int)> importOtbPgn(Folder source, String text) async {
+  final m = folderMeta(source);
+  final id = int.tryParse('${m['user']}') ?? 0;
+  final name = '${m['name'] ?? ''}';
+  final items = <(String, String)>[];
+  var notHim = 0;
+  for (final g in splitPgnGames(text)) {
+    final side = otbSide(g, id, name);
+    if (side.isEmpty) {
+      notHim++;
+    } else {
+      items.add((g, side));
+    }
+  }
+  final parsed = await _parseInIsolate(items, '', Openings.instance.raw);
+  final db = LibraryDb.instance;
+  final known = await db.sourceIdsIn(source.id);
+  final ignored = ((m['ignored'] as List?) ?? const []).map((e) => '$e').toSet();
+  final fresh = <GameRecord>[];
+  var dup = 0;
+  for (final (rec, _, _) in parsed) {
+    final k = gameKey(rec);
+    if (known.contains(k) || ignored.contains(k)) {
+      dup++;
+      continue;
+    }
+    known.add(k);
+    rec.folderId = source.id;
+    fresh.add(rec);
+  }
+  await db.insertGames(fresh);
+  if (fresh.isNotEmpty) PositionIndexer.instance.catchUp();
+  return (fresh.length, dup, notHim);
 }
 
 /// Filtro de download da fonte (a cor faz parte dele).
@@ -450,6 +519,8 @@ class PrepDownloads extends ChangeNotifier {
     try {
       if (info.site == 'chesscom') {
         await _chesscom(client, source.id!, info.user, filter, save, tick, checkPause);
+      } else if (info.isOtb) {
+        await _otb(client, source, save, tick, checkPause);
       } else {
         await _lichess(client, source.id!, info.user, filter, save, tick, checkPause);
       }
@@ -504,6 +575,33 @@ class PrepDownloads extends ChangeNotifier {
   }
 
   /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
+  /// Presencial: baixa de novo cada transmissão acompanhada (são poucas partidas)
+  /// e fica só com as dele (pelo ID FIDE; sem ID, pelo nome).
+  Future<void> _otb(http.Client c, Folder source, Future<List<_Parsed>> Function(List<(String, String)>) save,
+      void Function(String) tick, void Function() checkPause) async {
+    final m = folderMeta(source);
+    final id = int.tryParse('${m['user']}') ?? 0;
+    final name = '${m['name'] ?? ''}';
+    final tours = otbTours(source);
+    if (tours.isEmpty) {
+      tick('Presencial: nenhuma transmissão escolhida ainda.');
+      return;
+    }
+    var i = 0;
+    for (final t in tours) {
+      checkPause();
+      i++;
+      tick('Presencial: ${t.name} ($i de ${tours.length})…');
+      final text = await broadcastPgn(t.id, c);
+      final items = <(String, String)>[];
+      for (final g in splitPgnGames(text)) {
+        final side = otbSide(g, id, name);
+        if (side.isNotEmpty) items.add((g, side));
+      }
+      await save(items);
+    }
+  }
+
   Future<void> _chesscom(
       http.Client c,
       int folderId,

@@ -9,8 +9,10 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
+import '../prep/prep_filter.dart' show folderMeta;
 import 'add_game_screen.dart';
 import 'opponent_screen.dart';
+import 'fide_screens.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
 
@@ -320,7 +322,8 @@ class _FolderScreenState extends State<FolderScreen> {
     final dl = PrepDownloads.instance;
     final sources = _sources;
     return [
-      const SizedBox(height: 8),
+      FideCard(folder: f, onChanged: _load),
+      const SizedBox(height: 4),
       Text(
         sources.isEmpty
             ? 'Nenhuma conta ainda: adicione uma do Chess.com ou do Lichess.'
@@ -461,7 +464,10 @@ class _FolderScreenState extends State<FolderScreen> {
             const Icon(Icons.bolt, size: 18, color: AppColors.accent),
             const SizedBox(width: 6),
             Expanded(
-              child: Text('${info.label.toUpperCase()} · ${info.user}',
+              child: Text(
+                  info.isOtb
+                      ? 'PRESENCIAL · ${folderMeta(f)['name'] ?? 'FIDE ${info.user}'}'
+                      : '${info.label.toUpperCase()} · ${info.user}',
                   style: sectionLabelStyle.copyWith(color: AppColors.textStrong)),
             ),
           ]),
@@ -513,18 +519,37 @@ class _FolderScreenState extends State<FolderScreen> {
               listenable: dl,
               builder: (context, _) => _syncButton(f, false, 'Atualizar'),
             ),
-            ListenableBuilder(
-              listenable: dl,
-              builder: (context, _) => OutlinedButton.icon(
-                onPressed: dl.isRunning(f.id!)
-                    ? null
-                    : () async {
-                        if (await changeUserFlow(context, f)) _load();
-                      },
-                icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                label: const Text('Trocar usuário'),
+            if (info.isOtb) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  if (await manageOtbTours(context, f)) {
+                    _load();
+                    if (otbTours(f).isNotEmpty) dl.start(f);
+                  }
+                },
+                icon: const Icon(Icons.cell_tower, size: 18),
+                label: Text('Transmissões (${otbTours(f).length})'),
               ),
-            ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  if (await importOtbFlow(context, f)) _load();
+                },
+                icon: const Icon(Icons.upload_file, size: 18),
+                label: const Text('Importar PGN'),
+              ),
+            ] else
+              ListenableBuilder(
+                listenable: dl,
+                builder: (context, _) => OutlinedButton.icon(
+                  onPressed: dl.isRunning(f.id!)
+                      ? null
+                      : () async {
+                          if (await changeUserFlow(context, f)) _load();
+                        },
+                  icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                  label: const Text('Trocar usuário'),
+                ),
+              ),
             _treeButton(f),
           ]),
         ],

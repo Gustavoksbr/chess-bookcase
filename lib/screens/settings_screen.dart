@@ -188,31 +188,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (v) => s.showMaterial = v,
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.vertical_split_outlined),
-            title: const Text('Barra de avaliação do motor'),
-            subtitle: const Text('Ao lado do tabuleiro, quando o Stockfish está ligado'),
-            value: s.showEvalBar,
-            onChanged: (v) => s.showEvalBar = v,
-          ),
-          SwitchListTile(
             secondary: const Icon(Icons.timer_outlined),
             title: const Text('Relógio das partidas'),
             subtitle: const Text('Tempo restante em cada lance, quando a partida tem (Chess.com, Lichess)'),
             value: s.showClocks,
             onChanged: (v) => s.showClocks = v,
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.menu_book_outlined),
-            title: const Text('Explorador ocupa o lugar dos lances'),
-            subtitle: const Text('Desligado: divide o espaço com a lista de lances'),
-            value: s.explorerReplacesMoves,
-            onChanged: (v) => s.explorerReplacesMoves = v,
-          ),
-          ListTile(
-            leading: const Icon(Icons.height),
-            title: const Text('Tamanho do tabuleiro'),
-            subtitle: const Text('Arraste a alça abaixo do tabuleiro; toque duplo nela volta ao máximo'),
-            trailing: TextButton(onPressed: () => s.boardFraction = 1.0, child: const Text('Máximo')),
           ),
           const SectionHeader('Biblioteca'),
           ListTile(
