@@ -9,6 +9,7 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../prep/opponents.dart';
 import '../prep/otb.dart';
+import '../prep/prep_filter.dart' show folderMeta;
 import '../theme.dart';
 import '../widgets/common.dart';
 
