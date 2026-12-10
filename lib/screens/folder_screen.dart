@@ -9,7 +9,9 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
-import '../prep/prep_filter.dart' show folderMeta;
+import '../prep/prep_filter.dart';
+import '../prep/views.dart';
+import '../widgets/view_chips.dart';
 import 'add_game_screen.dart';
 import 'opponent_screen.dart';
 import 'fide_screens.dart';
@@ -34,7 +36,9 @@ class _FolderScreenState extends State<FolderScreen> {
   List<FolderSummary> _subs = [];
   List<GameRecord> _games = [];
   bool _fabOpen = false;
-  int _whites = 0, _blacks = 0;
+  int _whites = 0, _blacks = 0, _whitesAll = 0, _blacksAll = 0, _totalGames = 0;
+  Folder? _scope; // onde ficam os filtros de ver desta pasta (null = esta pasta não filtra)
+  String? _conflict;
 
   bool get _isSource => _folder?.kind == 'source';
 
@@ -71,12 +75,21 @@ class _FolderScreenState extends State<FolderScreen> {
     final path = await _db.folderPath(widget.folderId);
     var subs = await _db.subfolders(widget.folderId);
     var games = await _db.games(widget.folderId, sort: _sort);
-    var whites = 0, blacks = 0;
+    var whites = 0, blacks = 0, whitesAll = 0, blacksAll = 0;
+    final folders = {for (final x in path) x.id!: x};
+    // filtro de ver (do oponente, ou da própria pasta); a Prep e pastas dentro do oponente não filtram
+    final scope = await viewScope(f);
+    final applies = f.isOpponent || f.kind == 'source' || scope.id == f.id;
+    final view = applies ? (activeFilter(scope)..color = '') : PrepFilter();
+    final all = games;
+    if (!view.isEmpty) games = games.where((g) => view.matches(g, colorOfGame(g, folders))).toList();
+    final conflict = applies ? await viewConflict(f, view) : null;
     if (f.kind == 'source') {
-      final folders = {for (final x in path) x.id!: x};
-      final sides = {for (final g in games) g.id: colorOfGame(g, folders)};
-      whites = sides.values.where((c) => c == 'white').length;
-      blacks = sides.values.where((c) => c == 'black').length;
+      final sides = {for (final g in all) g.id: colorOfGame(g, folders)};
+      whitesAll = sides.values.where((c) => c == 'white').length;
+      blacksAll = sides.values.where((c) => c == 'black').length;
+      whites = games.where((g) => sides[g.id] == 'white').length;
+      blacks = games.where((g) => sides[g.id] == 'black').length;
       if (widget.colorView != null) {
         games = games.where((g) => sides[g.id] == widget.colorView).toList();
         subs = [];
@@ -84,6 +97,11 @@ class _FolderScreenState extends State<FolderScreen> {
     }
     if (!mounted) return;
     setState(() {
+      _scope = applies ? scope : null;
+      _conflict = conflict;
+      _totalGames = all.length;
+      _whitesAll = whitesAll;
+      _blacksAll = blacksAll;
       _whites = whites;
       _blacks = blacks;
       _folder = f;
@@ -154,10 +172,24 @@ class _FolderScreenState extends State<FolderScreen> {
                       _sourceCard(f)
                     else
                       _infoCard(f),
+                    if (_scope != null && (_totalGames > 0 || f.isOpponent || _isSource)) ...[
+                      ViewChips(scope: _scope!, from: f, onChanged: _load),
+                      if (_conflict != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                          child: Text(_conflict!, style: const TextStyle(fontSize: 12, color: AppColors.analysis)),
+                        ),
+                      if (_games.length != _totalGames)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Text('Mostrando ${_games.length} de $_totalGames partidas (filtro de ver; nada foi apagado).',
+                              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                        ),
+                    ],
                     if (_isSource && widget.colorView == null) ...[
                       const SectionHeader('Vistas por cor'),
-                      _viewTile(f, 'white', _whites),
-                      _viewTile(f, 'black', _blacks),
+                      _viewTile(f, 'white', _whites, _whitesAll),
+                      _viewTile(f, 'black', _blacks, _blacksAll),
                     ],
                     if (_subs.isNotEmpty) ...[
                       const SectionHeader('Subpastas'),
@@ -557,7 +589,7 @@ class _FolderScreenState extends State<FolderScreen> {
     );
   }
 
-  Widget _viewTile(Folder f, String color, int count) => InkWell(
+  Widget _viewTile(Folder f, String color, int count, int all) => InkWell(
         onTap: () => _openFolder(f, colorView: color),
         child: Container(
           height: 52,
@@ -570,7 +602,7 @@ class _FolderScreenState extends State<FolderScreen> {
               child: Text(color == 'white' ? 'Brancas' : 'Pretas',
                   style: const TextStyle(fontSize: 15, color: AppColors.textStrong)),
             ),
-            Text('$count', style: const TextStyle(color: AppColors.textMuted)),
+            Text(count == all ? '$count' : '$count de $all', style: const TextStyle(color: AppColors.textMuted)),
             const Icon(Icons.chevron_right, color: AppColors.textMuted),
           ]),
         ),

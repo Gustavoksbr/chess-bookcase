@@ -6,6 +6,7 @@ import '../main.dart';
 import '../prep/filter_sheet.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
+import '../prep/views.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../prep/otb.dart';
@@ -317,9 +318,10 @@ Future<bool> editSourceFilter(BuildContext context, Folder source) async {
 /// Abre um tabuleiro vazio com a árvore da pasta (lances, % e resultados de cada posição).
 /// A árvore é só leitura; o que você joga ali é um rascunho seu.
 Future<void> openTreeOnBoard(BuildContext context, Folder f, String color) async {
-  final filter = folderFilter(f)..color = color;
-  setFolderFilter(f, filter);
-  await LibraryDb.instance.updateFolder(f);
+  final scope = await viewScope(f); // a cor vale para o filtro de ver do oponente
+  final filter = folderFilter(scope)..color = color;
+  setFolderFilter(scope, filter);
+  await LibraryDb.instance.updateFolder(scope);
   AppSettings.instance.treeFolderId = f.id;
   if (!context.mounted) return;
   HomeShell.openDraft(context, '', mode: 'tree:${f.id}');

@@ -12,7 +12,8 @@ import '../library_actions.dart' show sharePgnText;
 import '../main.dart';
 import '../prep/opening_tree.dart';
 import '../prep/position_index.dart';
-import '../prep/filter_sheet.dart';
+import '../prep/views.dart';
+import 'view_chips.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
 import '../settings.dart';
@@ -54,6 +55,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   String _treeFolderName = '';
   bool _treeLoading = false;
   Folder? _treeFolder;
+  Folder? _treeScope; // onde ficam os filtros de ver (oponente ou a própria pasta)
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = false;
@@ -165,10 +167,13 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       if (mounted) setState(() => _treeLoading = false);
       return;
     }
-    final filter = folderFilter(folder);
+    // filtro de ver: fica no oponente (ou na própria pasta)
+    final scope = await viewScope(folder);
+    final filter = activeFilter(scope);
     final games =
-        (await db.gamesDeep(id)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
+        (await treeGames(folder, folders)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
     _treeFolder = folder;
+    _treeScope = scope;
     final stamp = games.fold<int>(0, (m, g) => g.updatedAt > m ? g.updatedAt : m);
     final key = '$id|${jsonEncode(filter.toJson())}|${games.length}|$stamp';
     var tree = _treeCache[key];
@@ -192,7 +197,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   /// Altera o filtro salvo na pasta e remonta a árvore.
   Future<void> _saveTreeFilter(void Function(PrepFilter) change) async {
-    final folder = _treeFolder;
+    final folder = _treeScope;
     if (folder == null) return;
     final f = folderFilter(folder);
     change(f);
@@ -460,30 +465,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             ButtonSegment(value: 'white', label: Text('Br', style: TextStyle(fontSize: 11))),
             ButtonSegment(value: 'black', label: Text('Pr', style: TextStyle(fontSize: 11))),
           ],
-          selected: {_treeFolder == null ? '' : folderFilter(_treeFolder!).color},
+          selected: {_treeScope == null ? '' : folderFilter(_treeScope!).color},
           onSelectionChanged: (v) => _saveTreeFilter((f) => f.color = v.first),
-        ),
-        IconButton(
-          tooltip: 'Filtro da pasta',
-          visualDensity: VisualDensity.compact,
-          onPressed: _treeFolder == null
-              ? null
-              : () async {
-                  final nf = await editPrepFilter(context, folderFilter(_treeFolder!));
-                  if (nf != null) _saveTreeFilter((f) => f
-                    ..speeds = nf.speeds
-                    ..from = nf.from
-                    ..to = nf.to
-                    ..rated = nf.rated
-                    ..minOppElo = nf.minOppElo
-                    ..maxOppElo = nf.maxOppElo);
-                },
-          icon: Badge(
-            isLabelVisible: _treeFolder != null && !folderFilter(_treeFolder!).isEmpty,
-            smallSize: 8,
-            backgroundColor: AppColors.accent,
-            child: const Icon(Icons.filter_list, size: 20),
-          ),
         ),
         IconButton(
           tooltip: 'Baixar PGN da árvore',
@@ -493,6 +476,25 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         ),
       ]),
     );
+    final headerWithViews = _treeScope == null || _treeFolder == null
+        ? header
+        : Column(mainAxisSize: MainAxisSize.min, children: [
+            header,
+            Container(
+              color: AppColors.surface,
+              child: ViewChips(
+                scope: _treeScope!,
+                from: _treeFolder!,
+                onChanged: () {
+                  setState(() {
+                    _tree = null;
+                    _lastHit = null;
+                  });
+                  _loadTree();
+                },
+              ),
+            ),
+          ]);
     final posKey = OpeningTree.key(widget.position);
     final hit = tree?.peek(posKey);
     if (tree != null && hit == null) {
@@ -504,7 +506,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     final shown = tree == null ? null : hit ?? _lastHit;
     if (tree == null || shown == null) {
       return ListView(children: [
-        header,
+        headerWithViews,
         const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
         if (_treeProgress.isNotEmpty)
           Padding(
@@ -519,7 +521,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     final total = moves.fold<int>(0, (n, m) => n + m.count);
     // tudo rolável (cabe até em telas pequenas)
     return ListView(padding: EdgeInsets.zero, children: [
-      header,
+      headerWithViews,
           if (moves.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
