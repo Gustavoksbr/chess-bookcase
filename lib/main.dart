@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'chess/openings.dart';
 import 'db/library_db.dart';
 import 'prep/opponents.dart' show migrateOldOpponents;
+import 'prep/download_service.dart' show DownloadService;
 import 'prep/position_index.dart' show PositionIndexer;
 import 'screens/board_workspace.dart';
 import 'screens/game_screen.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   await LibraryDb.instance.backfillIds();
   await migrateOldOpponents();
   PositionIndexer.instance.catchUp(); // índice da árvore, em segundo plano
+  DownloadService.instance.init(); // downloads com notificação, continuam com o app fechado
   runApp(const ChessBookcaseApp());
 }
 

@@ -18,7 +18,11 @@ class LibraryDb {
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
       version: 5,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        // o app e o serviço de download podem usar o banco ao mesmo tempo: espera em vez de falhar
+        await db.rawQuery('PRAGMA busy_timeout = 5000');
+      },
       onUpgrade: (db, from, to) async {
         if (from < 2) await _createBoards(db);
         if (from < 3) {

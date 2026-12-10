@@ -62,6 +62,37 @@ m = re.sub(r'android:label="[^"]*"', 'android:label="Chess Bookcase"', m, count=
 if "android.permission.INTERNET" not in m:
     # necessário para importar do Chess.com/Lichess e baixar a rede do Stockfish
     m = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
+for perm in [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WAKE_LOCK",
+]:
+    # download em segundo plano, com notificação
+    if perm not in m:
+        m = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="%s"/>' % perm, m, count=1)
+if "flutter_foreground_task.service.ForegroundService" not in m:
+    service = (
+        '\n        <service\n'
+        '            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"\n'
+        '            android:foregroundServiceType="dataSync"\n'
+        '            android:exported="false" />\n'
+        '        <meta-data\n'
+        '            android:name="chessbookcase.NOTIFICATION_ICON"\n'
+        '            android:resource="@drawable/ic_stat_rook" />\n'
+    )
+    m = m.replace("</application>", service + "    </application>", 1)
 manifest.write_text(m)
+
+# ícones (logo torre-estante), gerados por tool/make_icons.py
+res_src = root / "android-res"
+res_dst = root / "android" / "app" / "src" / "main" / "res"
+if res_src.exists():
+    import shutil
+    for f in res_src.rglob("*"):
+        if f.is_file():
+            dst = res_dst / f.relative_to(res_src)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, dst)
 
 print("Projeto Android ajustado.")

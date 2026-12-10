@@ -335,6 +335,13 @@ Future<void> migrateOldOpponents() async {
 
 /// Estado do download de uma pasta (oponente ou fonte).
 class DownloadState {
+  DownloadState([this.label = '']);
+
+  /// Nome do oponente (ou da fonte), para a notificação.
+  String label;
+
+  /// Pasta que começou o download (o oponente ou a fonte), para retomar.
+  int rootId = 0;
   bool running = true;
   bool pauseRequested = false;
   bool paused = false;
@@ -343,6 +350,37 @@ class DownloadState {
   int unidentified = 0;
   String message = 'Começando…';
   final errors = <String>[];
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'rootId': rootId,
+        'running': running,
+        'pauseRequested': pauseRequested,
+        'paused': paused,
+        'added': added,
+        'skipped': skipped,
+        'unidentified': unidentified,
+        'message': message,
+        'errors': errors,
+      };
+
+  factory DownloadState.fromJson(Map<String, dynamic> j) => DownloadState('${j['label'] ?? ''}')
+    ..rootId = (j['rootId'] as num?)?.toInt() ?? 0
+    ..running = j['running'] == true
+    ..pauseRequested = j['pauseRequested'] == true
+    ..paused = j['paused'] == true
+    ..added = (j['added'] as num?)?.toInt() ?? 0
+    ..skipped = (j['skipped'] as num?)?.toInt() ?? 0
+    ..unidentified = (j['unidentified'] as num?)?.toInt() ?? 0
+    ..message = '${j['message'] ?? ''}'
+    ..errors.addAll(((j['errors'] as List?) ?? const []).map((e) => '$e'));
+}
+
+/// Ponte do app para o serviço de download (implementada em download_service.dart).
+abstract class DownloadRemote {
+  /// Garante o serviço rodando e manda baixar; false se não deu para usar o serviço.
+  Future<bool> start(int folderId);
+  void send(Map<String, dynamic> msg);
 }
 
 class _Paused implements Exception {
@@ -406,7 +444,32 @@ class PrepDownloads extends ChangeNotifier {
   bool isPaused(int folderId) => _states[folderId]?.paused ?? false;
 
   /// Pausa depois do lote atual; o progresso fica salvo e "Continuar" retoma dali.
+  /// Quem executa os downloads de verdade. No app, ele manda para o serviço em segundo
+  /// plano (com notificação); no serviço, [remote] fica nulo e o trabalho roda aqui.
+  DownloadRemote? remote;
+
+  /// Estados vindos do serviço (o app só mostra).
+  void applyRemote(Map<String, dynamic> states) {
+    _states
+      ..clear()
+      ..addAll({
+        for (final e in states.entries)
+          if (int.tryParse(e.key) != null && e.value is Map)
+            int.parse(e.key): DownloadState.fromJson(Map<String, dynamic>.from(e.value as Map))
+      });
+    notifyListeners();
+  }
+
+  /// Todos os estados, para mandar ao app (chave = id da pasta).
+  Map<String, dynamic> snapshot() => {for (final e in _states.entries) '${e.key}': e.value.toJson()};
+
+  Iterable<DownloadState> get allStates => _states.values.toSet();
+
   void pause(int folderId) {
+    if (remote != null) {
+      remote!.send({'cmd': 'pause', 'id': folderId});
+      return;
+    }
     final st = _states[folderId];
     if (st == null || !st.running) return;
     st.pauseRequested = true;
@@ -417,7 +480,23 @@ class PrepDownloads extends ChangeNotifier {
   /// [f] é o oponente (atualiza todas as fontes dele) ou uma fonte só.
   void start(Folder f) {
     if (isRunning(f.id!)) return;
-    final st = DownloadState();
+    final rem = remote;
+    if (rem != null) {
+      // mostra "Começando…" já, e o serviço assume
+      _states[f.id!] = DownloadState(f.name);
+      notifyListeners();
+      rem.start(f.id!).then((ok) {
+        if (!ok) {
+          // sem serviço (ex.: o Android recusou): baixa aqui mesmo, com o app aberto
+          remote = null;
+          _states.remove(f.id!);
+          start(f);
+          remote = rem;
+        }
+      });
+      return;
+    }
+    final st = DownloadState(f.name)..rootId = f.id!;
     _states[f.id!] = st;
     notifyListeners();
     (() async {
@@ -426,7 +505,11 @@ class PrepDownloads extends ChangeNotifier {
         st.message = 'Nenhuma conta: adicione uma do Chess.com ou do Lichess.';
         return;
       }
-      if (f.kind == 'source' && f.parentId != null) _states[f.parentId!] = st;
+      if (f.kind == 'source' && f.parentId != null) {
+        _states[f.parentId!] = st;
+        final parent = await LibraryDb.instance.folder(f.parentId!);
+        if (parent != null) st.label = parent.name;
+      }
       for (final s in sources) {
         _states[s.id!] = st;
       }
