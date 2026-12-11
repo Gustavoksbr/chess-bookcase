@@ -13,6 +13,7 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../online_import.dart' show splitPgnGames;
 import 'otb.dart';
+import 'otb_search.dart';
 import 'position_index.dart' show PositionIndexer;
 import 'prep_filter.dart';
 
@@ -62,6 +63,12 @@ Future<Folder> addOtbSource(Folder opponent, FidePlayer p, PrepFilter filter) as
   await LibraryDb.instance.insertFolder(s);
   return s;
 }
+
+/// Torneios achados pela busca automática (Lichess e chess-results).
+List<FoundTour> otbFound(Folder source) => [
+      for (final f in (folderMeta(source)['found'] as List?) ?? const [])
+        if (f is Map) FoundTour.fromJson(f)
+    ];
 
 /// Transmissões do Lichess acompanhadas por esta fonte.
 List<BroadcastTour> otbTours(Folder source) => [
@@ -696,28 +703,112 @@ class PrepDownloads extends ChangeNotifier {
   /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
   /// Presencial: baixa de novo cada transmissão acompanhada (são poucas partidas)
   /// e fica só com as dele (pelo ID FIDE; sem ID, pelo nome).
+  /// Presencial: procura sozinho (Lichess e chess-results) e baixa também as
+  /// transmissões escolhidas à mão. Guarda só as partidas dele (ID FIDE; sem ID, nome).
   Future<void> _otb(http.Client c, Folder source, Future<List<_Parsed>> Function(List<(String, String)>) save,
       void Function(String) tick, void Function() checkPause) async {
-    final m = folderMeta(source);
-    final id = int.tryParse('${m['user']}') ?? 0;
-    final name = '${m['name'] ?? ''}';
-    final tours = otbTours(source);
-    if (tours.isEmpty) {
-      tick('Presencial: nenhuma transmissão escolhida ainda.');
-      return;
+    final db = LibraryDb.instance;
+    final m0 = folderMeta(source);
+    final id = int.tryParse('${m0['user']}') ?? 0;
+    final name = '${m0['name'] ?? ''}';
+    final pc = PoliteClient(c);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // torneios já vistos: os antigos não são baixados de novo; os vistos há menos de
+    // 30 dias são revistos (podem estar em andamento)
+    final seen = Map<String, int>.from(((m0['auto_seen'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', (v as num).toInt())));
+    final found = <String, FoundTour>{
+      for (final f in (m0['found'] as List?) ?? const [])
+        if (f is Map) '${f['key']}': FoundTour.fromJson(f)
+    };
+    final errors = <String, String>{};
+    bool fresh(String key) => !seen.containsKey(key) || now - seen[key]! < const Duration(days: 30).inMilliseconds;
+
+    Future<void> persist() async {
+      final f = await db.folder(source.id!);
+      if (f == null) return;
+      final m = folderMeta(f);
+      m['auto_seen'] = seen;
+      m['found'] = [for (final t in found.values) t.toJson()];
+      m['auto_errors'] = errors;
+      m['auto_at'] = DateTime.now().millisecondsSinceEpoch;
+      setFolderMeta(f, m);
+      await db.updateFolder(f);
     }
-    var i = 0;
-    for (final t in tours) {
-      checkPause();
-      i++;
-      tick('Presencial: ${t.name} ($i de ${tours.length})…');
-      final text = await broadcastPgn(t.id, c);
+
+    Future<int> take(String text) async {
       final items = <(String, String)>[];
       for (final g in splitPgnGames(text)) {
         final side = otbSide(g, id, name);
         if (side.isNotEmpty) items.add((g, side));
       }
       await save(items);
+      return items.length;
+    }
+
+    // 1) Lichess: transmissões em que ele jogou
+    final done = <String>{};
+    if (id > 0) {
+      try {
+        tick('Presencial: procurando no Lichess…');
+        final tours = await lichessFideTours(pc, id);
+        var i = 0;
+        for (final t in tours) {
+          checkPause();
+          i++;
+          final old = found[t.key];
+          found[t.key] = t
+            ..games = old?.games ?? 0
+            ..pgn = true;
+          if (!fresh(t.key)) continue;
+          tick('Presencial · Lichess: ${t.name} ($i de ${tours.length})…');
+          t.games = await take(await broadcastPgn(t.key.substring(3), c));
+          seen.putIfAbsent(t.key, () => now);
+          done.add(t.key);
+          await persist();
+        }
+      } on Exception catch (e) {
+        if (e is _Paused) rethrow;
+        errors['lichess'] = _msg(e);
+      }
+    }
+    checkPause();
+
+    // 2) chess-results: torneios dele e os PGNs que existirem
+    if (id > 0) {
+      try {
+        tick('Presencial: procurando no chess-results…');
+        final tours = await chessResultsTours(pc, id);
+        var i = 0;
+        for (final (t, card) in tours.take(80)) {
+          checkPause();
+          i++;
+          final old = found[t.key];
+          found[t.key] = t
+            ..games = old?.games ?? 0
+            ..pgn = old?.pgn ?? false;
+          if (!fresh(t.key)) continue;
+          tick('Presencial · chess-results: ${t.name} ($i de ${tours.length})…');
+          final pgns = await chessResultsPgns(pc, card);
+          t.pgn = pgns.isNotEmpty;
+          t.games = pgns.isEmpty ? 0 : await take(pgns.join('\n\n'));
+          seen.putIfAbsent(t.key, () => now);
+          await persist();
+        }
+      } on Exception catch (e) {
+        if (e is _Paused) rethrow;
+        errors['chess-results'] = _msg(e);
+      }
+    }
+    await persist();
+
+    // 3) transmissões escolhidas à mão (as que a busca não trouxe)
+    final manual = otbTours(source).where((t) => !done.contains('li:${t.id}')).toList();
+    var i = 0;
+    for (final t in manual) {
+      checkPause();
+      i++;
+      tick('Presencial: ${t.name} ($i de ${manual.length})…');
+      await take(await broadcastPgn(t.id, c));
     }
   }
 

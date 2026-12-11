@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../chess/game_link.dart';
 import '../chess/move_tree.dart';
 import '../chess/openings.dart';
 import '../chess/pgn_io.dart';
@@ -683,6 +684,9 @@ class _GameScreenState extends State<GameScreen> {
     switch (action) {
       case 'flip':
         setState(() => _orientation = _orientation.opposite);
+      case 'web':
+        final link = rec == null ? null : gameLink(rec);
+        if (link != null) await openGameLink(context, link);
       case 'info':
         if (rec == null) return;
         if (_dirty) await _saveNow();
@@ -1100,6 +1104,8 @@ class _GameScreenState extends State<GameScreen> {
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
             const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
             if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
+            if (rec != null && gameLink(rec) != null)
+              PopupMenuItem(value: 'web', child: Text(gameLinkLabel(gameLink(rec)!))),
             if (rec != null && _readOnly)
               const PopupMenuItem(value: 'copyto', child: Text('Copiar para outra pasta'))
             else if (rec != null)

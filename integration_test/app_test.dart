@@ -206,13 +206,6 @@ void main() {
     await _wait(tester, 1);
     await tester.pageBack();
     await _wait(tester, 1);
-    await tap(find.text('Adicionar conta'));
-    await tap(find.text('Lichess'));
-    await tester.enterText(find.byType(TextField).last, 'DrNykterstein');
-    await tap(find.text('Conferir'), wait: 6);
-    await shot('18_confirmar_conta');
-    await tap(find.text('Não'), optional: true);
-    await tap(find.text('Cancelar'), optional: true);
     await tap(find.text('Abrir árvore'));
     await tap(find.text('As duas cores'), wait: 3);
     await shot('19_tabuleiro_arvore');

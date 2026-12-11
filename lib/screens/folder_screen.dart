@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
@@ -10,6 +11,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
+import '../prep/otb_search.dart' show FoundTour;
 import '../prep/views.dart';
 import '../widgets/view_chips.dart';
 import 'add_game_screen.dart';
@@ -496,11 +498,19 @@ class _FolderScreenState extends State<FolderScreen> {
             const Icon(Icons.bolt, size: 18, color: AppColors.accent),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(
+              child: GestureDetector(
+                onTap: () {
+                  // toque copia o usuário (ou o ID FIDE, no presencial)
+                  Clipboard.setData(ClipboardData(text: info.user));
+                  toast(context, info.isOtb ? 'ID FIDE ${info.user} copiado.' : 'Usuário ${info.user} copiado.',
+                      important: true);
+                },
+                child: Text(
                   info.isOtb
                       ? 'PRESENCIAL · ${folderMeta(f)['name'] ?? 'FIDE ${info.user}'}'
                       : '${info.label.toUpperCase()} · ${info.user}',
                   style: sectionLabelStyle.copyWith(color: AppColors.textStrong)),
+              ),
             ),
           ]),
           const SizedBox(height: 4),
@@ -523,12 +533,7 @@ class _FolderScreenState extends State<FolderScreen> {
               ]),
             ),
           ),
-          if (info.isOtb && otbTours(f).isEmpty && _totalGames == 0)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('Sem partidas ainda: escolha Transmissões do Lichess ou importe um PGN de torneio.',
-                  style: TextStyle(fontSize: 12, color: AppColors.analysis)),
-            ),
+          if (info.isOtb) _otbSummary(f),
           if (sourceFilterChanged(f))
             const Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
                 style: TextStyle(fontSize: 12, color: AppColors.analysis)),
@@ -566,7 +571,7 @@ class _FolderScreenState extends State<FolderScreen> {
                   }
                 },
                 icon: const Icon(Icons.cell_tower, size: 18),
-                label: Text('Transmissões (${otbTours(f).length})'),
+                label: Text('Torneios (${otbFound(f).length + otbTours(f).length})'),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -592,6 +597,38 @@ class _FolderScreenState extends State<FolderScreen> {
           ]),
         ],
       ),
+    );
+  }
+
+  /// Resumo da busca automática presencial (Lichess e chess-results).
+  Widget _otbSummary(Folder f) {
+    final found = otbFound(f);
+    final m = folderMeta(f);
+    final errs = Map<String, dynamic>.from((m['auto_errors'] as Map?) ?? const {});
+    final li = found.where((t) => t.source == 'lichess').toList();
+    final cr = found.where((t) => t.source == 'chess-results').toList();
+    String games(List<FoundTour> l) => '${l.fold<int>(0, (n, t) => n + t.games)} partidas';
+    final at = m['auto_at'] is num ? DateTime.fromMillisecondsSinceEpoch((m['auto_at'] as num).toInt()) : null;
+    final lines = <String>[
+      if (at == null) 'Busca automática: toque em Atualizar para procurar no Lichess e no chess-results.',
+      if (at != null) ...[
+        errs['lichess'] != null ? 'Lichess: não deu para procurar (${errs['lichess']})' : 'Lichess: ${li.length} torneios transmitidos · ${games(li)}',
+        errs['chess-results'] != null
+            ? 'Chess-results: não deu para procurar (${errs['chess-results']})'
+            : 'Chess-results: ${cr.length} torneios · ${cr.where((t) => t.pgn).length} com PGN · ${games(cr)}',
+        'Última busca: ${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} '
+            '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
+      ],
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2, right: 6),
+          child: Icon(Icons.travel_explore, size: 16, color: AppColors.accent),
+        ),
+        Expanded(child: Text(lines.join('\n'), style: const TextStyle(fontSize: 12))),
+      ]),
     );
   }
 

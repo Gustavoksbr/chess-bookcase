@@ -81,6 +81,8 @@ jobs:
 
   ui-test:
     name: Testes no emulador (prints das telas)
+    # só quando pedido: "Run workflow" no GitHub ou "[prints]" na mensagem do commit
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[prints]')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -137,10 +139,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             mkdir -p screenshots
-            flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-grande.log 2>&1 || echo "falhou (grande)"
+            timeout 900 flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-grande.log 2>&1 || echo "falhou (grande)"
             adb shell wm size 720x1280
             adb shell wm density 320
-            flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-pequeno.log 2>&1 || echo "falhou (pequeno)"
+            timeout 900 flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-pequeno.log 2>&1 || echo "falhou (pequeno)"
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../chess/game_link.dart';
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
@@ -115,6 +117,17 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
               ),
             ]),
           ),
+          if (gameLink(g) case final link?)
+            ListTile(
+              leading: const Icon(Icons.open_in_new, color: AppColors.accent),
+              title: Text(gameLinkLabel(link), style: const TextStyle(color: AppColors.accent)),
+              subtitle: Text('$link', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              onTap: () => openGameLink(context, link),
+              onLongPress: () {
+                Clipboard.setData(ClipboardData(text: '$link'));
+                toast(context, 'Link copiado.', important: true);
+              },
+            ),
           for (final e in headers.entries)
             ListTile(
               dense: true,
@@ -137,6 +150,12 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
         appBar: AppBar(
           title: const Text('Informações da partida'),
           actions: [
+            if (gameLink(g) case final link?)
+              IconButton(
+                tooltip: gameLinkLabel(link),
+                icon: const Icon(Icons.open_in_new),
+                onPressed: () => openGameLink(context, link),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton(onPressed: _done, child: const Text('Concluído')),

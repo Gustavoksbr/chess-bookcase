@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../db/library_db.dart';
@@ -253,9 +254,8 @@ class _FideCardState extends State<FideCard> {
             const Icon(Icons.badge_outlined, size: 16, color: AppColors.accent),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(p.name,
+              child: SelectableText(p.name,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
             ),
             PopupMenuButton<String>(
@@ -270,8 +270,24 @@ class _FideCardState extends State<FideCard> {
               ],
             ),
           ]),
-          Text(p.subtitle, style: const TextStyle(fontSize: 12)),
-          Text(p.ratingsLine, style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong)),
+          Row(children: [
+            Expanded(child: SelectableText(p.subtitle, style: const TextStyle(fontSize: 12))),
+            InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: '${p.id}'));
+                toast(context, 'ID FIDE ${p.id} copiado.', important: true);
+              },
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.copy, size: 14, color: AppColors.accent),
+                  SizedBox(width: 4),
+                  Text('Copiar ID', style: TextStyle(fontSize: 12, color: AppColors.accent)),
+                ]),
+              ),
+            ),
+          ]),
+          SelectableText(p.ratingsLine, style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong)),
           if (_history.length >= 2) ...[
             const SizedBox(height: 6),
             SizedBox(height: 36, child: CustomPaint(size: Size.infinite, painter: _Spark(_history))),
@@ -413,16 +429,31 @@ class _ToursScreenState extends State<_ToursScreen> {
         if (!didPop) Navigator.pop(context, _changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Transmissões acompanhadas')),
+        appBar: AppBar(title: const Text('Torneios')),
         body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-                'Torneios presenciais transmitidos no Lichess. Ao atualizar, o app baixa cada um e guarda só '
-                'as partidas dele (pelo ID FIDE; sem ID, pelo nome).',
+                'Ao atualizar, o app procura sozinho os torneios dele no Lichess (transmissões) e no '
+                'chess-results, e guarda só as partidas dele. Aqui você pode acrescentar transmissões à mão.',
                 style: TextStyle(fontSize: 12.5)),
           ),
-          const SectionHeader('Acompanhando'),
+          if (otbFound(widget.source).isNotEmpty) ...[
+            const SectionHeader('Encontrados automaticamente'),
+            for (final t in otbFound(widget.source))
+              ListTile(
+                dense: true,
+                leading: Icon(t.source == 'lichess' ? Icons.cell_tower : Icons.emoji_events_outlined, size: 20),
+                title: Text(t.name),
+                subtitle: Text(t.source == 'lichess' ? 'Lichess (transmissão)' : 'chess-results'),
+                trailing: Text(
+                  t.games > 0 ? '${t.games} partidas' : (t.source == 'lichess' || t.pgn ? '0 dele' : 'só resultados'),
+                  style: TextStyle(fontSize: 12, color: t.games > 0 ? AppColors.good : AppColors.textMuted),
+                ),
+                onTap: t.url.isEmpty ? null : () => _open(context, t.url),
+              ),
+          ],
+          const SectionHeader('Escolhidas à mão'),
           if (_tours.isEmpty)
             const Padding(padding: EdgeInsets.all(16), child: Text('Nenhuma ainda.')),
           for (final t in _tours)
