@@ -788,9 +788,14 @@ class PrepDownloads extends ChangeNotifier {
             ..pgn = old?.pgn ?? false;
           if (!fresh(t.key)) continue;
           tick('Presencial · chess-results: ${t.name} ($i de ${tours.length})…');
-          final pgns = await chessResultsPgns(pc, card);
-          t.pgn = pgns.isNotEmpty;
-          t.games = pgns.isEmpty ? 0 : await take(pgns.join('\n\n'));
+          final (title, pgns) = await chessResultsCard(pc, card);
+          // a busca mostra o nome do jogador; o nome do torneio vem da ficha
+          if (title != null) {
+            found[t.key] = FoundTour(key: t.key, name: title, source: t.source, url: t.url, games: t.games, pgn: t.pgn);
+          }
+          final ft = found[t.key]!;
+          ft.pgn = pgns.isNotEmpty;
+          ft.games = pgns.isEmpty ? 0 : await take(pgns.join('\n\n'));
           seen.putIfAbsent(t.key, () => now);
           await persist();
         }

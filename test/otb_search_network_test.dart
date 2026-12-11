@@ -39,10 +39,10 @@ void main() {
     expect(tours, isNotEmpty);
     var withPgn = 0, games = 0;
     for (final (t, card) in tours.take(8)) {
-      final pgns = await chessResultsPgns(pc, card, maxGames: 5);
+      final (title, pgns) = await chessResultsCard(pc, card, maxGames: 5);
       final mine = pgns.expand(splitPgnGames).where((g) => otbSide(g, hikaru, 'Nakamura, Hikaru').isNotEmpty).length;
       // ignore: avoid_print
-      print('CHESS-RESULTS: ${t.name}: ${pgns.length} PGNs, $mine partidas dele');
+      print('CHESS-RESULTS: ${title ?? t.name}: ${pgns.length} PGNs, $mine partidas dele');
       if (pgns.isNotEmpty) withPgn++;
       games += mine;
     }

@@ -254,9 +254,12 @@ Future<List<(FoundTour, Uri)>> chessResultsTours(PoliteClient pc, int fideId) as
   return out.values.toList();
 }
 
-/// PGNs que a ficha do jogador num torneio do chess-results oferece.
-Future<List<String>> chessResultsPgns(PoliteClient pc, Uri playerCard, {int maxGames = 15}) async {
+/// Nome do torneio e os PGNs que a ficha do jogador num torneio do chess-results oferece.
+Future<(String?, List<String>)> chessResultsCard(PoliteClient pc, Uri playerCard, {int maxGames = 15}) async {
   final (base, html) = await pc.get(playerCard);
+  // título: "Chess-Results Server Chess-results.com - <torneio>"
+  final title = RegExp(r'<title>(.*?)</title>', caseSensitive: false, dotAll: true).firstMatch(html)?.group(1);
+  final name = title == null ? null : _text(title).replaceFirst(RegExp(r'^.*?chess-results\.com\s*-\s*', caseSensitive: false), '');
   final direct = extractPgn(html);
   final links = _links(base, html)
       .where((l) =>
@@ -273,5 +276,5 @@ Future<List<String>> chessResultsPgns(PoliteClient pc, Uri playerCard, {int maxG
       if (p != null) out.add(p);
     } catch (_) {}
   }
-  return out;
+  return (name == null || name.isEmpty ? null : name, out);
 }
