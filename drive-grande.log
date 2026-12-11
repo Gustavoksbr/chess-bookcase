@@ -1,0 +1,103 @@
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.0 available)
+  flutter_lints 5.0.0 (6.0.0 available)
+  lints 5.1.1 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+6 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Installing build/app/outputs/flutter-apk/app-debug.apk...           8.5s
+W/.chess_bookcase( 4042): Accessing hidden method Landroid/view/accessibility/AccessibilityNodeInfo;->getSourceNodeId()J (unsupported,test-api, reflection, allowed)
+W/.chess_bookcase( 4042): Accessing hidden method Landroid/view/accessibility/AccessibilityRecord;->getSourceNodeId()J (unsupported, reflection, allowed)
+W/.chess_bookcase( 4042): Accessing hidden field Landroid/view/accessibility/AccessibilityNodeInfo;->mChildNodeIds:Landroid/util/LongArray; (unsupported, reflection, allowed)
+W/.chess_bookcase( 4042): Accessing hidden method Landroid/util/LongArray;->get(I)J (unsupported, reflection, allowed)
+D/AccessibilityBridge( 4042): Setting not found: accessibility_display_inversion_enabled, using default: 0
+D/FlutterRenderer( 4042): Width is zero. 0,0
+D/CompatibilityChangeReporter( 4042): Compat change id reported: 237531167; UID 10192; state: DISABLED
+W/OpenGLRenderer( 4042): Unknown dataspace 0
+I/Choreographer( 4042): Skipped 267 frames!  The application may be doing too much work on its main thread.
+D/FlutterRenderer( 4042): Width is zero. 0,0
+D/FlutterJNI( 4042): Sending viewport metrics to the engine.
+W/OpenGLRenderer( 4042): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+I/Gralloc4( 4042): mapper 4.x is not supported
+I/Choreographer( 4042): Skipped 37 frames!  The application may be doing too much work on its main thread.
+D/FlutterJNI( 4042): Sending viewport metrics to the engine.
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:46255/iAMpavEkMeE=/
+VMServiceFlutterDriver: Isolate found with number: 8292954867527647
+VMServiceFlutterDriver: Isolate 8292954867527647 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+D/ProfileInstaller( 4042): Installing profile for com.gustavoksbr.chess_bookcase
+I/flutter ( 4042): 00:00 +0: fluxo principal
+VMServiceFlutterDriver: Connected to Flutter application.
+I/Choreographer( 4042): Skipped 31 frames!  The application may be doing too much work on its main thread.
+I/flutter ( 4042): Tela: 411x890 dp (grande)
+I/Choreographer( 4042): Skipped 49 frames!  The application may be doing too much work on its main thread.
+I/OpenGLRenderer( 4042): Davey! duration=1211ms; Flags=1, FrameTimelineVsyncId=9195, IntendedVsync=73383177648, Vsync=74199844282, InputEventId=0, HandleInputStart=74201720129, AnimationStart=74201724127, PerformTraversalsStart=74201727553, DrawStart=74204437501, FrameDeadline=73399844314, FrameInterval=74201194669, FrameStartTime=16666666, SyncQueued=74205778082, SyncStart=74211557597, IssueDrawCommandsStart=74212295103, SwapBuffers=74391933250, FrameCompleted=74600051274, DequeueBufferDuration=1119368, QueueBufferDuration=391030, GpuCompleted=74600051274, SwapBuffersCompleted=74592209169, DisplayPresentTime=0, CommandSubmissionCompleted=74391933250, 
+D/CompatibilityChangeReporter( 4042): Compat change id reported: 236825255; UID 10192; state: ENABLED
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+W/WindowOnBackDispatcher( 4042): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 4042): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 4042): app_time_stats: avg=2339.60ms min=1816.48ms max=2862.72ms count=2
+D/EGL_emulation( 4042): app_time_stats: avg=269.99ms min=108.67ms max=713.72ms count=5
+D/EGL_emulation( 4042): app_time_stats: avg=134.51ms min=107.90ms max=277.64ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=3578.40ms min=3578.40ms max=3578.40ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=238.74ms min=25.97ms max=956.73ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=119.32ms min=56.46ms max=219.59ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=2602.69ms min=2602.69ms max=2602.69ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=417.65ms min=129.33ms max=990.48ms count=4
+D/EGL_emulation( 4042): app_time_stats: avg=128.31ms min=44.50ms max=498.65ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=117.38ms min=77.65ms max=158.29ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=133.83ms min=108.04ms max=256.34ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=5127.37ms min=5127.37ms max=5127.37ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=193.50ms min=57.27ms max=497.72ms count=7
+D/EGL_emulation( 4042): app_time_stats: avg=126.79ms min=61.41ms max=296.08ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=232.11ms min=101.13ms max=326.80ms count=5
+D/EGL_emulation( 4042): app_time_stats: avg=167.32ms min=80.48ms max=275.65ms count=6
+D/EGL_emulation( 4042): app_time_stats: avg=147.01ms min=98.06ms max=221.72ms count=7
+D/EGL_emulation( 4042): app_time_stats: avg=139.64ms min=95.65ms max=278.29ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=170.50ms min=101.87ms max=386.35ms count=6
+D/EGL_emulation( 4042): app_time_stats: avg=101.85ms min=74.38ms max=144.32ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=117.42ms min=96.68ms max=139.40ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=134.84ms min=108.67ms max=169.44ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=117.59ms min=97.10ms max=132.81ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=206.73ms min=87.01ms max=472.69ms count=5
+D/EGL_emulation( 4042): app_time_stats: avg=12230.74ms min=12230.74ms max=12230.74ms count=1
+I/.chess_bookcase( 4042): NativeAlloc concurrent copying GC freed 6393(368KB) AllocSpace objects, 17(2188KB) LOS objects, 49% free, 3119KB/6239KB, paused 17us,8us total 182.846ms
+D/EGL_emulation( 4042): app_time_stats: avg=522.13ms min=67.19ms max=977.07ms count=2
+D/EGL_emulation( 4042): app_time_stats: avg=102.68ms min=74.23ms max=134.64ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=116.65ms min=81.66ms max=146.63ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=3717.90ms min=3717.90ms max=3717.90ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=441.34ms min=176.69ms max=749.73ms count=3
+D/EGL_emulation( 4042): app_time_stats: avg=113.17ms min=74.39ms max=161.00ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=156.99ms min=64.19ms max=307.07ms count=7
+D/EGL_emulation( 4042): app_time_stats: avg=169.29ms min=94.18ms max=466.52ms count=6
+D/EGL_emulation( 4042): app_time_stats: avg=125.83ms min=91.58ms max=168.36ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=111.25ms min=62.24ms max=133.53ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=118.39ms min=97.13ms max=149.66ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=120.65ms min=105.18ms max=141.97ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=9160.29ms min=9160.29ms max=9160.29ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=361.40ms min=95.30ms max=963.84ms count=5
+D/EGL_emulation( 4042): app_time_stats: avg=128.05ms min=68.07ms max=231.19ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=104.55ms min=52.39ms max=131.71ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=3967.53ms min=3967.53ms max=3967.53ms count=1
+I/.chess_bookcase( 4042): NativeAlloc concurrent copying GC freed 3353(206KB) AllocSpace objects, 14(2848KB) LOS objects, 49% free, 2903KB/5807KB, paused 17us,11us total 125.176ms
+D/EGL_emulation( 4042): app_time_stats: avg=273.51ms min=80.77ms max=513.49ms count=5
+D/EGL_emulation( 4042): app_time_stats: avg=166.83ms min=127.56ms max=208.10ms count=7
+D/EGL_emulation( 4042): app_time_stats: avg=117.79ms min=107.10ms max=125.21ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=153.27ms min=89.34ms max=225.70ms count=7
+D/EGL_emulation( 4042): app_time_stats: avg=141.34ms min=54.08ms max=396.77ms count=9
+D/EGL_emulation( 4042): app_time_stats: avg=5110.53ms min=5110.53ms max=5110.53ms count=1
+I/.chess_bookcase( 4042): Background young concurrent copying GC freed 4690(282KB) AllocSpace objects, 13(2116KB) LOS objects, 32% free, 3945KB/5807KB, paused 5.665ms,1.376ms total 386.646ms
+D/EGL_emulation( 4042): app_time_stats: avg=1556.75ms min=1556.75ms max=1556.75ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=136.12ms min=84.90ms max=271.19ms count=8
+D/EGL_emulation( 4042): app_time_stats: avg=98.40ms min=64.16ms max=148.07ms count=11
+D/EGL_emulation( 4042): app_time_stats: avg=4577.01ms min=4577.01ms max=4577.01ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=226.86ms min=103.67ms max=476.15ms count=6
+D/EGL_emulation( 4042): app_time_stats: avg=111.57ms min=85.71ms max=138.32ms count=10
+D/EGL_emulation( 4042): app_time_stats: avg=2129.53ms min=2129.53ms max=2129.53ms count=1
+D/EGL_emulation( 4042): app_time_stats: avg=340.28ms min=126.38ms max=488.78ms count=3
+D/EGL_emulation( 4042): app_time_stats: avg=187.79ms min=87.25ms max=322.43ms count=6
