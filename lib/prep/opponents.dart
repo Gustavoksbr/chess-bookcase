@@ -342,6 +342,14 @@ class DownloadState {
 
   /// Pasta que começou o download (o oponente ou a fonte), para retomar.
   int rootId = 0;
+
+  /// Progresso do oponente inteiro, quando esta é uma das fontes dele (não vai no JSON).
+  DownloadState? parent;
+
+  String get summary => errors.isEmpty
+      ? 'Concluído: $added nova(s)${skipped > 0 ? ', $skipped já salvas' : ''}'
+          '${unidentified > 0 ? ' · $unidentified sem o jogador identificado' : ''}'
+      : 'Parou com erro ($added salvas). Toque em Atualizar para continuar.';
   bool running = true;
   bool pauseRequested = false;
   bool paused = false;
@@ -463,7 +471,8 @@ class PrepDownloads extends ChangeNotifier {
   /// Todos os estados, para mandar ao app (chave = id da pasta).
   Map<String, dynamic> snapshot() => {for (final e in _states.entries) '${e.key}': e.value.toJson()};
 
-  Iterable<DownloadState> get allStates => _states.values.toSet();
+  /// Um estado por download (o do oponente, não o de cada fonte dele).
+  Iterable<DownloadState> get allStates => _states.entries.where((e) => e.value.rootId == e.key).map((e) => e.value);
 
   void pause(int folderId) {
     if (remote != null) {
@@ -510,26 +519,47 @@ class PrepDownloads extends ChangeNotifier {
         final parent = await LibraryDb.instance.folder(f.parentId!);
         if (parent != null) st.label = parent.name;
       }
+      // cada fonte tem o próprio progresso; o do oponente soma todas
+      final children = <Folder, DownloadState>{};
       for (final s in sources) {
-        _states[s.id!] = st;
+        final c = f.kind == 'source'
+            ? st
+            : (DownloadState(s.name)
+              ..rootId = f.id!
+              ..parent = st
+              ..message = 'Na fila…');
+        children[s] = c;
+        _states[s.id!] = c;
       }
-      for (final s in sources) {
-        await _runSource(s, st);
+      notifyListeners();
+      for (final e in children.entries) {
+        await _runSource(e.key, e.value);
+        if (!identical(e.value, st)) {
+          e.value
+            ..running = false
+            ..message = e.value.summary;
+          notifyListeners();
+        }
       }
-      st.message = st.errors.isEmpty
-          ? 'Concluído: ${st.added} nova(s)${st.skipped > 0 ? ', ${st.skipped} já salvas' : ''}'
-              '${st.unidentified > 0 ? ' · ${st.unidentified} sem o jogador identificado' : ''}'
-          : 'Parou com erro (${st.added} salvas). Toque em Atualizar para continuar.';
+      st.message = st.summary;
     })()
         .catchError((Object e) {
+      final kids = _states.values.where((c) => identical(c.parent, st) && c.running);
       if (e is _Paused) {
-        st.paused = true;
-        st.message = 'Pausado: ${st.added} nova(s) salvas até aqui. Toque em Continuar para seguir de onde parou.';
+        for (final c in [st, ...kids]) {
+          c
+            ..paused = true
+            ..running = false
+            ..message = 'Pausado: ${c.added} nova(s) salvas até aqui. Toque em Continuar para seguir de onde parou.';
+        }
       } else {
         st.errors.add(_msg(e));
         st.message = 'Parou com erro. Toque em Atualizar para continuar.';
       }
     }).whenComplete(() {
+      for (final c in _states.values.where((c) => identical(c.parent, st))) {
+        c.running = false;
+      }
       st.running = false;
       notifyListeners();
       PositionIndexer.instance.catchUp(); // deixa a árvore pronta para abrir rápido
@@ -549,8 +579,10 @@ class PrepDownloads extends ChangeNotifier {
     final userLower = info.user.toLowerCase();
     var lastNotify = DateTime.now();
 
+    final up = st.parent;
     void tick(String msg) {
       st.message = msg;
+      up?.message = msg;
       final now = DateTime.now();
       if (now.difference(lastNotify).inMilliseconds > 300) {
         lastNotify = now;
@@ -559,7 +591,7 @@ class PrepDownloads extends ChangeNotifier {
     }
 
     void checkPause() {
-      if (st.pauseRequested) throw const _Paused();
+      if (st.pauseRequested || (up?.pauseRequested ?? false)) throw const _Paused();
     }
 
     /// Converte (fora da tela), filtra, ignora repetidas e grava tudo numa transação.
@@ -570,6 +602,7 @@ class PrepDownloads extends ChangeNotifier {
       for (final (rec, side, _) in parsed) {
         if (side.isEmpty) {
           st.unidentified++;
+          up?.unidentified++;
           continue;
         }
         if (!filter.matches(rec, side)) continue;
@@ -587,6 +620,7 @@ class PrepDownloads extends ChangeNotifier {
             await db.updateGame(old, touch: false);
           }
           st.skipped++;
+          up?.skipped++;
           continue;
         }
         rec.folderId = source.id;
@@ -595,6 +629,7 @@ class PrepDownloads extends ChangeNotifier {
       }
       await db.insertGames(fresh);
       st.added += fresh.length;
+      up?.added += fresh.length;
       tick('$label: ${st.added} nova(s)…');
       return parsed;
     }
@@ -618,6 +653,7 @@ class PrepDownloads extends ChangeNotifier {
       rethrow;
     } catch (e) {
       st.errors.add('$label: ${_msg(e)}');
+      up?.errors.add('$label: ${_msg(e)}');
     } finally {
       client.close();
     }

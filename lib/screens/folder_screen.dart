@@ -523,6 +523,12 @@ class _FolderScreenState extends State<FolderScreen> {
               ]),
             ),
           ),
+          if (info.isOtb && otbTours(f).isEmpty && _totalGames == 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('Sem partidas ainda: escolha Transmissões do Lichess ou importe um PGN de torneio.',
+                  style: TextStyle(fontSize: 12, color: AppColors.analysis)),
+            ),
           if (sourceFilterChanged(f))
             const Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
                 style: TextStyle(fontSize: 12, color: AppColors.analysis)),

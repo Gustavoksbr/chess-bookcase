@@ -72,9 +72,9 @@ class _OpponentScreenState extends State<OpponentScreen> {
         otb = await addOtbSource(f, _fide!, _fo);
       }
       if (cc.isNotEmpty || li.isNotEmpty) PrepDownloads.instance.start(f);
-      // presencial: já oferece escolher as transmissões do Lichess
-      if (otb != null && mounted && await manageOtbTours(context, otb) && otbTours(otb).isNotEmpty) {
-        PrepDownloads.instance.start(otb);
+      // presencial: as transmissões e os PGNs ficam para depois, no cartão da fonte
+      if (otb != null && mounted) {
+        toast(context, 'Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.', important: true);
       }
       if (mounted) Navigator.of(context).pop<Object>(f.id);
     } finally {
@@ -265,9 +265,10 @@ Future<bool> _addOtb(BuildContext context, Folder opponent) async {
     if (context.mounted) toast(context, 'Este oponente já tem a fonte presencial.', important: true);
     return false;
   }
-  final s = await addOtbSource(opponent, p!, PrepFilter());
-  if (!context.mounted) return true;
-  if (await manageOtbTours(context, s) && otbTours(s).isNotEmpty) PrepDownloads.instance.start(s);
+  await addOtbSource(opponent, p!, PrepFilter());
+  if (context.mounted) {
+    toast(context, 'Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.', important: true);
+  }
   return true;
 }
 
