@@ -78,6 +78,16 @@ class _GameScreenState extends State<GameScreen> {
   bool _explorerOn = false;
   double? _boardFraction;
 
+  /// Tamanho guardado do tabuleiro: um com o explorador aberto, outro fechado.
+  double get _savedFraction => _explorerOn ? _settings.boardFractionExplorer : _settings.boardFraction;
+  set _savedFraction(double v) {
+    if (_explorerOn) {
+      _settings.boardFractionExplorer = v;
+    } else {
+      _settings.boardFraction = v;
+    }
+  }
+
   // salvamento automático (modo Editar)
   Timer? _saveTimer;
   Timer? _boardTimer;
@@ -876,7 +886,7 @@ class _GameScreenState extends State<GameScreen> {
             150.0, math.min(c.maxWidth - evalBar, c.maxHeight - stripH - bottomH - engineH - handleH - barsH - belowBoard));
         const minBoard = 150.0;
         // o usuário escolhe o tamanho arrastando a alça abaixo do tabuleiro
-        final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _settings.boardFraction);
+        final boardSize = minBoard + (maxBoard - minBoard) * (_boardFraction ?? _savedFraction);
         // no tabuleiro de árvore a sua linha continua visível embaixo da árvore
 
         return Column(
@@ -928,15 +938,15 @@ class _GameScreenState extends State<GameScreen> {
       onVerticalDragUpdate: range <= 0
           ? null
           : (d) => setState(() {
-                final f = (_boardFraction ?? _settings.boardFraction) + d.delta.dy / range;
+                final f = (_boardFraction ?? _savedFraction) + d.delta.dy / range;
                 _boardFraction = f.clamp(0.0, 1.0);
               }),
       onVerticalDragEnd: (_) {
-        if (_boardFraction != null) _settings.boardFraction = _boardFraction!;
+        if (_boardFraction != null) _savedFraction = _boardFraction!;
       },
       onDoubleTap: () {
         setState(() => _boardFraction = 1.0);
-        _settings.boardFraction = 1.0;
+        _savedFraction = 1.0;
       },
       child: Container(
         height: height,
@@ -1401,7 +1411,10 @@ class _GameScreenState extends State<GameScreen> {
           btn(Icons.memory, _engineOn ? 'Desligar Stockfish' : 'Ligar Stockfish', _toggleEngine,
               color: _engineOn ? AppColors.accent : null),
           btn(Icons.menu_book_outlined, _explorerOn ? 'Fechar explorador' : 'Explorador (mestres e tablebase)',
-              () => setState(() => _explorerOn = !_explorerOn),
+              () => setState(() {
+                _explorerOn = !_explorerOn;
+                _boardFraction = null; // cada modo tem o próprio tamanho
+              }),
               color: _explorerOn ? AppColors.accent : null),
           btn(Icons.swap_vert, 'Virar tabuleiro', () => _menu('flip')),
           btn(Icons.first_page, 'Início', _current.isRoot ? null : _first),

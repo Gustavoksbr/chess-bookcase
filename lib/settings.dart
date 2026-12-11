@@ -129,6 +129,12 @@ class AppSettings extends ChangeNotifier {
     _prefs.setDouble('board.fraction', v.clamp(0.0, 1.0));
   }
 
+  /// O mesmo, com o explorador aberto (começa menor, para a árvore ter espaço).
+  double get boardFractionExplorer => (_prefs.getDouble('board.fractionExplorer') ?? 0.45).clamp(0.0, 1.0);
+  set boardFractionExplorer(double v) {
+    _prefs.setDouble('board.fractionExplorer', v.clamp(0.0, 1.0));
+  }
+
   // ------------------------------------------------------- árvore (preparação)
   int? get treeFolderId => _prefs.getInt('tree.folder');
   set treeFolderId(int? v) {

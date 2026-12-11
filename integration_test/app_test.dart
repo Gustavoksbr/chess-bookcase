@@ -101,6 +101,17 @@ void main() {
       await binding.takeScreenshot('${prefix}_$name');
     }
 
+    // voltar sem derrubar o teste se não houver botão de voltar na tela
+    Future<void> back() async {
+      final b = find.byType(BackButton);
+      if (b.evaluate().isEmpty) {
+        errors.add('sem botão de voltar');
+        return;
+      }
+      await tester.tap(b.first);
+      await _wait(tester, 1);
+    }
+
     Future<void> tap(Finder f, {double wait = 1, bool optional = false}) async {
       if (f.evaluate().isEmpty) {
         if (optional) return;
@@ -175,7 +186,7 @@ void main() {
     await tap(inBoard(find.byTooltip('Mais opções')));
     await tap(find.text('Montar posição (novo rascunho)'), wait: 2);
     await shot('12c_editor');
-    await tester.pageBack();
+    await back();
     await _wait(tester, 1);
 
     await tap(find.text('Ajustes'));
@@ -184,11 +195,11 @@ void main() {
     await shot('14_motor_config');
 
     // oponente com contas especiais
-    await tester.pageBack();
+    await back();
     await _wait(tester, 1);
     await tap(find.text('Biblioteca'));
     for (var i = 0; i < 3 && find.text('Fulano (teste)').evaluate().isEmpty; i++) {
-      await tester.pageBack();
+      await back();
       await _wait(tester, 1);
     }
     await tap(find.text('Fulano (teste)'));
@@ -202,9 +213,9 @@ void main() {
     await tap(find.text('Biblioteca'));
     await tap(find.text('Pretas'));
     await shot('17_vista_pretas');
-    await tester.pageBack();
+    await back();
     await _wait(tester, 1);
-    await tester.pageBack();
+    await back();
     await _wait(tester, 1);
     await tap(find.text('Abrir árvore'));
     await tap(find.text('As duas cores'), wait: 3);
