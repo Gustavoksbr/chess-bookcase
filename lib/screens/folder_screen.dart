@@ -605,8 +605,9 @@ class _FolderScreenState extends State<FolderScreen> {
     final found = otbFound(f);
     final m = folderMeta(f);
     final errs = Map<String, dynamic>.from((m['auto_errors'] as Map?) ?? const {});
-    final li = found.where((t) => t.source == 'lichess').toList();
-    final cr = found.where((t) => t.source == 'chess-results').toList();
+    final li = found.where((t) => t.source == 'lichess' && !t.isOnline).toList();
+    final cr = found.where((t) => t.source == 'chess-results' && !t.isJunk).toList();
+    final pending = cr.where((t) => t.status.isEmpty).length;
     String games(List<FoundTour> l) => '${l.fold<int>(0, (n, t) => n + t.games)} partidas';
     final at = m['auto_at'] is num ? DateTime.fromMillisecondsSinceEpoch((m['auto_at'] as num).toInt()) : null;
     final lines = <String>[
@@ -615,7 +616,8 @@ class _FolderScreenState extends State<FolderScreen> {
         errs['lichess'] != null ? 'Lichess: não deu para procurar (${errs['lichess']})' : 'Lichess: ${li.length} torneios transmitidos · ${games(li)}',
         errs['chess-results'] != null
             ? 'Chess-results: não deu para procurar (${errs['chess-results']})'
-            : 'Chess-results: ${cr.length} torneios · ${cr.where((t) => t.pgn).length} com PGN · ${games(cr)}',
+            : 'Chess-results: ${cr.length} torneios · ${cr.where((t) => t.games > 0).length} com partidas · ${games(cr)}'
+                '${pending > 0 ? ' · $pending a conferir' : ''}',
         'Última busca: ${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} '
             '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
       ],

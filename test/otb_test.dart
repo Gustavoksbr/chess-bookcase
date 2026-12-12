@@ -37,4 +37,41 @@ void main() {
     expect(gameLinkLabel(gameLink(li)!), 'Ver no Lichess');
     expect(gameLink(GameRecord(site: 'Campo Mourão')), isNull);
   });
+
+  test('chess-results: tabelas aninhadas e linhas da busca de jogador', () {
+    const html = '<table><tr><th>No.</th><th>Name</th><th>ID</th><th>FideID</th><th>Tournament</th><th>End-Date</th></tr>'
+        '<tr><td>1</td><td><a href="tnr111.aspx?lan=1&amp;art=9&amp;snr=4">Nakamura, Hikaru</a></td><td>2016192</td><td>2016192</td>'
+        '<td><a href="tnr111.aspx?lan=1">Open X</a></td><td>2024/05/12</td></tr></table>';
+    final rows = parsePlayerRows(html);
+    expect(rows, hasLength(1));
+    expect(rows.first.tnr, '111');
+    expect(rows.first.snr, '4');
+    expect(rows.first.name, 'Open X');
+    expect(rows.first.date, '2024-05-12');
+    final t = parseTables('<table><tr><td>a<table><tr><td>x</td></tr></table></td><td>b</td></tr></table>');
+    expect(t.first.first.cells, ['a x', 'b']);
+  });
+
+  test('lances numa página, resultados e torneios de teste', () {
+    final mv = findMoveRun('Nakamura (2780) - Carlsen (2830) 1.e4 e5 2.Nf3 Nc6 3.Bb5 1/2-1/2 outra coisa');
+    expect(mv!.$1, '1. e4 e5 2. Nf3 Nc6 3. Bb5');
+    expect(mv.$2, '1/2-1/2');
+    expect(parseRes('½'), (0.5, false));
+    expect(parseRes('+'), (1.0, true));
+    expect(officialResult(1, 'black'), '0-1');
+    expect(junkReason('Torneo de Prueba Arbitros', '2020-01-01'), isNotNull);
+    expect(junkReason('Sharjah Masters', '2023-05-20'), isNull);
+    expect(nameParts('Nakamura, Hikaru'), ('Nakamura', 'Hikaru', 'Hikaru Nakamura'));
+    expect(decodeBytes([0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72]), 'Müller');
+  });
+
+  test('a mesma partida em dois sites conta uma vez', () {
+    const a = '[Event "X"]\n[White "Nakamura, Hikaru"]\n[Black "Carlsen, Magnus"]\n[Date "2024.05.01"]\n\n'
+        '1. e4 { [%clk 1:30:00] } e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 1/2-1/2';
+    const b = '[Event "Open X"]\n[White "GM Nakamura Hikaru"]\n[Black "Carlsen Magnus"]\n\n'
+        '1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 d6 8.c3 O-O 1/2-1/2';
+    expect(crossKey(a), crossKey(b));
+    expect(isOddVariant('[Variant "Chess960"]\n\n1. e4 *'), isTrue);
+    expect(isOnlineGame('[Site "Chess.com"]\n\n1. e4 *'), isTrue);
+  });
 }

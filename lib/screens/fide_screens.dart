@@ -440,17 +440,36 @@ class _ToursScreenState extends State<_ToursScreen> {
           ),
           if (otbFound(widget.source).isNotEmpty) ...[
             const SectionHeader('Encontrados automaticamente'),
-            for (final t in otbFound(widget.source))
-              ListTile(
-                dense: true,
-                leading: Icon(t.source == 'lichess' ? Icons.cell_tower : Icons.emoji_events_outlined, size: 20),
-                title: Text(t.name),
-                subtitle: Text(t.source == 'lichess' ? 'Lichess (transmissão)' : 'chess-results'),
-                trailing: Text(
-                  t.games > 0 ? '${t.games} partidas' : (t.source == 'lichess' || t.pgn ? '0 dele' : 'só resultados'),
-                  style: TextStyle(fontSize: 12, color: t.games > 0 ? AppColors.good : AppColors.textMuted),
+            for (final t in [...otbFound(widget.source)]
+              ..sort((a, b) => (a.isJunk || a.isOnline ? 1 : 0).compareTo(b.isJunk || b.isOnline ? 1 : 0) != 0
+                  ? (a.isJunk || a.isOnline ? 1 : 0).compareTo(b.isJunk || b.isOnline ? 1 : 0)
+                  : b.date.compareTo(a.date)))
+              Opacity(
+                opacity: t.isJunk || t.isOnline ? 0.55 : 1,
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(t.source == 'lichess' ? Icons.cell_tower : Icons.emoji_events_outlined, size: 20),
+                  title: Text(t.name),
+                  subtitle: Text([
+                    t.source == 'lichess' ? 'Lichess' : 'chess-results',
+                    if (t.date.length >= 7) '${t.date.substring(5, 7)}/${t.date.substring(0, 4)}',
+                    if (t.via == 'nome') 'achado pelo nome',
+                    if (t.isJunk) 'ignorado: ${t.status.substring(5)}',
+                    if (t.isOnline) 'ignorado: online',
+                    if (t.status.startsWith('error:')) 'erro: ${t.status.substring(6)}',
+                  ].join(' · ')),
+                  trailing: Text(
+                    t.games > 0
+                        ? '${t.games} partidas'
+                        : t.isJunk || t.isOnline
+                            ? ''
+                            : t.status.isEmpty
+                                ? 'a conferir'
+                                : (t.source == 'lichess' || t.pgn ? '0 dele' : 'só resultados'),
+                    style: TextStyle(fontSize: 12, color: t.games > 0 ? AppColors.good : AppColors.textMuted),
+                  ),
+                  onTap: t.url.isEmpty ? null : () => _open(context, t.url),
                 ),
-                onTap: t.url.isEmpty ? null : () => _open(context, t.url),
               ),
           ],
           const SectionHeader('Escolhidas à mão'),

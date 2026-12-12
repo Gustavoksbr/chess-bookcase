@@ -700,28 +700,35 @@ class PrepDownloads extends ChangeNotifier {
     return utf8.decode(res.bodyBytes, allowMalformed: true);
   }
 
-  /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
-  /// Presencial: baixa de novo cada transmissão acompanhada (são poucas partidas)
-  /// e fica só com as dele (pelo ID FIDE; sem ID, pelo nome).
-  /// Presencial: procura sozinho (Lichess e chess-results) e baixa também as
-  /// transmissões escolhidas à mão. Guarda só as partidas dele (ID FIDE; sem ID, nome).
+  /// Presencial: procura sozinho (Lichess e chess-results, como o FIDE Tree) e baixa
+  /// também as transmissões escolhidas à mão. Guarda só as partidas dele (ID FIDE; sem
+  /// ID, pelo nome), sem repetir a mesma partida vinda de dois sites.
   Future<void> _otb(http.Client c, Folder source, Future<List<_Parsed>> Function(List<(String, String)>) save,
       void Function(String) tick, void Function() checkPause) async {
     final db = LibraryDb.instance;
     final m0 = folderMeta(source);
     final id = int.tryParse('${m0['user']}') ?? 0;
     final name = '${m0['name'] ?? ''}';
-    final pc = PoliteClient(c);
     final now = DateTime.now().millisecondsSinceEpoch;
-    // torneios já vistos: os antigos não são baixados de novo; os vistos há menos de
+    // torneios já conferidos: os antigos não são baixados de novo; os vistos há menos de
     // 30 dias são revistos (podem estar em andamento)
     final seen = Map<String, int>.from(((m0['auto_seen'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', (v as num).toInt())));
     final found = <String, FoundTour>{
       for (final f in (m0['found'] as List?) ?? const [])
         if (f is Map) '${f['key']}': FoundTour.fromJson(f)
     };
+    final keys = <String>{for (final k in (m0['otb_keys'] as List?) ?? const []) '$k'};
+    final aliases = <String>{if (name.isNotEmpty) name, for (final a in (m0['aliases'] as List?) ?? const []) '$a'};
     final errors = <String, String>{};
     bool fresh(String key) => !seen.containsKey(key) || now - seen[key]! < const Duration(days: 30).inMilliseconds;
+
+    // partidas dele por torneio nesta busca (o banco e a ficha somam; nada conta duas vezes)
+    final got = <String, int>{};
+    void count(String key, int n) {
+      got[key] = (got[key] ?? 0) + n;
+      final t = found[key];
+      if (t != null && got[key]! > t.games) t.games = got[key]!;
+    }
 
     Future<void> persist() async {
       final f = await db.folder(source.id!);
@@ -729,75 +736,197 @@ class PrepDownloads extends ChangeNotifier {
       final m = folderMeta(f);
       m['auto_seen'] = seen;
       m['found'] = [for (final t in found.values) t.toJson()];
+      m['otb_keys'] = keys.toList();
+      m['aliases'] = aliases.toList();
       m['auto_errors'] = errors;
       m['auto_at'] = DateTime.now().millisecondsSinceEpoch;
       setFolderMeta(f, m);
       await db.updateFolder(f);
     }
 
-    Future<int> take(String text) async {
-      final items = <(String, String)>[];
-      for (final g in splitPgnGames(text)) {
-        final side = otbSide(g, id, name);
-        if (side.isNotEmpty) items.add((g, side));
+    String sideOf(String g) {
+      for (final a in aliases) {
+        final s = otbSide(g, id, a);
+        if (s.isNotEmpty) return s;
       }
-      await save(items);
-      return items.length;
+      return '';
     }
 
-    // 1) Lichess: transmissões em que ele jogou
-    final done = <String>{};
+    /// Salva as partidas dele que ainda não tem; devolve quantas eram dele (novas ou não).
+    Future<int> take(String text, {bool dropOnline = false}) async {
+      final items = <(String, String)>[];
+      var his = 0;
+      for (final g in splitPgnGames(text)) {
+        if (isOddVariant(g) || (dropOnline && isOnlineGame(g))) continue;
+        final side = sideOf(g);
+        if (side.isEmpty) continue;
+        his++;
+        if (keys.add(crossKey(g))) items.add((g, side));
+      }
+      if (items.isNotEmpty) await save(items);
+      return his;
+    }
+
+    final (last, first, _) = nameParts(name);
+    final manualDone = <String>{};
+
+    // 1) Lichess: transmissões em que ele jogou (PGN com relógio e ID FIDE)
     if (id > 0) {
       try {
-        tick('Presencial: procurando no Lichess…');
-        final tours = await lichessFideTours(pc, id);
+        tick('Presencial: procurando transmissões no Lichess…');
+        final li = Lichess(c);
+        final slug = name.replaceAll(',', ' ').trim().replaceAll(RegExp(r'\s+'), '_');
+        final queries = [last, if (first.isNotEmpty && last.isNotEmpty) '$first $last'].where((q) => q.length >= 3).toList();
+        final (tours, method) = await li.tours(id, slug, queries);
         var i = 0;
         for (final t in tours) {
           checkPause();
           i++;
-          final old = found[t.key];
-          found[t.key] = t
-            ..games = old?.games ?? 0
-            ..pgn = true;
-          if (!fresh(t.key)) continue;
+          final key = 'li:${t.tourSlug}';
+          final old = found[key];
+          if (old != null && !fresh(key)) continue;
+          if (old == null && method == 'search' && seen.containsKey(key)) continue; // candidato que já deu "não jogou"
+          if (t.online || onlineRe.hasMatch('${t.tourSlug} ${t.name}')) {
+            found[key] = FoundTour(key: key, name: t.name, source: 'lichess', url: 'https://lichess.org/broadcast/${t.tourSlug}', status: 'online', date: t.date);
+            seen[key] = now;
+            continue;
+          }
           tick('Presencial · Lichess: ${t.name} ($i de ${tours.length})…');
-          t.games = await take(await broadcastPgn(t.key.substring(3), c));
-          seen.putIfAbsent(t.key, () => now);
-          done.add(t.key);
-          await persist();
+          final pgns = await li.tourGames(t, id);
+          seen.putIfAbsent(key, () => now);
+          if (pgns == null) {
+            found.remove(key); // ele não jogou este (candidato da busca por nome)
+            continue;
+          }
+          final ft = found[key] = FoundTour(
+              key: key,
+              name: t.name,
+              source: 'lichess',
+              url: 'https://lichess.org/broadcast/${t.tourSlug}/${t.tourId ?? ''}',
+              date: t.date,
+              via: method == 'search' ? 'busca' : 'fide',
+              pgn: true);
+          if (t.online) {
+            ft.status = 'online';
+          } else {
+            ft.games = await take(pgns.join('\n\n'), dropOnline: true);
+            ft.status = ft.games > 0 ? 'ok' : 'none';
+          }
+          if (t.tourId != null) manualDone.add('li:${t.tourId}');
+          if (i % 3 == 0 || ft.games > 0) await persist();
         }
       } on Exception catch (e) {
         if (e is _Paused) rethrow;
         errors['lichess'] = _msg(e);
       }
     }
+    await persist();
     checkPause();
 
-    // 2) chess-results: torneios dele e os PGNs que existirem
+    // 2) chess-results: torneios dele (por ID FIDE e por nome), banco de partidas e fichas
     if (id > 0) {
+      final cr = ChessResults(c);
       try {
-        tick('Presencial: procurando no chess-results…');
-        final tours = await chessResultsTours(pc, id);
+        tick('Presencial: procurando torneios no chess-results…');
+        void addTour(CrPlayerRow r, String via) {
+          final key = 'cr:${r.tnr}';
+          final old = found[key];
+          final jr = junkReason(r.name, r.date);
+          found[key] = FoundTour(
+            key: key,
+            name: r.name,
+            source: 'chess-results',
+            url: '$crBase/tnr${r.tnr}.aspx?lan=1${r.snr != null ? '&art=9&snr=${r.snr}' : ''}',
+            date: r.date,
+            via: old?.via.isNotEmpty == true ? old!.via : via,
+            snr: r.snr ?? old?.snr,
+            games: old?.games ?? 0,
+            pgn: old?.pgn ?? false,
+            status: jr != null ? 'junk:$jr' : (old?.status ?? ''),
+          );
+        }
+
+        for (final r in await cr.playerSearch(fideId: id)) {
+          addTour(r, 'fide');
+          if (r.playerName.isNotEmpty) aliases.add(r.playerName);
+        }
+        // muitos organizadores cadastram o jogador sem ID FIDE: procura também pelo nome
+        if (last.isNotEmpty) {
+          checkPause();
+          tick('Presencial: procurando "$name" no chess-results (torneios sem ID FIDE)…');
+          try {
+            for (final r in await cr.playerSearch(last: last, first: first)) {
+              if (found.containsKey('cr:${r.tnr}')) continue;
+              if (r.ids.any((x) => x.length >= 7 && x != '$id')) continue; // é outra pessoa
+              if (aliases.every((a) => personSim(a, r.playerName) < 0.99)) continue;
+              addTour(r, 'nome');
+            }
+          } on Exception catch (e) {
+            if (e is _Paused) rethrow;
+          }
+        }
+        await persist();
+        checkPause();
+
+        // banco de partidas: tudo que estiver ligado ao ID FIDE, de uma vez
+        tick('Presencial: baixando do chess-results as partidas ligadas ao ID FIDE…');
+        final bulk = await cr.searchGames(fideId: id);
+        if (bulk.isNotEmpty) {
+          final byTour = <String, List<String>>{};
+          for (final g in splitPgnGames(bulk)) {
+            final t = _matchTour(found.values, pgnTags(g)['Event'] ?? '', pgnTags(g)['Date'] ?? '');
+            (byTour[t?.key ?? ''] ??= []).add(g);
+          }
+          for (final e in byTour.entries) {
+            final n = await take(e.value.join('\n\n'));
+            final t = found[e.key];
+            if (t != null) {
+              count(e.key, n);
+              t.pgn = true;
+              if (n > 0) t.status = 'ok';
+            }
+          }
+          await persist();
+        }
+
+        // ficha de cada torneio: cor e resultado oficiais e o link de cada partida
+        final list = found.values.where((t) => t.source == 'chess-results' && !t.isJunk && fresh(t.key)).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
         var i = 0;
-        for (final (t, card) in tours.take(80)) {
+        for (final t in list) {
           checkPause();
           i++;
-          final old = found[t.key];
-          found[t.key] = t
-            ..games = old?.games ?? 0
-            ..pgn = old?.pgn ?? false;
-          if (!fresh(t.key)) continue;
-          tick('Presencial · chess-results: ${t.name} ($i de ${tours.length})…');
-          final (title, pgns) = await chessResultsCard(pc, card);
-          // a busca mostra o nome do jogador; o nome do torneio vem da ficha
-          if (title != null) {
-            found[t.key] = FoundTour(key: t.key, name: title, source: t.source, url: t.url, games: t.games, pgn: t.pgn);
+          final tnr = t.key.substring(3);
+          tick('Presencial · chess-results: ${t.name} ($i de ${list.length})…');
+          try {
+            final card = await cr.playerCard(tnr, snr: t.snr, name: aliases.isEmpty ? '' : nameParts(aliases.first).$3);
+            t.snr ??= card.snr;
+            if (card.tournament.isNotEmpty) t.name = card.tournament;
+            var n = 0;
+            for (final r in card.rounds) {
+              if (r.pgnId == null || r.opp.isEmpty || r.forfeit) continue;
+              checkPause();
+              final p = await cr.gamePage(r.pgnId!);
+              if (p.moves.isEmpty) continue;
+              n += await take(buildPgnFromPage(t.name, t.date, tnr, r, p, name));
+            }
+            // sem links na ficha: banco de partidas do torneio (por ID, depois pelo nome)
+            if (n == 0 && (got[t.key] ?? 0) == 0 && t.games == 0 && !card.rounds.any((r) => r.pgnId != null)) {
+              var pgn = await cr.searchGames(tnr: tnr, fideId: id);
+              if (pgn.isEmpty && last.isNotEmpty) pgn = await cr.searchGames(tnr: tnr, last: last, first: first);
+              if (pgn.isEmpty && last.isNotEmpty && first.isNotEmpty) pgn = await cr.searchGames(tnr: tnr, last: last);
+              if (pgn.isNotEmpty) n += await take(pgn);
+            }
+            count(t.key, n);
+            t.pgn = t.pgn || n > 0;
+            t.status = t.games > 0 ? 'ok' : 'none';
+          } on Exception catch (e) {
+            if (e is _Paused) rethrow;
+            t.status = 'error:${_msg(e)}';
+            if (_msg(e).contains('limitou')) rethrow;
           }
-          final ft = found[t.key]!;
-          ft.pgn = pgns.isNotEmpty;
-          ft.games = pgns.isEmpty ? 0 : await take(pgns.join('\n\n'));
-          seen.putIfAbsent(t.key, () => now);
-          await persist();
+          seen[t.key] = now;
+          if (i % 3 == 0 || t.games > 0) await persist();
         }
       } on Exception catch (e) {
         if (e is _Paused) rethrow;
@@ -807,7 +936,7 @@ class PrepDownloads extends ChangeNotifier {
     await persist();
 
     // 3) transmissões escolhidas à mão (as que a busca não trouxe)
-    final manual = otbTours(source).where((t) => !done.contains('li:${t.id}')).toList();
+    final manual = otbTours(source).where((t) => !manualDone.contains('li:${t.id}')).toList();
     var i = 0;
     for (final t in manual) {
       checkPause();
@@ -815,8 +944,40 @@ class PrepDownloads extends ChangeNotifier {
       tick('Presencial: ${t.name} ($i de ${manual.length})…');
       await take(await broadcastPgn(t.id, c));
     }
+    await persist();
   }
 
+  /// Torneio do chess-results ao qual uma partida do banco pertence (pelo nome do evento).
+  static FoundTour? _matchTour(Iterable<FoundTour> tours, String event, String date) {
+    Set<String> toks(String s) => normName(s).replaceAll(',', ' ').split(' ').where((x) => x.length > 1).toSet();
+    final ev = toks(event);
+    if (ev.isEmpty) return null;
+    FoundTour? best;
+    var bestScore = 0.0;
+    for (final t in tours) {
+      if (t.source != 'chess-results') continue;
+      final tn = toks(t.name);
+      if (tn.isEmpty) continue;
+      var score = ev.intersection(tn).length / ev.union(tn).length;
+      if (normName(t.name) == normName(event)) score += 1;
+      final d = normalizeDate(date);
+      if (d != null && t.date.isNotEmpty) {
+        final dd = DateTime.tryParse(d)?.difference(DateTime.tryParse(t.date) ?? DateTime(0)).inDays.abs() ?? 999;
+        if (dd < 20) {
+          score += 0.3;
+        } else if (dd > 400) {
+          score -= 0.4;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    return bestScore >= 0.45 ? best : null;
+  }
+
+  /// Chess.com: arquivo mês a mês (o JSON informa se valeu rating).
   Future<void> _chesscom(
       http.Client c,
       int folderId,
