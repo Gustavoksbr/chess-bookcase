@@ -8,7 +8,7 @@ import '../prep/opponents.dart' show AccountError, verifyAccount;
 import '../theme.dart';
 import '../i18n.dart';
 
-const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/rookcase)';
 
 /// Sugestões de usuários do Lichess enquanto digita (nome e título).
 Future<List<(String, String)>> lichessAutocomplete(String term) async {

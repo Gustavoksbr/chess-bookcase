@@ -29,7 +29,7 @@ const kPrepFolder = 'Prep';
 /// Cabeçalho gravado na partida: cor que o jogador estudado jogou nela.
 const kSubjectHeader = 'BookcaseSubject';
 
-const _ua = 'Rookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+const _ua = 'Rookcase (Android app; github.com/Gustavoksbr/rookcase)';
 
 String siteLabel(String site) => switch (site) {
       'chesscom' => 'Chess.com',

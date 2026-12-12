@@ -11,7 +11,7 @@ Sua estante de xadrez para Android: partidas, aberturas e preparação contra op
 - **Analise e estude**: Stockfish 19 no próprio celular, explorador de aberturas (mestres, Lichess, tablebase), variantes, comentários e anotações no estilo do Lichess.
 - **Modo Editar** salva tudo automaticamente; **modo Analisar** é rascunho até você salvar.
 - **Exportar**: PGN (partida, pasta ou biblioteca inteira), backup que recria as pastas e envio para estudos do Lichess.
-- Gratuito, sem anúncios, código aberto. Seus dados ficam no seu celular ([política de privacidade](https://gustavoksbr.github.io/chess-bookcase/privacy.html)).
+- Gratuito, sem anúncios, código aberto. Seus dados ficam no seu celular ([política de privacidade](https://gustavoksbr.github.io/rookcase/privacy.html)).
 
 ## Instalar no celular
 

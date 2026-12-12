@@ -6,7 +6,7 @@ import '../db/models.dart';
 import 'prep_filter.dart';
 
 /// Partidas presenciais: base FIDE e transmissões do Lichess.
-const kOtbUa = 'Rookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+const kOtbUa = 'Rookcase (Android app; github.com/Gustavoksbr/rookcase)';
 
 class FidePlayer {
   FidePlayer({

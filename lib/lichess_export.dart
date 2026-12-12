@@ -22,7 +22,7 @@ import 'i18n.dart';
 const _host = 'https://lichess.org';
 const _clientId = 'rookcase';
 const redirectUri = 'com.rookcase://oauth/callback';
-const _ua = 'Rookcase (github.com/Gustavoksbr/chess-bookcase)';
+const _ua = 'Rookcase (github.com/Gustavoksbr/rookcase)';
 
 class LichessAccount {
   LichessAccount._();

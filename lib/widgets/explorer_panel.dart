@@ -40,7 +40,7 @@ class ExplorerPanel extends StatefulWidget {
 class _ExplorerPanelState extends State<ExplorerPanel> {
   static final _cache = <String, Map<String, dynamic>>{};
   static final _client = http.Client();
-  static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+  static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/rookcase)';
 
   static ExplorerTab? _lastTab;
   late ExplorerTab? _manualTab = widget.treeFolderId != null ? ExplorerTab.tree : _lastTab;

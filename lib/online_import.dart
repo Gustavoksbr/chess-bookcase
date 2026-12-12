@@ -38,7 +38,7 @@ class OnlineImporter {
 
   final http.Client _client;
 
-  static const _ua = 'Rookcase/0.3 (Android app; github.com/Gustavoksbr/chess-bookcase)';
+  static const _ua = 'Rookcase/0.3 (Android app; github.com/Gustavoksbr/rookcase)';
   static final _uuid = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
   void close() => _client.close();
