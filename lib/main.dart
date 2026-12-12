@@ -45,7 +45,7 @@ class ChessBookcaseApp extends StatelessWidget {
           ),
         ),
         home: child,
-        // o login do Lichess volta para o app por chessbookcase://oauth/callback?code=…
+        // o login do Lichess volta para o app por com.gustavoksbr.chessbookcase://oauth/callback?code=…
         onGenerateRoute: (settings) {
           final name = settings.name ?? '';
           if (!LichessAccount.instance.handleCallback(name)) return null;

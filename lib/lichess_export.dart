@@ -20,7 +20,7 @@ import 'widgets/common.dart';
 
 const _host = 'https://lichess.org';
 const _clientId = 'chess-bookcase';
-const redirectUri = 'chessbookcase://oauth/callback';
+const redirectUri = 'com.gustavoksbr.chessbookcase://oauth/callback';
 const _ua = 'ChessBookcase (github.com/Gustavoksbr/chess-bookcase)';
 
 class LichessAccount {
@@ -54,10 +54,10 @@ class LichessAccount {
     }
   }
 
-  /// O navegador voltou para o app com chessbookcase://oauth/callback?code=…
+  /// O navegador voltou para o app com com.gustavoksbr.chessbookcase://oauth/callback?code=…
   bool handleCallback(String route) {
     if (!route.contains('code=') && !route.contains('error=')) return false;
-    final uri = Uri.parse(route.startsWith('/') ? 'chessbookcase://oauth$route' : route);
+    final uri = Uri.parse(route.startsWith('/') ? 'com.gustavoksbr.chessbookcase://oauth$route' : route);
     final p = _pending;
     if (p != null && !p.isCompleted) p.complete(uri);
     return true;
