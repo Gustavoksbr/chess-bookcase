@@ -11,7 +11,7 @@ import '../theme.dart';
 import '../i18n.dart';
 
 class SectionHeader extends StatelessWidget {
-  SectionHeader(tr(this.label), {super.key, this.trailing, this.padding});
+  const SectionHeader(this.label, {super.key, this.trailing, this.padding});
   final String label;
   final Widget? trailing;
   final EdgeInsets? padding;
@@ -22,7 +22,7 @@ class SectionHeader extends StatelessWidget {
       padding: padding ?? const EdgeInsets.fromLTRB(16, 18, 8, 6),
       child: Row(
         children: [
-          Expanded(child: Text(tr(label.toUpperCase()), style: sectionLabelStyle)),
+          Expanded(child: Text(tr(label).toUpperCase(), style: sectionLabelStyle)),
           if (trailing != null) trailing!,
         ],
       ),

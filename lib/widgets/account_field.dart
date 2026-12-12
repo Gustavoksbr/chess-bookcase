@@ -147,7 +147,7 @@ class _AccountFieldState extends State<AccountField> {
                 leading: const Icon(Icons.person_outline, size: 20),
                 title: Text(tr(detail.isNotEmpty && widget.site == 'lichess' ? '$detail $user' : user),
                     style: const TextStyle(color: AppColors.textStrong)),
-                subtitle: tr(widget.site == 'chesscom' ? Text(tr(detail), maxLines: 2) : null),
+                subtitle: widget.site == 'chesscom' ? Text(tr(detail), maxLines: 2) : null,
                 onTap: () => _pick(user),
               ),
           ]),
