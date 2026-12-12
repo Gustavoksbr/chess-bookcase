@@ -4,7 +4,9 @@ import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart' show PieceKind;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../crash_log.dart';
 import '../db/library_db.dart';
 import '../library_actions.dart';
 import '../lichess_export.dart';
@@ -241,6 +243,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Importar backup ou arquivo .pgn'),
             subtitle: const Text('Recria as pastas de um backup do Chess Bookcase'),
             onTap: _importBackup,
+          ),
+          ListTile(
+            leading: const Icon(Icons.bug_report_outlined),
+            title: const Text('Enviar relatório de erros'),
+            subtitle: const Text('Se o app fechou sozinho ou algo deu errado'),
+            onTap: () async {
+              final f = await CrashLog.file();
+              if (!context.mounted) return;
+              if (f == null) {
+                toast(context, 'Nenhum erro registrado.', important: true);
+                return;
+              }
+              await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: 'Erros do Chess Bookcase'));
+            },
           ),
           const SectionHeader('Sobre'),
           const ListTile(

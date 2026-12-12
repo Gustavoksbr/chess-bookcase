@@ -435,3 +435,32 @@ Future<T?> withLoading<T>(BuildContext context, String label, Future<T> Function
     }
   }
 }
+
+/// Botão "ordenar pastas" (vale para a biblioteca e para as subpastas).
+class FolderSortButton extends StatelessWidget {
+  const FolderSortButton({super.key, required this.onChanged});
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = AppSettings.instance.folderListSort;
+    return PopupMenuButton<String>(
+      initialValue: cur,
+      tooltip: 'Ordenar pastas',
+      onSelected: (v) {
+        AppSettings.instance.folderListSort = v;
+        onChanged();
+      },
+      itemBuilder: (_) => [
+        for (final e in folderSortLabels.entries) PopupMenuItem(value: e.key, child: Text(e.value)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(folderSortLabels[cur] ?? '', style: const TextStyle(color: AppColors.accent, fontSize: 13)),
+          const Icon(Icons.expand_more, size: 18, color: AppColors.accent),
+        ]),
+      ),
+    );
+  }
+}

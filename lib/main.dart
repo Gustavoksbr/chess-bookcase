@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
+import 'crash_log.dart';
 import 'db/library_db.dart';
 import 'lichess_export.dart' show LichessAccount;
 import 'prep/opponents.dart' show migrateOldOpponents;
@@ -17,6 +18,7 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await CrashLog.init();
   await AppSettings.instance.load();
   await Openings.instance.load();
   await LibraryDb.instance.backfillIds();

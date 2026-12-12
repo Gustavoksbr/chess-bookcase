@@ -194,7 +194,7 @@ class _FolderScreenState extends State<FolderScreen> {
                       _viewTile(f, 'black', _blacks, _blacksAll),
                     ],
                     if (_subs.isNotEmpty) ...[
-                      const SectionHeader('Subpastas'),
+                      SectionHeader('Subpastas', trailing: FolderSortButton(onChanged: _load)),
                       for (final s in _subs)
                         FolderTile(
                           summary: s,

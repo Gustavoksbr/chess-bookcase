@@ -155,6 +155,9 @@ class AppSettings extends ChangeNotifier {
   String get myNames => _prefs.getString('me.names') ?? '';
   set myNames(String v) => _set('me.names', v);
 
+  String get folderListSort => _prefs.getString('folders.sort') ?? 'activity';
+  set folderListSort(String v) => _set('folders.sort', v);
+
   String get folderSort => _prefs.getString('library.sort') ?? 'round';
   set folderSort(String v) => _set('library.sort', v);
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../settings.dart';
 import 'models.dart';
 
 /// Acesso ao banco local (SQLite). Tudo fica salvo apenas no celular.
@@ -166,6 +167,18 @@ class LibraryDb {
       for (final r in await d.rawQuery('SELECT folder_id, COUNT(*) AS n FROM games GROUP BY folder_id'))
         r['folder_id'] as int?: r['n'] as int
     };
+    // atividade: a pasta em si (renomear, atualizar uma fonte) e as partidas dela
+    final act = <int, int>{};
+    final opened = <int, int>{};
+    for (final r in await d.rawQuery(
+        'SELECT folder_id, MAX(MAX(updated_at, created_at)) AS a, MAX(opened_at) AS o FROM games WHERE folder_id IS NOT NULL GROUP BY folder_id')) {
+      act[r['folder_id'] as int] = (r['a'] as int?) ?? 0;
+      opened[r['folder_id'] as int] = (r['o'] as int?) ?? 0;
+    }
+    for (final r in await d.query('folders', columns: ['id', 'updated_at'])) {
+      final id = r['id'] as int, u = (r['updated_at'] as int?) ?? 0;
+      if (u > (act[id] ?? 0)) act[id] = u;
+    }
     final children = <int?, List<int>>{};
     for (final (id, parent) in all) {
       children.putIfAbsent(parent, () => []).add(id);
@@ -180,10 +193,15 @@ class LibraryDb {
       whereArgs: parentId == null ? [] : [parentId],
       orderBy: 'name COLLATE NOCASE',
     );
-    return rows.map((r) {
+    final actT = <int, int>{}, openT = <int, int>{};
+    int deep(int id, Map<int, int> own, Map<int, int> memo) => memo[id] ??= (children[id] ?? const <int>[])
+        .fold(own[id] ?? 0, (m, c) => math.max(m, deep(c, own, memo)));
+    final list = rows.map((r) {
       final f = Folder.fromMap(r);
-      return FolderSummary(f, children[f.id]?.length ?? 0, count(f.id!));
+      return FolderSummary(f, children[f.id]?.length ?? 0, count(f.id!), deep(f.id!, act, actT), deep(f.id!, opened, openT));
     }).toList();
+    sortFolders(list, AppSettings.instance.folderListSort);
+    return list;
   }
 
   Future<List<Folder>> allFolders() async {

@@ -228,7 +228,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           ),
         ),
       if (_folders.isNotEmpty) ...[
-        const SectionHeader('Pastas'),
+        SectionHeader('Pastas', trailing: FolderSortButton(onChanged: reload)),
         for (final f in _folders)
           FolderTile(
             summary: f,

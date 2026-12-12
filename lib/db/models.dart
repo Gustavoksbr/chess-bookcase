@@ -82,11 +82,40 @@ class Folder {
 
 /// Resumo de uma pasta para listagem.
 class FolderSummary {
-  FolderSummary(this.folder, this.subfolderCount, this.gameCount);
+  FolderSummary(this.folder, this.subfolderCount, this.gameCount, [this.lastActivity = 0, this.lastOpened = 0]);
   final Folder folder;
   final int subfolderCount;
   final int gameCount;
+
+  /// Última mudança na pasta ou em qualquer partida dela (subpastas incluídas).
+  final int lastActivity;
+
+  /// Última vez que uma partida dela foi aberta.
+  final int lastOpened;
 }
+
+/// Ordens das pastas: 'activity' (atualizadas por último), 'name', 'opened', 'size', 'created'.
+void sortFolders(List<FolderSummary> list, String mode) {
+  int byName(FolderSummary a, FolderSummary b) => a.folder.name.toLowerCase().compareTo(b.folder.name.toLowerCase());
+  list.sort((a, b) {
+    final c = switch (mode) {
+      'name' => 0,
+      'opened' => b.lastOpened.compareTo(a.lastOpened),
+      'size' => b.gameCount.compareTo(a.gameCount),
+      'created' => b.folder.createdAt.compareTo(a.folder.createdAt),
+      _ => b.lastActivity.compareTo(a.lastActivity),
+    };
+    return c != 0 ? c : byName(a, b);
+  });
+}
+
+const folderSortLabels = {
+  'activity': 'Atualizadas por último',
+  'name': 'Ordem alfabética',
+  'opened': 'Abertas por último',
+  'size': 'Mais partidas',
+  'created': 'Criadas por último',
+};
 
 /// Partida salva. Os lances (com variantes e comentários) ficam em [movetext]
 /// no formato PGN; os metadados ficam em colunas próprias.
