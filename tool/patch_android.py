@@ -82,6 +82,20 @@ if "flutter_foreground_task.service.ForegroundService" not in m:
         '            android:resource="@drawable/ic_stat_rook" />\n'
     )
     m = m.replace("</application>", service + "    </application>", 1)
+if "chessbookcase" not in m:
+    # volta do login do Lichess (chessbookcase://oauth/callback) para o app
+    link = (
+        '\n            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />\n'
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW" />\n'
+        '                <category android:name="android.intent.category.DEFAULT" />\n'
+        '                <category android:name="android.intent.category.BROWSABLE" />\n'
+        '                <data android:scheme="chessbookcase" android:host="oauth" />\n'
+        '            </intent-filter>'
+    )
+    m, n = re.subn(r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)', lambda x: x.group(1) + link, m, count=1)
+    if n == 0:
+        sys.exit("Não encontrei a MainActivity no AndroidManifest.xml")
 manifest.write_text(m)
 
 # ícones (logo torre-estante), gerados por tool/make_icons.py

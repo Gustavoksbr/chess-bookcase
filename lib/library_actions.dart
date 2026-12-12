@@ -9,6 +9,7 @@ import 'chess/pgn_io.dart';
 import 'db/library_db.dart';
 import 'db/models.dart';
 import 'folder_defaults.dart';
+import 'lichess_export.dart';
 import 'prep/opponents.dart' show sourceFolderOf, deleteGameRemembering;
 import 'prep/position_index.dart' show PositionIndexer;
 import 'settings.dart';
@@ -147,6 +148,15 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
               title: const Text('Exportar PGN'),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
+              leading: const Icon(Icons.open_in_new),
+              title: const Text('Abrir no Lichess (análise)'),
+              subtitle: const Text('Só a linha principal; fica pública'),
+              onTap: () => Navigator.pop(ctx, 'liOpen')),
+          ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Enviar para estudo do Lichess'),
+              onTap: () => Navigator.pop(ctx, 'liStudy')),
+          ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
               title: const Text('Excluir partida', style: TextStyle(color: AppColors.loss)),
               subtitle: fromSource ? const Text('Não volta quando você atualizar') : null,
@@ -184,6 +194,10 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
       onChanged();
     case 'share':
       await shareGames(context, [g], fileName: g.title);
+    case 'liOpen':
+      await openInLichess(context, g);
+    case 'liStudy':
+      await sendToLichessStudy(context, [g], suggestedName: g.title);
     case 'delete':
       if (await confirm(
           context,
@@ -229,6 +243,11 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
               leading: const Icon(Icons.ios_share),
               title: const Text('Exportar todas as partidas (PGN)'),
               onTap: () => Navigator.pop(ctx, 'share')),
+          ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Enviar para estudo do Lichess'),
+              subtitle: const Text('Cada partida vira um capítulo'),
+              onTap: () => Navigator.pop(ctx, 'liStudy')),
           ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
               title: Text(isSource ? 'Remover esta conta' : 'Excluir pasta',
@@ -291,6 +310,10 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
       final games = await _db.gamesDeep(f.id!);
       if (!context.mounted) return;
       await shareGames(context, games, fileName: f.name, relativeTo: f.id, keepFolders: true);
+    case 'liStudy':
+      final games = await _db.gamesDeep(f.id!);
+      if (!context.mounted) return;
+      await sendToLichessStudy(context, games, suggestedName: f.name);
     case 'delete':
       final games = await _db.gamesDeep(f.id!);
       if (!context.mounted) return;

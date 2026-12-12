@@ -15,6 +15,7 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../engine/engine.dart';
 import '../library_actions.dart';
+import '../lichess_export.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -719,6 +720,16 @@ class _GameScreenState extends State<GameScreen> {
           final copy = rec.copy()..movetext = _tree.toMovetext();
           await shareGames(context, [copy], fileName: rec.title);
         }
+      case 'liOpen' || 'liStudy':
+        if (rec == null) return;
+        if (_dirty) await _saveNow();
+        if (!mounted) return;
+        final copy = rec.copy()..movetext = _tree.toMovetext();
+        if (action == 'liOpen') {
+          await openInLichess(context, copy);
+        } else {
+          await sendToLichessStudy(context, [copy], suggestedName: rec.title);
+        }
       case 'saveLine':
         await _saveTreeLine();
       case 'copyto':
@@ -1114,6 +1125,8 @@ class _GameScreenState extends State<GameScreen> {
             const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
             const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
             if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
+            if (rec != null) const PopupMenuItem(value: 'liOpen', child: Text('Abrir no Lichess (análise)')),
+            if (rec != null) const PopupMenuItem(value: 'liStudy', child: Text('Enviar para estudo do Lichess')),
             if (rec != null && gameLink(rec) != null)
               PopupMenuItem(value: 'web', child: Text(gameLinkLabel(gameLink(rec)!))),
             if (rec != null && _readOnly)

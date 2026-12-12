@@ -2,6 +2,7 @@ import 'package:chess_bookcase/chess/game_link.dart';
 import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/prep/otb.dart';
 import 'package:chess_bookcase/prep/otb_search.dart';
+import 'package:chess_bookcase/lichess_export.dart' show LichessAccount;
 import 'package:flutter_test/flutter_test.dart';
 
 String pgn(Map<String, String> tags) =>
@@ -73,5 +74,9 @@ void main() {
     expect(crossKey(a), crossKey(b));
     expect(isOddVariant('[Variant "Chess960"]\n\n1. e4 *'), isTrue);
     expect(isOnlineGame('[Site "Chess.com"]\n\n1. e4 *'), isTrue);
+  });
+
+  test('PKCE: desafio S256 do exemplo da RFC 7636', () {
+    expect(LichessAccount.challengeFor('dBjftJeZ4CK-r5bCX5K-MoQ9Wk3eqkyrmwKvbCnw8mE'), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
   });
 }

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../db/library_db.dart';
 import '../library_actions.dart';
+import '../lichess_export.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -208,6 +209,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   hint: 'Ex.: Ana Souza, anasouza');
               if (v != null) s.myNames = v;
             },
+          ),
+          const SectionHeader('Conta do Lichess'),
+          ListTile(
+            leading: const Icon(Icons.menu_book_outlined),
+            title: Text(LichessAccount.instance.connected
+                ? 'Conectado como ${LichessAccount.instance.user}'
+                : 'Não conectado'),
+            subtitle: const Text('Para enviar partidas e pastas para estudos do Lichess'),
+            trailing: TextButton(
+              onPressed: () async {
+                if (LichessAccount.instance.connected) {
+                  await LichessAccount.instance.logout();
+                } else {
+                  await ensureLichessLogin(context);
+                }
+                if (mounted) setState(() {});
+              },
+              child: Text(LichessAccount.instance.connected ? 'Desconectar' : 'Conectar'),
+            ),
           ),
           const SectionHeader('Backup'),
           ListTile(

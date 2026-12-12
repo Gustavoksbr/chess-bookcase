@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
 import 'db/library_db.dart';
+import 'lichess_export.dart' show LichessAccount;
 import 'prep/opponents.dart' show migrateOldOpponents;
 import 'prep/download_service.dart' show DownloadService;
 import 'prep/position_index.dart' show PositionIndexer;
@@ -20,6 +21,7 @@ Future<void> main() async {
   await Openings.instance.load();
   await LibraryDb.instance.backfillIds();
   await migrateOldOpponents();
+  await LichessAccount.instance.load();
   PositionIndexer.instance.catchUp(); // índice da árvore, em segundo plano
   DownloadService.instance.init(); // downloads com notificação, continuam com o app fechado
   runApp(const ChessBookcaseApp());
@@ -43,6 +45,25 @@ class ChessBookcaseApp extends StatelessWidget {
           ),
         ),
         home: child,
+        // o login do Lichess volta para o app por chessbookcase://oauth/callback?code=…
+        onGenerateRoute: (settings) {
+          final name = settings.name ?? '';
+          if (!LichessAccount.instance.handleCallback(name)) return null;
+          return PageRouteBuilder<void>(
+            opaque: false,
+            pageBuilder: (ctx, _, __) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => Navigator.of(ctx).maybePop());
+              return const SizedBox.shrink();
+            },
+          );
+        },
+        onUnknownRoute: (settings) => PageRouteBuilder<void>(
+          opaque: false,
+          pageBuilder: (ctx, _, __) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => Navigator.of(ctx).maybePop());
+            return const SizedBox.shrink();
+          },
+        ),
       ),
       child: const HomeShell(),
     );
