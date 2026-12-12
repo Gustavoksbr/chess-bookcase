@@ -16,6 +16,7 @@ import 'otb.dart';
 import 'otb_search.dart';
 import 'position_index.dart' show PositionIndexer;
 import 'prep_filter.dart';
+import '../i18n.dart';
 
 const kChesscom = 'Chess.com';
 const kLichess = 'Lichess';
@@ -28,7 +29,7 @@ const kPrepFolder = 'Prep';
 /// Cabeçalho gravado na partida: cor que o jogador estudado jogou nela.
 const kSubjectHeader = 'BookcaseSubject';
 
-const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
+const _ua = 'Rookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
 
 String siteLabel(String site) => switch (site) {
       'chesscom' => 'Chess.com',
@@ -637,7 +638,7 @@ class PrepDownloads extends ChangeNotifier {
       await db.insertGames(fresh);
       st.added += fresh.length;
       up?.added += fresh.length;
-      tick('$label: ${st.added} nova(s)…');
+      tick(tr('$label: ${st.added} nova(s)…'));
       return parsed;
     }
 
@@ -773,7 +774,7 @@ class PrepDownloads extends ChangeNotifier {
     // 1) Lichess: transmissões em que ele jogou (PGN com relógio e ID FIDE)
     if (id > 0) {
       try {
-        tick('Presencial: procurando transmissões no Lichess…');
+        tick(tr('Presencial: procurando transmissões no Lichess…'));
         final li = Lichess(c);
         final slug = name.replaceAll(',', ' ').trim().replaceAll(RegExp(r'\s+'), '_');
         final queries = [last, if (first.isNotEmpty && last.isNotEmpty) '$first $last'].where((q) => q.length >= 3).toList();
@@ -791,7 +792,7 @@ class PrepDownloads extends ChangeNotifier {
             seen[key] = now;
             continue;
           }
-          tick('Presencial · Lichess: ${t.name} ($i de ${tours.length})…');
+          tick(tr('Presencial · Lichess: ${t.name} ($i de ${tours.length})…'));
           final pgns = await li.tourGames(t, id);
           seen.putIfAbsent(key, () => now);
           if (pgns == null) {
@@ -827,7 +828,7 @@ class PrepDownloads extends ChangeNotifier {
     if (id > 0) {
       final cr = ChessResults(c);
       try {
-        tick('Presencial: procurando torneios no chess-results…');
+        tick(tr('Presencial: procurando torneios no chess-results…'));
         void addTour(CrPlayerRow r, String via) {
           final key = 'cr:${r.tnr}';
           final old = found[key];
@@ -853,7 +854,7 @@ class PrepDownloads extends ChangeNotifier {
         // muitos organizadores cadastram o jogador sem ID FIDE: procura também pelo nome
         if (last.isNotEmpty) {
           checkPause();
-          tick('Presencial: procurando "$name" no chess-results (torneios sem ID FIDE)…');
+          tick(tr('Presencial: procurando "$name" no chess-results (torneios sem ID FIDE)…'));
           try {
             for (final r in await cr.playerSearch(last: last, first: first)) {
               if (found.containsKey('cr:${r.tnr}')) continue;
@@ -869,7 +870,7 @@ class PrepDownloads extends ChangeNotifier {
         checkPause();
 
         // banco de partidas: tudo que estiver ligado ao ID FIDE, de uma vez
-        tick('Presencial: baixando do chess-results as partidas ligadas ao ID FIDE…');
+        tick(tr('Presencial: baixando do chess-results as partidas ligadas ao ID FIDE…'));
         final bulk = await cr.searchGames(fideId: id);
         if (bulk.isNotEmpty) {
           final byTour = <String, List<String>>{};
@@ -897,7 +898,7 @@ class PrepDownloads extends ChangeNotifier {
           checkPause();
           i++;
           final tnr = t.key.substring(3);
-          tick('Presencial · chess-results: ${t.name} ($i de ${list.length})…');
+          tick(tr('Presencial · chess-results: ${t.name} ($i de ${list.length})…'));
           try {
             final card = await cr.playerCard(tnr, snr: t.snr, name: aliases.isEmpty ? '' : nameParts(aliases.first).$3);
             t.snr ??= card.snr;
@@ -941,7 +942,7 @@ class PrepDownloads extends ChangeNotifier {
     for (final t in manual) {
       checkPause();
       i++;
-      tick('Presencial: ${t.name} ($i de ${manual.length})…');
+      tick(tr('Presencial: ${t.name} ($i de ${manual.length})…'));
       await take(await broadcastPgn(t.id, c));
     }
     await persist();
@@ -1015,7 +1016,7 @@ class PrepDownloads extends ChangeNotifier {
     for (final url in wanted.reversed) {
       checkPause();
       i++;
-      tick('Chess.com ($user): mês ${month(url).replaceAll('.', '/')} ($i de ${wanted.length})…');
+      tick(tr('Chess.com ($user): mês ${month(url).replaceAll('.', '/')} ($i de ${wanted.length})…'));
       final data = jsonDecode(await _get(c, Uri.parse(url))) as Map;
       final items = <(String, String)>[];
       for (final g in (data['games'] as List? ?? const [])) {
@@ -1121,7 +1122,7 @@ class PrepDownloads extends ChangeNotifier {
       void Function(String) tick,
       void Function() checkPause,
       String label) async {
-    tick('Lichess ($user): conectando ($label)…');
+    tick(tr('Lichess ($user): conectando ($label)…'));
     final req = http.Request('GET', Uri.https('lichess.org', '/api/games/user/$user', params))
       ..headers['User-Agent'] = _ua
       ..headers['Accept'] = 'application/x-chess-pgn';

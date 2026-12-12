@@ -1,22 +1,21 @@
-# Chess Bookcase
+# Rookcase — the chess bookcase
 
-Biblioteca **offline** de partidas de xadrez para Android: crie pastas (ex.: "Torneio Floripa 2020"), subpastas, adicione partidas e navegue de uma análise para outra sem passar pelo explorador de arquivos.
+Sua estante de xadrez para Android: partidas, aberturas e preparação contra oponentes, organizadas em pastas e disponíveis offline. Em português e inglês.
+
+*Your chess bookcase for Android: games, openings and opponent prep, organized in folders and available offline. In English and Portuguese.*
 
 ## Principais recursos
 
-- **Pastas e subpastas** com informações opcionais (evento, local, datas, ritmo) e placar automático.
-- **Partidas** digitadas no tabuleiro, importadas de PGN (colado ou arquivo, uma ou várias) ou a partir de um FEN.
-- **Modo Editar** – tudo o que você faz é salvo automaticamente.
-- **Modo Analisar** – rascunho: nada altera a partida salva até você tocar em *Salvar*; *Descartar* volta ao estado anterior.
-- **Stockfish 19** no próprio celular (versão lite embutida ou rede completa para baixar), com várias linhas, threads, hash, análise infinita, seta do melhor lance e barra de avaliação.
-- Variantes, comentários e anotações (!, ?, !!, ??, !?, ?!) no estilo do Lichess.
-- Informações da partida como na biblioteca do Chess.com: jogadores, ratings, cor que você jogou, resultado e motivo, ritmo, torneio, rodada, data, abertura (detectada automaticamente), etiquetas e notas.
-- Atalhos para a partida anterior/seguinte da mesma pasta.
-- Exportação em PGN (partida, pasta ou biblioteca inteira) e backup que recria as pastas.
+- **Biblioteca em pastas**: partidas de torneios, aberturas e estudos. Importa PGN (colado ou arquivo), estudos do Lichess e coleções do Chess.com.
+- **Preparação contra oponentes**: digite o usuário do Chess.com ou do Lichess, ou o jogador FIDE. O app baixa as partidas dele em segundo plano, inclusive as presenciais (transmissões do Lichess e chess-results), e monta a árvore do que ele joga, com filtros por cor, ritmo, período e rating.
+- **Analise e estude**: Stockfish 19 no próprio celular, explorador de aberturas (mestres, Lichess, tablebase), variantes, comentários e anotações no estilo do Lichess.
+- **Modo Editar** salva tudo automaticamente; **modo Analisar** é rascunho até você salvar.
+- **Exportar**: PGN (partida, pasta ou biblioteca inteira), backup que recria as pastas e envio para estudos do Lichess.
+- Gratuito, sem anúncios, código aberto. Seus dados ficam no seu celular ([política de privacidade](https://gustavoksbr.github.io/chess-bookcase/privacy.html)).
 
 ## Instalar no celular
 
-Baixe o `chess-bookcase.apk` da [última release](../../releases/latest) e abra no Android (permita "instalar apps desconhecidos" se o celular pedir). Novas versões instalam por cima, sem perder os dados.
+Baixe o `rookcase.apk` da [última release](../../releases/latest) e abra no Android (permita "instalar apps desconhecidos" se o celular pedir). Novas versões instalam por cima, sem perder os dados. Também dá para acompanhar as versões pelo [Obtainium](https://github.com/ImranR98/Obtainium) com o endereço deste repositório.
 
 ## Como é feito
 

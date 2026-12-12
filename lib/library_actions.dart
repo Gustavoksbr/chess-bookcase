@@ -15,6 +15,7 @@ import 'prep/position_index.dart' show PositionIndexer;
 import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'i18n.dart';
 
 final _db = LibraryDb.instance;
 
@@ -88,7 +89,7 @@ Future<String> folderPathString(int? folderId, {int? relativeTo}) async {
 Future<void> shareGames(BuildContext context, List<GameRecord> games,
     {required String fileName, int? relativeTo, bool keepFolders = false}) async {
   if (games.isEmpty) {
-    toast(context, 'Nenhuma partida para exportar.', important: true);
+    toast(context, tr('Nenhuma partida para exportar.'), important: true);
     return;
   }
   final buf = StringBuffer();
@@ -131,35 +132,35 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
           if (fromSource)
             ListTile(
                 leading: const Icon(Icons.content_copy),
-                title: const Text('Copiar para outra pasta (ex.: prep)'),
+                title: Text(tr('Copiar para outra pasta (ex.: prep)')),
                 onTap: () => Navigator.pop(ctx, 'copyto'))
           else ...[
             ListTile(
                 leading: const Icon(Icons.drive_file_move_outline),
-                title: const Text('Mover para outra pasta'),
+                title: Text(tr('Mover para outra pasta')),
                 onTap: () => Navigator.pop(ctx, 'move')),
             ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('Duplicar'),
+                title: Text(tr('Duplicar')),
                 onTap: () => Navigator.pop(ctx, 'dup')),
           ],
           ListTile(
               leading: const Icon(Icons.ios_share),
-              title: const Text('Exportar PGN'),
+              title: Text(tr('Exportar PGN')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
               leading: const Icon(Icons.open_in_new),
-              title: const Text('Abrir no Lichess (análise)'),
-              subtitle: const Text('Só a linha principal; fica pública'),
+              title: Text(tr('Abrir no Lichess (análise)')),
+              subtitle: Text(tr('Só a linha principal; fica pública')),
               onTap: () => Navigator.pop(ctx, 'liOpen')),
           ListTile(
               leading: const Icon(Icons.menu_book_outlined),
-              title: const Text('Enviar para estudo do Lichess'),
+              title: Text(tr('Enviar para estudo do Lichess')),
               onTap: () => Navigator.pop(ctx, 'liStudy')),
           ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
-              title: const Text('Excluir partida', style: TextStyle(color: AppColors.loss)),
-              subtitle: fromSource ? const Text('Não volta quando você atualizar') : null,
+              title: Text(tr('Excluir partida'), style: TextStyle(color: AppColors.loss)),
+              subtitle: fromSource ? Text(tr('Não volta quando você atualizar')) : null,
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
       ),
@@ -168,12 +169,12 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
   if (!context.mounted || action == null) return;
   switch (action) {
     case 'move':
-      final choice = await pickFolder(context, title: 'Mover para…');
+      final choice = await pickFolder(context, title: tr('Mover para…'));
       if (choice == null) return;
       await _db.moveGame(g.id!, choice.id);
       onChanged();
     case 'copyto':
-      final choice = await pickFolder(context, title: 'Copiar para…');
+      final choice = await pickFolder(context, title: tr('Copiar para…'));
       if (choice == null) return;
       final copy = g.copy()
         ..id = null
@@ -182,7 +183,7 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
         ..createdAt = DateTime.now().millisecondsSinceEpoch
         ..openedAt = 0;
       await _db.insertGame(copy);
-      if (context.mounted) toast(context, 'Copiada.');
+      if (context.mounted) toast(context, tr('Copiada.'));
       onChanged();
     case 'dup':
       final copy = g.copy()
@@ -228,29 +229,29 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
           if (!isSource) ...[
             ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Renomear'),
+                title: Text(tr('Renomear')),
                 onTap: () => Navigator.pop(ctx, 'rename')),
             ListTile(
                 leading: const Icon(Icons.palette_outlined),
-                title: const Text('Mudar cor'),
+                title: Text(tr('Mudar cor')),
                 onTap: () => Navigator.pop(ctx, 'color')),
             ListTile(
                 leading: const Icon(Icons.drive_file_move_outline),
-                title: const Text('Mover para outra pasta'),
+                title: Text(tr('Mover para outra pasta')),
                 onTap: () => Navigator.pop(ctx, 'move')),
           ],
           ListTile(
               leading: const Icon(Icons.ios_share),
-              title: const Text('Exportar todas as partidas (PGN)'),
+              title: Text(tr('Exportar todas as partidas (PGN)')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
               leading: const Icon(Icons.menu_book_outlined),
-              title: const Text('Enviar para estudo do Lichess'),
-              subtitle: const Text('Cada partida vira um capítulo'),
+              title: Text(tr('Enviar para estudo do Lichess')),
+              subtitle: Text(tr('Cada partida vira um capítulo')),
               onTap: () => Navigator.pop(ctx, 'liStudy')),
           ListTile(
               leading: const Icon(Icons.delete_outline, color: AppColors.loss),
-              title: Text(isSource ? 'Remover esta conta' : 'Excluir pasta',
+              title: Text(tr(isSource ? 'Remover esta conta' : 'Excluir pasta'),
                   style: const TextStyle(color: AppColors.loss)),
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
@@ -260,7 +261,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
   if (!context.mounted || action == null) return;
   switch (action) {
     case 'rename':
-      final name = await askText(context, title: 'Renomear pasta', initial: f.name);
+      final name = await askText(context, title: tr('Renomear pasta'), initial: f.name);
       if (name == null || name.isEmpty) return;
       f.name = name;
       await _db.updateFolder(f);
@@ -269,7 +270,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
       final c = await showDialog<int>(
         context: context,
         builder: (ctx) => SimpleDialog(
-          title: const Text('Cor da pasta'),
+          title: Text(tr('Cor da pasta')),
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
@@ -298,10 +299,10 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
       await _db.updateFolder(f);
       onChanged();
     case 'move':
-      final choice = await pickFolder(context, title: 'Mover "${f.name}" para…', excludeId: f.id);
+      final choice = await pickFolder(context, title: tr('Mover "${f.name}" para…'), excludeId: f.id);
       if (choice == null) return;
       if (choice.id != null && await _db.isInside(choice.id!, f.id!)) {
-        if (context.mounted) toast(context, 'Não dá para mover uma pasta para dentro dela mesma.', important: true);
+        if (context.mounted) toast(context, tr('Não dá para mover uma pasta para dentro dela mesma.'), important: true);
         return;
       }
       await _db.moveFolder(f.id!, choice.id);
@@ -330,7 +331,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
 }
 
 Future<int?> createFolderDialog(BuildContext context, int? parentId) async {
-  final name = await askText(context, title: 'Nova pasta', hint: 'Ex.: Torneio Floripa 2020', confirm: 'Criar');
+  final name = await askText(context, title: tr('Nova pasta'), hint: tr('Ex.: Torneio Floripa 2020'), confirm: tr('Criar'));
   if (name == null || name.isEmpty) return null;
   final parent = parentId == null ? null : await _db.folder(parentId);
   final f = Folder(parentId: parentId, name: name, color: parent?.color ?? 0);

@@ -13,6 +13,7 @@ import '../prep/otb.dart';
 import '../prep/prep_filter.dart' show folderMeta;
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../i18n.dart';
 
 /// Busca um jogador na base FIDE (por nome ou ID) e devolve o escolhido.
 Future<FidePlayer?> pickFidePlayer(BuildContext context, {String initialQuery = ''}) =>
@@ -75,7 +76,7 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Jogador FIDE')),
+      appBar: AppBar(title: Text(tr('Jogador FIDE'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -84,7 +85,7 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
             autofocus: widget.initial.isEmpty,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              hintText: 'Nome ou ID FIDE',
+              hintText: tr('Nome ou ID FIDE'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _loading
                   ? const Padding(
@@ -96,26 +97,26 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
             onSubmitted: (_) => _search(),
           ),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Base de jogadores da FIDE (via Lichess). Dica: "Sobrenome Nome" acha mais fácil.',
+          child: Text(tr('Base de jogadores da FIDE (via Lichess). Dica: "Sobrenome Nome" acha mais fácil.'),
               style: TextStyle(fontSize: 12)),
         ),
         if (_error.isNotEmpty)
-          Padding(padding: const EdgeInsets.all(16), child: Text(_error, style: const TextStyle(color: AppColors.loss))),
+          Padding(padding: const EdgeInsets.all(16), child: Text(tr(_error), style: const TextStyle(color: AppColors.loss))),
         Expanded(
           child: ListView(children: [
             for (final p in _results)
               ListTile(
                 title: Text(p.name, style: const TextStyle(color: AppColors.textStrong)),
-                subtitle: Text('${p.subtitle}\n${p.ratingsLine}'),
+                subtitle: Text(tr('${p.subtitle}\n${p.ratingsLine}')),
                 isThreeLine: true,
                 onTap: () => Navigator.pop(context, p),
               ),
             if (!_loading && _results.isEmpty && _ctrl.text.trim().length >= 3 && _error.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('Ninguém encontrado. Jogadores sem rating FIDE não estão nessa base.',
+                child: Text(tr('Ninguém encontrado. Jogadores sem rating FIDE não estão nessa base.'),
                     textAlign: TextAlign.center),
               ),
           ]),
@@ -127,7 +128,7 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
 
 Future<void> _open(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) toast(context, 'Não consegui abrir o navegador.', important: true);
+  if (!ok && context.mounted) toast(context, tr('Não consegui abrir o navegador.'), important: true);
 }
 
 /// Ficha FIDE no topo da pasta do oponente, com atalhos para achar mais partidas.
@@ -181,9 +182,9 @@ class _FideCardState extends State<FideCard> {
       await LibraryDb.instance.updateFolder(widget.folder);
       _loadedFor = null;
       widget.onChanged();
-      if (mounted) toast(context, 'Ficha atualizada.', important: true);
+      if (mounted) toast(context, tr('Ficha atualizada.'), important: true);
     } catch (_) {
-      if (mounted) toast(context, 'Sem conexão para atualizar a ficha.', important: true);
+      if (mounted) toast(context, tr('Sem conexão para atualizar a ficha.'), important: true);
     }
   }
 
@@ -197,35 +198,35 @@ class _FideCardState extends State<FideCard> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('Procurar mais partidas e contas dele', style: TextStyle(fontSize: 16)),
+            child: Text(tr('Procurar mais partidas e contas dele'), style: TextStyle(fontSize: 16)),
           ),
           if (p != null)
             ListTile(
               leading: const Icon(Icons.badge_outlined),
-              title: const Text('Perfil na FIDE'),
-              subtitle: const Text('Torneios e histórico de rating'),
+              title: Text(tr('Perfil na FIDE')),
+              subtitle: Text(tr('Torneios e histórico de rating')),
               onTap: () => _open(context, 'https://ratings.fide.com/profile/${p.id}'),
             ),
           ListTile(
             leading: const Icon(Icons.emoji_events_outlined),
-            title: const Text('Chess-results'),
-            subtitle: const Text('Busca de jogador: torneios, emparceiramentos e às vezes o PGN'),
+            title: Text(tr('Chess-results')),
+            subtitle: Text(tr('Busca de jogador: torneios, emparceiramentos e às vezes o PGN')),
             onTap: () => _open(context, 'https://chess-results.com/SpielerSuche.aspx?lan=10'),
           ),
           ListTile(
             leading: const Icon(Icons.travel_explore),
-            title: const Text('Google: contas online'),
-            subtitle: Text('"$natural" no Chess.com e no Lichess'),
+            title: Text(tr('Google: contas online')),
+            subtitle: Text(tr('"$natural" no Chess.com e no Lichess')),
             onTap: () => _open(
                 context,
                 'https://www.google.com/search?q=${Uri.encodeQueryComponent('"$natural" (chess.com OR lichess.org)')}'),
           ),
           ListTile(
             leading: const Icon(Icons.search),
-            title: const Text('Google: xadrez'),
-            subtitle: Text('"$natural" xadrez'),
+            title: Text(tr('Google: xadrez')),
+            subtitle: Text(tr('"$natural" xadrez')),
             onTap: () =>
                 _open(context, 'https://www.google.com/search?q=${Uri.encodeQueryComponent('"$natural" xadrez')}'),
           ),
@@ -243,11 +244,11 @@ class _FideCardState extends State<FideCard> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (p == null)
           Row(children: [
-            const Expanded(
-              child: Text('Sem ficha FIDE. Vincule para ver o rating e buscar partidas presenciais.',
+            Expanded(
+              child: Text(tr('Sem ficha FIDE. Vincule para ver o rating e buscar partidas presenciais.'),
                   style: TextStyle(fontSize: 12.5)),
             ),
-            TextButton.icon(onPressed: _link, icon: const Icon(Icons.badge_outlined, size: 18), label: const Text('Vincular')),
+            TextButton.icon(onPressed: _link, icon: const Icon(Icons.badge_outlined, size: 18), label: Text(tr('Vincular'))),
           ])
         else ...[
           Row(children: [
@@ -264,9 +265,9 @@ class _FideCardState extends State<FideCard> {
                 if (v == 'refresh') _refresh();
                 if (v == 'change') _link();
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'refresh', child: Text('Atualizar ficha')),
-                PopupMenuItem(value: 'change', child: Text('Trocar jogador FIDE')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'refresh', child: Text(tr('Atualizar ficha'))),
+                PopupMenuItem(value: 'change', child: Text(tr('Trocar jogador FIDE'))),
               ],
             ),
           ]),
@@ -275,14 +276,14 @@ class _FideCardState extends State<FideCard> {
             InkWell(
               onTap: () {
                 Clipboard.setData(ClipboardData(text: '${p.id}'));
-                toast(context, 'ID FIDE ${p.id} copiado.', important: true);
+                toast(context, tr('ID FIDE ${p.id} copiado.'), important: true);
               },
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(6),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.copy, size: 14, color: AppColors.accent),
                   SizedBox(width: 4),
-                  Text('Copiar ID', style: TextStyle(fontSize: 12, color: AppColors.accent)),
+                  Text(tr('Copiar ID'), style: TextStyle(fontSize: 12, color: AppColors.accent)),
                 ]),
               ),
             ),
@@ -292,8 +293,8 @@ class _FideCardState extends State<FideCard> {
             const SizedBox(height: 6),
             SizedBox(height: 36, child: CustomPaint(size: Size.infinite, painter: _Spark(_history))),
             Text(
-              '$_historyKind: ${_history.first.$3} (${_history.first.$2.toString().padLeft(2, '0')}/${_history.first.$1})'
-              ' → ${_history.last.$3} (${_history.last.$2.toString().padLeft(2, '0')}/${_history.last.$1})',
+              tr('$_historyKind: ${_history.first.$3} (${_history.first.$2.toString().padLeft(2, '0')}/${_history.first.$1})'
+              ' → ${_history.last.$3} (${_history.last.$2.toString().padLeft(2, '0')}/${_history.last.$1})'),
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
           ],
@@ -303,7 +304,7 @@ class _FideCardState extends State<FideCard> {
           child: TextButton.icon(
             onPressed: _shortcuts,
             icon: const Icon(Icons.travel_explore, size: 18),
-            label: const Text('Procurar partidas e contas dele'),
+            label: Text(tr('Procurar partidas e contas dele')),
           ),
         ),
       ]),
@@ -400,18 +401,18 @@ class _ToursScreenState extends State<_ToursScreen> {
 
   Future<void> _addLink() async {
     final link = await askText(context,
-        title: 'Link da transmissão no Lichess', hint: 'https://lichess.org/broadcast/…', confirm: 'Adicionar');
+        title: tr('Link da transmissão no Lichess'), hint: tr('https://lichess.org/broadcast/…'), confirm: tr('Adicionar'));
     if (link == null || link.isEmpty || !mounted) return;
     try {
       final t = await resolveBroadcastLink(link);
       if (!mounted) return;
       if (t == null) {
-        toast(context, 'Esse link não parece ser de uma transmissão do Lichess.', important: true);
+        toast(context, tr('Esse link não parece ser de uma transmissão do Lichess.'), important: true);
         return;
       }
       _add(t);
     } catch (_) {
-      if (mounted) toast(context, 'Não consegui abrir esse link (sem conexão?).', important: true);
+      if (mounted) toast(context, tr('Não consegui abrir esse link (sem conexão?).'), important: true);
     }
   }
 
@@ -429,17 +430,17 @@ class _ToursScreenState extends State<_ToursScreen> {
         if (!didPop) Navigator.pop(context, _changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Torneios')),
+        appBar: AppBar(title: Text(tr('Torneios'))),
         body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text(
-                'Ao atualizar, o app procura sozinho os torneios dele no Lichess (transmissões) e no '
-                'chess-results, e guarda só as partidas dele. Aqui você pode acrescentar transmissões à mão.',
+                tr('Ao atualizar, o app procura sozinho os torneios dele no Lichess (transmissões) e no '
+                'chess-results, e guarda só as partidas dele. Aqui você pode acrescentar transmissões à mão.'),
                 style: TextStyle(fontSize: 12.5)),
           ),
           if (otbFound(widget.source).isNotEmpty) ...[
-            const SectionHeader('Encontrados automaticamente'),
+            SectionHeader(tr('Encontrados automaticamente')),
             for (final t in [...otbFound(widget.source)]
               ..sort((a, b) => (a.isJunk || a.isOnline ? 1 : 0).compareTo(b.isJunk || b.isOnline ? 1 : 0) != 0
                   ? (a.isJunk || a.isOnline ? 1 : 0).compareTo(b.isJunk || b.isOnline ? 1 : 0)
@@ -450,37 +451,37 @@ class _ToursScreenState extends State<_ToursScreen> {
                   dense: true,
                   leading: Icon(t.source == 'lichess' ? Icons.cell_tower : Icons.emoji_events_outlined, size: 20),
                   title: Text(t.name),
-                  subtitle: Text([
+                  subtitle: Text(tr([
                     t.source == 'lichess' ? 'Lichess' : 'chess-results',
                     if (t.date.length >= 7) '${t.date.substring(5, 7)}/${t.date.substring(0, 4)}',
                     if (t.via == 'nome') 'achado pelo nome',
                     if (t.isJunk) 'ignorado: ${t.status.substring(5)}',
                     if (t.isOnline) 'ignorado: online',
                     if (t.status.startsWith('error:')) 'erro: ${t.status.substring(6)}',
-                  ].join(' · ')),
+                  ].join(' · '))),
                   trailing: Text(
-                    t.games > 0
+                    tr(t.games > 0
                         ? '${t.games} partidas'
                         : t.isJunk || t.isOnline
                             ? ''
                             : t.status.isEmpty
                                 ? 'a conferir'
-                                : (t.source == 'lichess' || t.pgn ? '0 dele' : 'só resultados'),
+                                : (t.source == 'lichess' || t.pgn ? '0 dele' : 'só resultados')),
                     style: TextStyle(fontSize: 12, color: t.games > 0 ? AppColors.good : AppColors.textMuted),
                   ),
                   onTap: t.url.isEmpty ? null : () => _open(context, t.url),
                 ),
               ),
           ],
-          const SectionHeader('Escolhidas à mão'),
+          SectionHeader(tr('Escolhidas à mão')),
           if (_tours.isEmpty)
-            const Padding(padding: EdgeInsets.all(16), child: Text('Nenhuma ainda.')),
+            Padding(padding: EdgeInsets.all(16), child: Text(tr('Nenhuma ainda.'))),
           for (final t in _tours)
             ListTile(
               leading: const Icon(Icons.cell_tower),
               title: Text(t.name),
               trailing: IconButton(
-                tooltip: 'Parar de acompanhar',
+                tooltip: tr('Parar de acompanhar'),
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   _tours = _tours.where((x) => x.id != t.id).toList();
@@ -493,23 +494,23 @@ class _ToursScreenState extends State<_ToursScreen> {
             child: OutlinedButton.icon(
               onPressed: _addLink,
               icon: const Icon(Icons.link),
-              label: const Text('Colar link de uma transmissão'),
+              label: Text(tr('Colar link de uma transmissão')),
             ),
           ),
-          const SectionHeader('Procurar nas transmissões oficiais'),
+          SectionHeader(tr('Procurar nas transmissões oficiais')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               controller: _ctrl,
               decoration: InputDecoration(
-                hintText: 'Nome do jogador ou do torneio',
+                hintText: tr('Nome do jogador ou do torneio'),
                 suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _search),
               ),
               onSubmitted: (_) => _search(),
             ),
           ),
           if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-          if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(_msg)),
+          if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(tr(_msg))),
           for (final t in _found)
             ListTile(
               title: Text(t.name),
@@ -531,22 +532,22 @@ Future<bool> importOtbFlow(BuildContext context, Folder source) async {
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text('Importar partidas presenciais', style: TextStyle(fontSize: 16)),
+          child: Text(tr('Importar partidas presenciais'), style: TextStyle(fontSize: 16)),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text('Entram só as partidas em que ele aparece (pelo ID FIDE ou pelo nome).',
+          child: Text(tr('Entram só as partidas em que ele aparece (pelo ID FIDE ou pelo nome).'),
               style: TextStyle(fontSize: 12)),
         ),
         ListTile(
             leading: const Icon(Icons.upload_file),
-            title: const Text('Arquivo .pgn'),
+            title: Text(tr('Arquivo .pgn')),
             onTap: () => Navigator.pop(ctx, 'file')),
         ListTile(
             leading: const Icon(Icons.content_paste),
-            title: const Text('Colar PGN'),
+            title: Text(tr('Colar PGN')),
             onTap: () => Navigator.pop(ctx, 'paste')),
       ]),
     ),
@@ -558,18 +559,18 @@ Future<bool> importOtbFlow(BuildContext context, Folder source) async {
     if (file == null) return false;
     text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
   } else {
-    text = await askText(context, title: 'Cole o PGN', maxLines: 10, confirm: 'Importar');
+    text = await askText(context, title: tr('Cole o PGN'), maxLines: 10, confirm: tr('Importar'));
   }
   if (text == null || text.trim().isEmpty || !context.mounted) return false;
   final pgn = text;
-  final r = await withLoading(context, 'Importando…', () => importOtbPgn(source, pgn));
+  final r = await withLoading(context, tr('Importando…'), () => importOtbPgn(source, pgn));
   if (r == null || !context.mounted) return false;
   final (added, dup, notHim) = r;
   toast(
       context,
-      '$added nova(s)'
+      tr('$added nova(s)'
       '${dup > 0 ? ', $dup já estavam aqui' : ''}'
-      '${notHim > 0 ? ', $notHim sem ele (ignoradas)' : ''}.',
+      '${notHim > 0 ? ', $notHim sem ele (ignoradas)' : ''}.'),
       important: true);
   return added > 0;
 }

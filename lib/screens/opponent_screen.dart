@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/account_field.dart';
 import 'fide_screens.dart';
 import '../widgets/form_fields.dart';
+import '../i18n.dart';
 
 /// Cria a pasta de preparação contra um oponente e começa a baixar as partidas
 /// em segundo plano.
@@ -52,7 +53,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
     final name = _name.text.trim();
     final cc = _chesscom.text.trim(), li = _lichess.text.trim();
     if (name.isEmpty || (cc.isEmpty && li.isEmpty && _fide == null)) {
-      toast(context, 'Preencha o nome e pelo menos um usuário ou o jogador FIDE.', important: true);
+      toast(context, tr('Preencha o nome e pelo menos um usuário ou o jogador FIDE.'), important: true);
       return;
     }
     setState(() => _busy = true);
@@ -74,7 +75,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
       if (cc.isNotEmpty || li.isNotEmpty) PrepDownloads.instance.start(f);
       // presencial: as transmissões e os PGNs ficam para depois, no cartão da fonte
       if (otb != null && mounted) {
-        toast(context, 'Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.', important: true);
+        toast(context, tr('Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.'), important: true);
       }
       if (mounted) Navigator.of(context).pop<Object>(f.id);
     } finally {
@@ -87,18 +88,18 @@ class _OpponentScreenState extends State<OpponentScreen> {
     return OutlinedButton.icon(
       onPressed: () async {
         final f = await editPrepFilter(context, value,
-            title: 'Filtro do $site', showColor: true, copyLabel: copyLabel, copyFrom: other);
+            title: tr('Filtro do $site'), showColor: true, copyLabel: copyLabel, copyFrom: other);
         if (f != null) onChanged(f);
       },
       icon: const Icon(Icons.filter_list),
-      label: Text('$site: ${value.summary(withColor: true)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      label: Text(tr('$site: ${value.summary(withColor: true)}'), maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Preparar contra oponente')),
+      appBar: AppBar(title: Text(tr('Preparar contra oponente'))),
       body: ListView(
         padding: const EdgeInsets.only(top: 12, bottom: 32),
         children: [
@@ -106,29 +107,29 @@ class _OpponentScreenState extends State<OpponentScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                LabeledField(label: 'Nome do oponente', controller: _name, hint: 'Ex.: João Silva'),
+                LabeledField(label: tr('Nome do oponente'), controller: _name, hint: tr('Ex.: João Silva')),
                 const SizedBox(height: 12),
                 AccountField(
                   site: 'chesscom',
-                  label: 'Usuário no Chess.com (opcional)',
+                  label: tr('Usuário no Chess.com (opcional)'),
                   controller: _chesscom,
                   onVerified: (u) => _verified.add('chesscom:${u.toLowerCase()}'),
                 ),
                 const SizedBox(height: 12),
                 AccountField(
                   site: 'lichess',
-                  label: 'Usuário no Lichess (opcional)',
+                  label: tr('Usuário no Lichess (opcional)'),
                   controller: _lichess,
                   onVerified: (u) => _verified.add('lichess:${u.toLowerCase()}'),
                 ),
                 const SizedBox(height: 12),
-                const Text('Jogador FIDE (opcional)', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                Text(tr('Jogador FIDE (opcional)'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                 const SizedBox(height: 4),
                 OutlinedButton.icon(
                   onPressed: _pickFide,
                   icon: const Icon(Icons.badge_outlined),
                   label: Text(
-                    _fide == null ? 'Vincular jogador FIDE' : '${_fide!.name} · FIDE ${_fide!.id}',
+                    tr(_fide == null ? 'Vincular jogador FIDE' : '${_fide!.name} · FIDE ${_fide!.id}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -136,11 +137,11 @@ class _OpponentScreenState extends State<OpponentScreen> {
                 if (_fide != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('${_fide!.ratingsLine}\nCria a fonte Presencial (transmissões e PGNs de torneios).',
+                    child: Text(tr('${_fide!.ratingsLine}\nCria a fonte Presencial (transmissões e PGNs de torneios).'),
                         style: const TextStyle(fontSize: 12)),
                   ),
                 const SizedBox(height: 16),
-                const Text('O que baixar de cada fonte', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                Text(tr('O que baixar de cada fonte'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                 const SizedBox(height: 4),
                 _filterButton('Chess.com', _fc, _fl, 'Igual ao Lichess', (f) => setState(() => _fc = f)),
                 const SizedBox(height: 8),
@@ -156,19 +157,19 @@ class _OpponentScreenState extends State<OpponentScreen> {
                   icon: _busy
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.track_changes),
-                  label: Text(_busy ? 'Conferindo as contas…' : 'Criar e baixar partidas'),
+                  label: Text(tr(_busy ? 'Conferindo as contas…' : 'Criar e baixar partidas')),
                 ),
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Text(
-              'Antes de criar, o app confere se cada conta existe e mostra o perfil para você confirmar. '
+              tr('Antes de criar, o app confere se cada conta existe e mostra o perfil para você confirmar. '
               'Com o jogador FIDE, entram também a ficha (rating) e as partidas presenciais. '
               'Cada conta vira uma pasta especial (só leitura) com o próprio filtro e as vistas Brancas e Pretas. '
               'O download é em segundo plano e sem limite. Depois dá para adicionar mais contas, trocar um '
-              'usuário digitado errado ou remover uma conta.',
+              'usuário digitado errado ou remover uma conta.'),
               style: TextStyle(fontSize: 12),
             ),
           ),
@@ -189,19 +190,19 @@ Future<bool> confirmAccount(BuildContext context, String site, String user) asyn
   }
   if (!context.mounted) return false;
   if (error != null && !error.offline) {
-    toast(context, '${siteLabel(site)}: ${error.message} Confira o nome de usuário.', important: true);
+    toast(context, tr('${siteLabel(site)}: ${error.message} Confira o nome de usuário.'), important: true);
     return false;
   }
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(error == null ? 'É este jogador?' : 'Sem conexão'),
-      content: Text(error == null
+      title: Text(tr(error == null ? 'É este jogador?' : 'Sem conexão')),
+      content: Text(tr(error == null
           ? '${siteLabel(site)}\n$summary'
-          : 'Não deu para conferir "$user" no ${siteLabel(site)}. Adicionar mesmo assim?'),
+          : 'Não deu para conferir "$user" no ${siteLabel(site)}. Adicionar mesmo assim?')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(error == null ? 'Não' : 'Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(error == null ? 'Sim, é ele' : 'Adicionar')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(error == null ? 'Não' : 'Cancelar'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(error == null ? 'Sim, é ele' : 'Adicionar'))),
       ],
     ),
   );
@@ -215,16 +216,16 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text('Adicionar conta de…', style: TextStyle(fontSize: 16)),
+          child: Text(tr('Adicionar conta de…'), style: TextStyle(fontSize: 16)),
         ),
-        ListTile(leading: const Icon(Icons.bolt), title: const Text('Chess.com'), onTap: () => Navigator.pop(ctx, 'chesscom')),
-        ListTile(leading: const Icon(Icons.bolt), title: const Text('Lichess'), onTap: () => Navigator.pop(ctx, 'lichess')),
+        ListTile(leading: const Icon(Icons.bolt), title: Text(tr('Chess.com')), onTap: () => Navigator.pop(ctx, 'chesscom')),
+        ListTile(leading: const Icon(Icons.bolt), title: Text(tr('Lichess')), onTap: () => Navigator.pop(ctx, 'lichess')),
         ListTile(
           leading: const Icon(Icons.event_seat_outlined),
-          title: const Text('Presencial (FIDE)'),
-          subtitle: const Text('Transmissões do Lichess e PGNs de torneios'),
+          title: Text(tr('Presencial (FIDE)')),
+          subtitle: Text(tr('Transmissões do Lichess e PGNs de torneios')),
           onTap: () => Navigator.pop(ctx, 'otb'),
         ),
       ]),
@@ -232,11 +233,11 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
   );
   if (site == null || !context.mounted) return false;
   if (site == 'otb') return _addOtb(context, opponent);
-  final user = await askText(context, title: 'Usuário no ${siteLabel(site)}', confirm: 'Conferir');
+  final user = await askText(context, title: tr('Usuário no ${siteLabel(site)}'), confirm: tr('Conferir'));
   if (user == null || user.trim().isEmpty || !context.mounted) return false;
   final existing = await sourcesOf(opponent);
   if (existing.any((s) => SourceInfo.of(s)!.site == site && SourceInfo.of(s)!.user.toLowerCase() == user.trim().toLowerCase())) {
-    if (context.mounted) toast(context, 'Essa conta já está neste oponente.', important: true);
+    if (context.mounted) toast(context, tr('Essa conta já está neste oponente.'), important: true);
     return false;
   }
   if (!context.mounted || !await confirmAccount(context, site, user.trim())) return false;
@@ -244,7 +245,7 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
   final base = existing.isEmpty ? PrepFilter() : sourceFilter(existing.first);
   if (!context.mounted) return false;
   final filter = await editPrepFilter(context, base,
-          title: 'Filtro do ${siteLabel(site)}', showColor: true) ??
+          title: tr('Filtro do ${siteLabel(site)}'), showColor: true) ??
       base;
   final s = await addSource(opponent, site, user.trim(), filter);
   PrepDownloads.instance.start(s);
@@ -262,12 +263,12 @@ Future<bool> _addOtb(BuildContext context, Folder opponent) async {
   }
   final existing = await sourcesOf(opponent);
   if (existing.any((s) => SourceInfo.of(s)!.isOtb && SourceInfo.of(s)!.user == '${p!.id}')) {
-    if (context.mounted) toast(context, 'Este oponente já tem a fonte presencial.', important: true);
+    if (context.mounted) toast(context, tr('Este oponente já tem a fonte presencial.'), important: true);
     return false;
   }
   await addOtbSource(opponent, p!, PrepFilter());
   if (context.mounted) {
-    toast(context, 'Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.', important: true);
+    toast(context, tr('Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.'), important: true);
   }
   return true;
 }
@@ -276,7 +277,7 @@ Future<bool> _addOtb(BuildContext context, Folder opponent) async {
 Future<bool> changeUserFlow(BuildContext context, Folder source) async {
   final info = SourceInfo.of(source)!;
   final user = await askText(context,
-      title: 'Trocar usuário do ${info.label}', initial: info.user, confirm: 'Conferir');
+      title: tr('Trocar usuário do ${info.label}'), initial: info.user, confirm: tr('Conferir'));
   if (user == null || user.trim().isEmpty || user.trim() == info.user || !context.mounted) return false;
   if (!await confirmAccount(context, info.site, user.trim()) || !context.mounted) return false;
   final n = (await LibraryDb.instance.gamesDeep(source.id!)).length;
@@ -305,7 +306,7 @@ Future<bool> editSourceFilter(BuildContext context, Folder source) async {
   final nf = await editPrepFilter(
     context,
     sourceFilter(source),
-    title: 'Filtro do ${info.label}',
+    title: tr('Filtro do ${info.label}'),
     showColor: true,
     copyLabel: other == null ? null : 'Igual ao ${other.name}',
     copyFrom: other == null ? null : sourceFilter(other),

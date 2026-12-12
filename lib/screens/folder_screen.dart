@@ -19,6 +19,7 @@ import 'opponent_screen.dart';
 import 'fide_screens.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
+import '../i18n.dart';
 
 class FolderScreen extends StatefulWidget {
   const FolderScreen({super.key, required this.folderId, this.colorView});
@@ -141,18 +142,18 @@ class _FolderScreenState extends State<FolderScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(parentNames.isEmpty ? 'Biblioteca ›' : 'Biblioteca › $parentNames ›',
+            Text(tr(parentNames.isEmpty ? 'Biblioteca ›' : 'Biblioteca › $parentNames ›'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
-            Text(widget.colorView != null ? '$_viewName (vista automática)' : f?.name ?? '',
+            Text(tr(widget.colorView != null ? '$_viewName (vista automática)' : f?.name ?? ''),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
           ],
         ),
         actions: [
           if (f != null && widget.colorView == null)
             IconButton(
-              tooltip: 'Mais opções da pasta',
+              tooltip: tr('Mais opções da pasta'),
               icon: const Icon(Icons.more_vert),
               onPressed: () => folderActions(context, f, _load),
             ),
@@ -179,22 +180,22 @@ class _FolderScreenState extends State<FolderScreen> {
                       if (_conflict != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-                          child: Text(_conflict!, style: const TextStyle(fontSize: 12, color: AppColors.analysis)),
+                          child: Text(tr(_conflict!), style: const TextStyle(fontSize: 12, color: AppColors.analysis)),
                         ),
                       if (_games.length != _totalGames)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                          child: Text('Mostrando ${_games.length} de $_totalGames partidas (filtro de ver; nada foi apagado).',
+                          child: Text(tr('Mostrando ${_games.length} de $_totalGames partidas (filtro de ver; nada foi apagado).'),
                               style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                         ),
                     ],
                     if (_isSource && widget.colorView == null) ...[
-                      const SectionHeader('Vistas por cor'),
+                      SectionHeader(tr('Vistas por cor')),
                       _viewTile(f, 'white', _whites, _whitesAll),
                       _viewTile(f, 'black', _blacks, _blacksAll),
                     ],
                     if (_subs.isNotEmpty) ...[
-                      SectionHeader('Subpastas', trailing: FolderSortButton(onChanged: _load)),
+                      SectionHeader(tr('Subpastas'), trailing: FolderSortButton(onChanged: _load)),
                       for (final s in _subs)
                         FolderTile(
                           summary: s,
@@ -204,17 +205,17 @@ class _FolderScreenState extends State<FolderScreen> {
                         ),
                     ],
                     SectionHeader(
-                      'Partidas · ${_games.length}',
+                      tr('Partidas · ${_games.length}'),
                       trailing: PopupMenuButton<String>(
                         initialValue: _sort,
                         onSelected: (v) {
                           AppSettings.instance.folderSort = v;
                           _load();
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'round', child: Text('Por rodada')),
-                          PopupMenuItem(value: 'date', child: Text('Por data')),
-                          PopupMenuItem(value: 'added', child: Text('Adicionadas por último')),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'round', child: Text(tr('Por rodada'))),
+                          PopupMenuItem(value: 'date', child: Text(tr('Por data'))),
+                          PopupMenuItem(value: 'added', child: Text(tr('Adicionadas por último'))),
                         ],
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -222,11 +223,11 @@ class _FolderScreenState extends State<FolderScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                switch (_sort) {
+                                tr(switch (_sort) {
                                   'date' => 'Por data',
                                   'added' => 'Recentes',
                                   _ => 'Por rodada',
-                                },
+                                }),
                                 style: const TextStyle(color: AppColors.accent, fontSize: 13),
                               ),
                               const Icon(Icons.expand_more, size: 18, color: AppColors.accent),
@@ -241,9 +242,9 @@ class _FolderScreenState extends State<FolderScreen> {
                       Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                            _isSource
+                            tr(_isSource
                                 ? 'Nenhuma partida ainda. Toque em Atualizar para baixar.'
-                                : 'Nenhuma partida aqui ainda. Toque em + Partida.',
+                                : 'Nenhuma partida aqui ainda. Toque em + Partida.'),
                             textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
                       ),
                   ],
@@ -267,7 +268,7 @@ class _FolderScreenState extends State<FolderScreen> {
             if (id != null) _load();
           },
           icon: const Icon(Icons.create_new_folder_outlined),
-          label: const Text('Nova subpasta'),
+          label: Text(tr('Nova subpasta')),
         ),
         const SizedBox(height: 12),
         FloatingActionButton.extended(
@@ -278,7 +279,7 @@ class _FolderScreenState extends State<FolderScreen> {
             _load();
           },
           icon: const Icon(Icons.add),
-          label: const Text('Partida'),
+          label: Text(tr('Partida')),
         ),
       ],
     );
@@ -310,12 +311,12 @@ class _FolderScreenState extends State<FolderScreen> {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('INFORMAÇÕES DA PASTA', style: sectionLabelStyle)),
-              TextButton(onPressed: _editInfo, child: const Text('Configurar')),
+              Expanded(child: Text(tr('INFORMAÇÕES DA PASTA'), style: sectionLabelStyle)),
+              TextButton(onPressed: _editInfo, child: Text(tr('Configurar'))),
             ],
           ),
           if (items.isEmpty)
-            const Text('Adicione evento, local, datas e ritmo para preencher as partidas automaticamente.',
+            Text(tr('Adicione evento, local, datas e ritmo para preencher as partidas automaticamente.'),
                 style: TextStyle(fontSize: 13, color: AppColors.textMuted))
           else
             Wrap(
@@ -359,15 +360,15 @@ class _FolderScreenState extends State<FolderScreen> {
       FideCard(folder: f, onChanged: _load),
       const SizedBox(height: 4),
       Text(
-        sources.isEmpty
+        tr(sources.isEmpty
             ? 'Nenhuma conta ainda: adicione uma do Chess.com ou do Lichess.'
-            : 'Contas: ${sources.map((s) => s.name).join(' · ')}',
+            : 'Contas: ${sources.map((s) => s.name).join(' · ')}'),
         style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong),
       ),
       if (sources.any(sourceFilterChanged))
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 2),
-          child: Text('Um filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
+          child: Text(tr('Um filtro mudou desde o último download — toque em Atualizar para trazer o restante.'),
               style: TextStyle(fontSize: 12, color: AppColors.analysis)),
         ),
       _downloadStatus(f),
@@ -382,7 +383,7 @@ class _FolderScreenState extends State<FolderScreen> {
             if (await addSourceFlow(context, f)) _load();
           },
           icon: const Icon(Icons.add, size: 18),
-          label: const Text('Adicionar conta'),
+          label: Text(tr('Adicionar conta')),
         ),
         _treeButton(f),
       ]),
@@ -398,13 +399,13 @@ class _FolderScreenState extends State<FolderScreen> {
       return OutlinedButton.icon(
         onPressed: pausing ? null : () => dl.pause(f.id!),
         icon: const Icon(Icons.pause, size: 18),
-        label: Text(pausing ? 'Pausando…' : 'Pausar'),
+        label: Text(tr(pausing ? 'Pausando…' : 'Pausar')),
       );
     }
     return OutlinedButton.icon(
       onPressed: disabled ? null : () => dl.start(f),
       icon: Icon(dl.isPaused(f.id!) ? Icons.play_arrow : Icons.sync, size: 18),
-      label: Text(dl.isPaused(f.id!) ? 'Continuar' : label),
+      label: Text(tr(dl.isPaused(f.id!) ? 'Continuar' : label)),
     );
   }
 
@@ -441,7 +442,7 @@ class _FolderScreenState extends State<FolderScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                [st.message, ...st.errors].join('\n'),
+                tr([st.message, ...st.errors].join('\n')),
                 style: TextStyle(fontSize: 12, color: st.errors.isEmpty ? AppColors.text : AppColors.loss),
               ),
             ),
@@ -458,21 +459,21 @@ class _FolderScreenState extends State<FolderScreen> {
             showDragHandle: true,
             builder: (ctx) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text('Árvore com ele jogando de…', style: TextStyle(fontSize: 16)),
+                  child: Text(tr('Árvore com ele jogando de…'), style: TextStyle(fontSize: 16)),
                 ),
                 ListTile(
                     leading: const ColorSwatchBox(white: true, size: 18),
-                    title: const Text('Brancas'),
+                    title: Text(tr('Brancas')),
                     onTap: () => Navigator.pop(ctx, 'white')),
                 ListTile(
                     leading: const ColorSwatchBox(white: false, size: 18),
-                    title: const Text('Pretas'),
+                    title: Text(tr('Pretas')),
                     onTap: () => Navigator.pop(ctx, 'black')),
                 ListTile(
                     leading: const Icon(Icons.all_inclusive),
-                    title: const Text('As duas cores'),
+                    title: Text(tr('As duas cores')),
                     onTap: () => Navigator.pop(ctx, '')),
               ]),
             ),
@@ -481,7 +482,7 @@ class _FolderScreenState extends State<FolderScreen> {
           await openTreeOnBoard(context, f, color);
         },
         icon: const Icon(Icons.account_tree_outlined, size: 18),
-        label: const Text('Abrir árvore'),
+        label: Text(tr('Abrir árvore')),
       );
 
   /// Cartão de uma fonte (conta do Chess.com ou do Lichess): só leitura.
@@ -502,20 +503,20 @@ class _FolderScreenState extends State<FolderScreen> {
                 onTap: () {
                   // toque copia o usuário (ou o ID FIDE, no presencial)
                   Clipboard.setData(ClipboardData(text: info.user));
-                  toast(context, info.isOtb ? 'ID FIDE ${info.user} copiado.' : 'Usuário ${info.user} copiado.',
+                  toast(context, tr(info.isOtb ? 'ID FIDE ${info.user} copiado.' : 'Usuário ${info.user} copiado.'),
                       important: true);
                 },
                 child: Text(
-                  info.isOtb
+                  tr(info.isOtb
                       ? 'PRESENCIAL · ${folderMeta(f)['name'] ?? 'FIDE ${info.user}'}'
-                      : '${info.label.toUpperCase()} · ${info.user}',
+                      : '${info.label.toUpperCase()} · ${info.user}'),
                   style: sectionLabelStyle.copyWith(color: AppColors.textStrong)),
               ),
             ),
           ]),
           const SizedBox(height: 4),
-          const Text('Conta sincronizada: as partidas vêm do site e esta pasta é só leitura. '
-              'Para estudar uma linha, use "Copiar para outra pasta" (ex.: Prep).',
+          Text(tr('Conta sincronizada: as partidas vêm do site e esta pasta é só leitura. '
+              'Para estudar uma linha, use "Copiar para outra pasta" (ex.: Prep).'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           InkWell(
             onTap: () async {
@@ -527,7 +528,7 @@ class _FolderScreenState extends State<FolderScreen> {
                 const Icon(Icons.filter_list, size: 16, color: AppColors.accent),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('Filtro: ${sourceFilter(f).summary(withColor: true)}',
+                  child: Text(tr('Filtro: ${sourceFilter(f).summary(withColor: true)}'),
                       style: const TextStyle(fontSize: 12.5, color: AppColors.accent)),
                 ),
               ]),
@@ -535,12 +536,12 @@ class _FolderScreenState extends State<FolderScreen> {
           ),
           if (info.isOtb) _otbSummary(f),
           if (sourceFilterChanged(f))
-            const Text('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.',
+            Text(tr('O filtro mudou desde o último download — toque em Atualizar para trazer o restante.'),
                 style: TextStyle(fontSize: 12, color: AppColors.analysis)),
           if (ignored > 0)
             Row(children: [
               Expanded(
-                child: Text('$ignored partida(s) apagada(s) ficam de fora ao atualizar.',
+                child: Text(tr('$ignored partida(s) apagada(s) ficam de fora ao atualizar.'),
                     style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
               TextButton(
@@ -552,7 +553,7 @@ class _FolderScreenState extends State<FolderScreen> {
                   await restoreIgnored(f);
                   _load();
                 },
-                child: const Text('Restaurar'),
+                child: Text(tr('Restaurar')),
               ),
             ]),
           _downloadStatus(f),
@@ -571,14 +572,14 @@ class _FolderScreenState extends State<FolderScreen> {
                   }
                 },
                 icon: const Icon(Icons.cell_tower, size: 18),
-                label: Text('Torneios (${otbFound(f).length + otbTours(f).length})'),
+                label: Text(tr('Torneios (${otbFound(f).length + otbTours(f).length})')),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
                   if (await importOtbFlow(context, f)) _load();
                 },
                 icon: const Icon(Icons.upload_file, size: 18),
-                label: const Text('Importar PGN'),
+                label: Text(tr('Importar PGN')),
               ),
             ] else
               ListenableBuilder(
@@ -590,7 +591,7 @@ class _FolderScreenState extends State<FolderScreen> {
                           if (await changeUserFlow(context, f)) _load();
                         },
                   icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                  label: const Text('Trocar usuário'),
+                  label: Text(tr('Trocar usuário')),
                 ),
               ),
             _treeButton(f),
@@ -629,7 +630,7 @@ class _FolderScreenState extends State<FolderScreen> {
           padding: EdgeInsets.only(top: 2, right: 6),
           child: Icon(Icons.travel_explore, size: 16, color: AppColors.accent),
         ),
-        Expanded(child: Text(lines.join('\n'), style: const TextStyle(fontSize: 12))),
+        Expanded(child: Text(tr(lines.join('\n')), style: const TextStyle(fontSize: 12))),
       ]),
     );
   }
@@ -644,18 +645,18 @@ class _FolderScreenState extends State<FolderScreen> {
             ColorSwatchBox(white: color == 'white', size: 18),
             const SizedBox(width: 16),
             Expanded(
-              child: Text(color == 'white' ? 'Brancas' : 'Pretas',
+              child: Text(tr(color == 'white' ? 'Brancas' : 'Pretas'),
                   style: const TextStyle(fontSize: 15, color: AppColors.textStrong)),
             ),
-            Text(count == all ? '$count' : '$count de $all', style: const TextStyle(color: AppColors.textMuted)),
+            Text(tr(count == all ? '$count' : '$count de $all'), style: const TextStyle(color: AppColors.textMuted)),
             const Icon(Icons.chevron_right, color: AppColors.textMuted),
           ]),
         ),
       );
 
-  Widget _viewNote() => const Padding(
+  Widget _viewNote() => Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-        child: Text('Partidas em que ele jogou com esta cor (pela cor gravada em cada partida).',
+        child: Text(tr('Partidas em que ele jogou com esta cor (pela cor gravada em cada partida).'),
             style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
       );
 
@@ -664,6 +665,6 @@ class _FolderScreenState extends State<FolderScreen> {
   Widget _pill(String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(4)),
-        child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.textStrong)),
+        child: Text(tr(text), style: const TextStyle(fontSize: 12, color: AppColors.textStrong)),
       );
 }

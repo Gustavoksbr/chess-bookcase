@@ -14,6 +14,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'engine_settings_screen.dart';
+import '../i18n.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -44,7 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _exportAll() async {
     final games = await LibraryDb.instance.allGames();
     if (!mounted) return;
-    await shareGames(context, games, fileName: 'chess-bookcase-backup', keepFolders: true);
+    await shareGames(context, games, fileName: 'rookcase-backup', keepFolders: true);
   }
 
   Future<void> _importBackup() async {
@@ -53,9 +54,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
       final ids = await importPgnText(text, null);
-      if (mounted) toast(context, '${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}, com as pastas.', important: true);
+      if (mounted) toast(context, tr('${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}, com as pastas.'), important: true);
     } catch (e) {
-      if (mounted) toast(context, 'Não consegui importar: $e', important: true);
+      if (mounted) toast(context, tr('Não consegui importar: $e'), important: true);
     }
   }
 
@@ -77,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     height: 36,
                     child: Image(image: p.assets[PieceKind.whiteKnight]!),
                   ),
-                  title: Text(p.label),
+                  title: Text(tr(p.label)),
                   trailing: p == s.pieceSet ? const Icon(Icons.check, color: AppColors.accent) : null,
                   onTap: () => Navigator.pop(ctx, p),
                 ),
@@ -95,36 +96,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(title: Text(tr('Ajustes'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          const SectionHeader('Análise'),
+          SectionHeader(tr('Análise')),
           ListTile(
             leading: const Icon(Icons.memory),
-            title: const Text('Motor de análise (Stockfish)'),
-            subtitle: Text(s.engineEnabled
+            title: Text(tr('Motor de análise (Stockfish)')),
+            subtitle: Text(tr(s.engineEnabled
                 ? '${s.engineFlavor == EngineFlavor.full ? 'Rede completa' : 'Lite'} · ${s.multiPv} linha(s) · ${s.threads} thread(s)'
-                : 'Desligado'),
+                : 'Desligado')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EngineSettingsScreen())),
           ),
-          const SectionHeader('Tabuleiro'),
+          SectionHeader(tr('Tabuleiro')),
           ListTile(
             leading: const Icon(Icons.extension_outlined),
-            title: const Text('Peças'),
-            subtitle: Text(s.pieceSet.label),
+            title: Text(tr('Peças')),
+            subtitle: Text(tr(s.pieceSet.label)),
             onTap: _pickPieces,
           ),
           ListTile(
             leading: const Icon(Icons.grid_view),
-            title: const Text('Cores do tabuleiro'),
-            subtitle: Text(s.boardThemeName),
+            title: Text(tr('Cores do tabuleiro')),
+            subtitle: Text(tr(s.boardThemeName)),
             onTap: () async {
               final name = await showDialog<String>(
                 context: context,
                 builder: (ctx) => SimpleDialog(
-                  title: const Text('Cores do tabuleiro'),
+                  title: Text(tr('Cores do tabuleiro')),
                   children: [
                     for (final e in AppSettings.boardThemes.entries)
                       SimpleDialogOption(
@@ -134,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Container(width: 18, height: 18, color: e.value.lightSquare),
                             Container(width: 18, height: 18, color: e.value.darkSquare),
                             const SizedBox(width: 12),
-                            Text(e.key),
+                            Text(tr(e.key)),
                             if (e.key == s.boardThemeName) ...[
                               const Spacer(),
                               const Icon(Icons.check, color: AppColors.accent),
@@ -150,75 +151,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.abc),
-            title: const Text('Mostrar coordenadas'),
+            title: Text(tr('Mostrar coordenadas')),
             value: s.showCoordinates,
             onChanged: (v) => s.showCoordinates = v,
           ),
-          const SectionHeader('Comportamento'),
+          SectionHeader(tr('Comportamento')),
           SwitchListTile(
             secondary: const Icon(Icons.help_outline),
-            title: const Text('Confirmar antes de descartar análises'),
-            subtitle: const Text('Ao fechar um tabuleiro ou voltar de Analisar para Editar'),
+            title: Text(tr('Confirmar antes de descartar análises')),
+            subtitle: Text(tr('Ao fechar um tabuleiro ou voltar de Analisar para Editar')),
             value: s.confirmDiscard,
             onChanged: (v) => s.confirmDiscard = v,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_none),
-            title: const Text('Avisos rápidos'),
-            subtitle: const Text('"PGN copiado", "Nova variante"… (erros sempre aparecem)'),
+            title: Text(tr('Avisos rápidos')),
+            subtitle: Text(tr('"PGN copiado", "Nova variante"… (erros sempre aparecem)')),
             value: s.showNotices,
             onChanged: (v) => s.showNotices = v,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.touch_app_outlined),
-            title: const Text('Dicas ao segurar os botões'),
-            subtitle: const Text('Mostra o nome do botão ao segurar o dedo nele'),
+            title: Text(tr('Dicas ao segurar os botões')),
+            subtitle: Text(tr('Mostra o nome do botão ao segurar o dedo nele')),
             value: s.showTooltips,
             onChanged: (v) => s.showTooltips = v,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.person_outline),
-            title: const Text('Nomes e rating junto ao tabuleiro'),
-            subtitle: const Text('Desligue para sobrar mais espaço em telas pequenas'),
+            title: Text(tr('Nomes e rating junto ao tabuleiro')),
+            subtitle: Text(tr('Desligue para sobrar mais espaço em telas pequenas')),
             value: s.showPlayerNames,
             onChanged: (v) => s.showPlayerNames = v,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.balance_outlined),
-            title: const Text('Contador de material'),
-            subtitle: const Text('Peças capturadas a mais e a vantagem (+3)'),
+            title: Text(tr('Contador de material')),
+            subtitle: Text(tr('Peças capturadas a mais e a vantagem (+3)')),
             value: s.showMaterial,
             onChanged: (v) => s.showMaterial = v,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.timer_outlined),
-            title: const Text('Relógio das partidas'),
-            subtitle: const Text('Tempo restante em cada lance, quando a partida tem (Chess.com, Lichess)'),
+            title: Text(tr('Relógio das partidas')),
+            subtitle: Text(tr('Tempo restante em cada lance, quando a partida tem (Chess.com, Lichess)')),
             value: s.showClocks,
             onChanged: (v) => s.showClocks = v,
           ),
-          const SectionHeader('Biblioteca'),
+          SectionHeader(tr('Biblioteca')),
           ListTile(
             leading: const Icon(Icons.person_outline),
-            title: const Text('Seus nomes nas partidas'),
-            subtitle: Text(s.myNames.isEmpty
+            title: Text(tr('Seus nomes nas partidas')),
+            subtitle: Text(tr(s.myNames.isEmpty
                 ? 'Para marcar sua cor e calcular placares ao importar'
-                : s.myNames),
+                : s.myNames)),
             onTap: () async {
               final v = await askText(context,
-                  title: 'Seus nomes (separados por vírgula)',
+                  title: tr('Seus nomes (separados por vírgula)'),
                   initial: s.myNames,
-                  hint: 'Ex.: Ana Souza, anasouza');
+                  hint: tr('Ex.: Ana Souza, anasouza'));
               if (v != null) s.myNames = v;
             },
           ),
-          const SectionHeader('Conta do Lichess'),
+          SectionHeader(tr('Idioma')),
+          ListTile(
+            leading: const Icon(Icons.translate),
+            title: Text(kLanguages[appLang] ?? appLang),
+            subtitle: Text(tr('Português ou inglês')),
+            onTap: () async {
+              final v = await showDialog<String>(
+                context: context,
+                builder: (ctx) => SimpleDialog(
+                  title: Text(tr('Idioma')),
+                  children: [
+                    for (final e in kLanguages.entries)
+                      SimpleDialogOption(onPressed: () => Navigator.pop(ctx, e.key), child: Text(e.value)),
+                  ],
+                ),
+              );
+              if (v == null || v == appLang) return;
+              setLang(v);
+              AppSettings.instance.lang = v;
+            },
+          ),
+          SectionHeader(tr('Conta do Lichess')),
           ListTile(
             leading: const Icon(Icons.menu_book_outlined),
-            title: Text(LichessAccount.instance.connected
+            title: Text(tr(LichessAccount.instance.connected
                 ? 'Conectado como ${LichessAccount.instance.user}'
-                : 'Não conectado'),
-            subtitle: const Text('Para enviar partidas e pastas para estudos do Lichess'),
+                : 'Não conectado')),
+            subtitle: Text(tr('Para enviar partidas e pastas para estudos do Lichess')),
             trailing: TextButton(
               onPressed: () async {
                 if (LichessAccount.instance.connected) {
@@ -228,49 +250,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
                 if (mounted) setState(() {});
               },
-              child: Text(LichessAccount.instance.connected ? 'Desconectar' : 'Conectar'),
+              child: Text(tr(LichessAccount.instance.connected ? 'Desconectar' : 'Conectar')),
             ),
           ),
-          const SectionHeader('Backup'),
+          SectionHeader(tr('Backup')),
           ListTile(
             leading: const Icon(Icons.ios_share),
-            title: const Text('Exportar toda a biblioteca'),
-            subtitle: const Text('Um arquivo .pgn com todas as partidas e as pastas'),
+            title: Text(tr('Exportar toda a biblioteca')),
+            subtitle: Text(tr('Um arquivo .pgn com todas as partidas e as pastas')),
             onTap: _exportAll,
           ),
           ListTile(
             leading: const Icon(Icons.file_open_outlined),
-            title: const Text('Importar backup ou arquivo .pgn'),
-            subtitle: const Text('Recria as pastas de um backup do Chess Bookcase'),
+            title: Text(tr('Importar backup ou arquivo .pgn')),
+            subtitle: Text(tr('Recria as pastas de um backup do Rookcase (ou do Chess Bookcase)')),
             onTap: _importBackup,
           ),
           ListTile(
             leading: const Icon(Icons.bug_report_outlined),
-            title: const Text('Enviar relatório de erros'),
-            subtitle: const Text('Se o app fechou sozinho ou algo deu errado'),
+            title: Text(tr('Enviar relatório de erros')),
+            subtitle: Text(tr('Se o app fechou sozinho ou algo deu errado')),
             onTap: () async {
               final f = await CrashLog.file();
               if (!context.mounted) return;
               if (f == null) {
-                toast(context, 'Nenhum erro registrado.', important: true);
+                toast(context, tr('Nenhum erro registrado.'), important: true);
                 return;
               }
-              await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: 'Erros do Chess Bookcase'));
+              await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: 'Erros do Rookcase'));
             },
           ),
-          const SectionHeader('Sobre'),
-          const ListTile(
+          SectionHeader(tr('Sobre')),
+          ListTile(
             leading: Icon(Icons.info_outline),
-            title: Text('Chess Bookcase'),
+            title: Text(tr('Rookcase')),
             subtitle: Text(
-              'Software livre (GPL-3.0). Usa o tabuleiro e a lógica de xadrez do Lichess '
-              '(chessground, dartchess), o Stockfish e a base de aberturas do Lichess.',
+              tr('Software livre (GPL-3.0). Usa o tabuleiro e a lógica de xadrez do Lichess '
+              '(chessground, dartchess), o Stockfish e a base de aberturas do Lichess.'),
             ),
           ),
           ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: const Text('Licenças'),
-            onTap: () => showLicensePage(context: context, applicationName: 'Chess Bookcase'),
+            title: Text(tr('Licenças')),
+            onTap: () => showLicensePage(context: context, applicationName: 'Rookcase'),
           ),
         ],
       ),

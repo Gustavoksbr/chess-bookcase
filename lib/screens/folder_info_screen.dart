@@ -7,6 +7,7 @@ import '../folder_defaults.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
+import '../i18n.dart';
 
 class FolderInfoScreen extends StatefulWidget {
   const FolderInfoScreen({super.key, required this.folder});
@@ -69,14 +70,14 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
         changed++;
       }
     }
-    if (mounted) toast(context, '$changed partida(s) completada(s) com os padrões.', important: true);
+    if (mounted) toast(context, tr('$changed partida(s) completada(s) com os padrões.'), important: true);
   }
 
   Widget _check(String label, bool value, ValueChanged<bool> onChanged) => CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
         controlAffinity: ListTileControlAffinity.leading,
-        title: Text(label, style: const TextStyle(fontSize: 13)),
+        title: Text(tr(label), style: const TextStyle(fontSize: 13)),
         value: value,
         onChanged: (v) => setState(() => onChanged(v ?? false)),
       );
@@ -89,7 +90,7 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Configurar pasta'),
+          title: Text(tr('Configurar pasta')),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -98,7 +99,7 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
                   await _save();
                   if (context.mounted) Navigator.of(context).pop();
                 },
-                child: const Text('Concluído'),
+                child: Text(tr('Concluído')),
               ),
             ),
           ],
@@ -106,29 +107,29 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
         body: ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
-            const SectionHeader('Pasta'),
+            SectionHeader(tr('Pasta')),
             Panel(
               child: Column(
                 children: [
-                  LabeledField(label: 'Nome', controller: _name),
+                  LabeledField(label: tr('Nome'), controller: _name),
                   const SizedBox(height: 12),
                   Row(children: [
                     Expanded(
-                        child: DateField(label: 'Início', value: _start, onChanged: (v) => setState(() => _start = v))),
+                        child: DateField(label: tr('Início'), value: _start, onChanged: (v) => setState(() => _start = v))),
                     const SizedBox(width: 10),
-                    Expanded(child: DateField(label: 'Fim', value: _end, onChanged: (v) => setState(() => _end = v))),
+                    Expanded(child: DateField(label: tr('Fim'), value: _end, onChanged: (v) => setState(() => _end = v))),
                   ]),
                   const SizedBox(height: 12),
-                  LabeledField(label: 'Notas', controller: _notes, maxLines: 4),
+                  LabeledField(label: tr('Notas'), controller: _notes, maxLines: 4),
                 ],
               ),
             ),
-            const SectionHeader('Padrões das partidas'),
-            const Padding(
+            SectionHeader(tr('Padrões das partidas')),
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                'Toda partida nova desta pasta (e das subpastas) já vem com os itens marcados. '
-                'Cada partida pode ser alterada depois, fora do padrão.',
+                tr('Toda partida nova desta pasta (e das subpastas) já vem com os itens marcados. '
+                'Cada partida pode ser alterada depois, fora do padrão.'),
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -137,16 +138,16 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _check('Evento / torneio', _d.event, (v) => _d.event = v),
-                  LabeledField(label: 'Evento', controller: _event, hint: 'Ex.: Aberto de Campo Mourão 2026'),
+                  LabeledField(label: tr('Evento'), controller: _event, hint: tr('Ex.: Aberto de Campo Mourão 2026')),
                   const SizedBox(height: 8),
                   _check('Local', _d.site, (v) => _d.site = v),
-                  LabeledField(label: 'Local', controller: _site, hint: 'Ex.: Campo Mourão, PR'),
+                  LabeledField(label: tr('Local'), controller: _site, hint: tr('Ex.: Campo Mourão, PR')),
                   const SizedBox(height: 8),
                   _check('Ritmo', _d.time, (v) => _d.time = v),
                   Row(children: [
                     Expanded(
                       child: LabeledField(
-                        label: 'Tempo (min)',
+                        label: tr('Tempo (min)'),
                         controller: _base,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => _updateSpeed(),
@@ -155,7 +156,7 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: LabeledField(
-                        label: 'Incremento (s)',
+                        label: tr('Incremento (s)'),
                         controller: _inc,
                         keyboardType: TextInputType.number,
                         onChanged: (_) => _updateSpeed(),
@@ -175,9 +176,9 @@ class _FolderInfoScreenState extends State<FolderInfoScreen> {
                   OutlinedButton.icon(
                     onPressed: _applyToExisting,
                     icon: const Icon(Icons.done_all, size: 18),
-                    label: const Text('Completar as partidas que já estão aqui'),
+                    label: Text(tr('Completar as partidas que já estão aqui')),
                   ),
-                  const Text('Só preenche campos vazios; nada que você já escreveu é trocado.',
+                  Text(tr('Só preenche campos vazios; nada que você já escreveu é trocado.'),
                       style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                 ],
               ),

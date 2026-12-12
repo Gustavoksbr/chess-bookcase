@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'add_game_screen.dart';
 import 'folder_screen.dart';
 import '../main.dart';
+import '../i18n.dart';
 
 /// Tela inicial: pastas da raiz, partidas recentes e busca.
 class LibraryScreen extends StatefulWidget {
@@ -110,16 +111,16 @@ class LibraryScreenState extends State<LibraryScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const Row(
+        title: Row(
           children: [
             Icon(Icons.collections_bookmark_outlined, color: AppColors.accent),
             SizedBox(width: 10),
-            Text('Chess Bookcase'),
+            Text(tr('Rookcase')),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Nova pasta',
+            tooltip: tr('Nova pasta'),
             icon: const Icon(Icons.create_new_folder_outlined),
             onPressed: () async {
               final id = await createFolderDialog(context, null);
@@ -129,7 +130,7 @@ class LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Nova pasta ou partida',
+        tooltip: tr('Nova pasta ou partida'),
         onPressed: _add,
         child: const Icon(Icons.add, size: 28),
       ),
@@ -146,7 +147,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                       controller: _search,
                       onChanged: _onSearchChanged,
                       decoration: InputDecoration(
-                        hintText: 'Buscar partidas, jogadores, aberturas…',
+                        hintText: tr('Buscar partidas, jogadores, aberturas…'),
                         prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
                         fillColor: AppColors.surface,
                         suffixIcon: _search.text.isEmpty
@@ -171,12 +172,12 @@ class LibraryScreenState extends State<LibraryScreen> {
   List<Widget> _buildResults() {
     final r = _results!;
     return [
-      SectionHeader('${r.length} resultado${r.length == 1 ? '' : 's'}'),
+      SectionHeader(tr('${r.length} resultado${r.length == 1 ? '' : 's'}')),
       for (final g in r) GameTile(game: g, onTap: () => _openGame(g), onLongPress: () => gameActions(context, g, reload)),
       if (r.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Nada encontrado.', textAlign: TextAlign.center),
+          child: Text(tr('Nada encontrado.'), textAlign: TextAlign.center),
         ),
     ];
   }
@@ -185,7 +186,7 @@ class LibraryScreenState extends State<LibraryScreen> {
     final empty = _folders.isEmpty && _games.isEmpty;
     return [
       if (_recent.isNotEmpty) ...[
-        const SectionHeader('Continuar de onde parou'),
+        SectionHeader(tr('Continuar de onde parou')),
         SizedBox(
           height: 96,
           child: ListView.separated(
@@ -208,11 +209,11 @@ class LibraryScreenState extends State<LibraryScreen> {
             children: [
               const Icon(Icons.collections_bookmark_outlined, size: 56, color: AppColors.textFaint),
               const SizedBox(height: 16),
-              const Text('Sua biblioteca está vazia',
+              Text(tr('Sua biblioteca está vazia'),
                   style: TextStyle(fontSize: 17, color: AppColors.textStrong, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              const Text(
-                'Crie uma pasta (ex.: "Torneio Floripa 2020") e adicione partidas digitando no tabuleiro ou importando PGN.',
+              Text(
+                tr('Crie uma pasta (ex.: "Torneio Floripa 2020") e adicione partidas digitando no tabuleiro ou importando PGN.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
@@ -222,13 +223,13 @@ class LibraryScreenState extends State<LibraryScreen> {
                   if (id != null) reload();
                 },
                 icon: const Icon(Icons.create_new_folder_outlined),
-                label: const Text('Criar pasta'),
+                label: Text(tr('Criar pasta')),
               ),
             ],
           ),
         ),
       if (_folders.isNotEmpty) ...[
-        SectionHeader('Pastas', trailing: FolderSortButton(onChanged: reload)),
+        SectionHeader(tr('Pastas'), trailing: FolderSortButton(onChanged: reload)),
         for (final f in _folders)
           FolderTile(
             summary: f,
@@ -237,7 +238,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           ),
       ],
       if (_games.isNotEmpty) ...[
-        const SectionHeader('Partidas sem pasta'),
+        SectionHeader(tr('Partidas sem pasta')),
         for (final g in _games)
           GameTile(
             game: g,
@@ -279,12 +280,12 @@ class _RecentCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
               const SizedBox(height: 4),
-              Text(folder,
+              Text(tr(folder),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 4),
-              Text(moves > 0 ? '$moves lances' : 'Sem lances',
+              Text(tr(moves > 0 ? '$moves lances' : 'Sem lances'),
                   style: const TextStyle(fontSize: 12, color: AppColors.good)),
             ],
           ),

@@ -8,9 +8,10 @@ import '../db/models.dart';
 import '../prep/opponents.dart' show PrepDownloads;
 import '../settings.dart';
 import '../theme.dart';
+import '../i18n.dart';
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.label, {super.key, this.trailing, this.padding});
+  SectionHeader(tr(this.label), {super.key, this.trailing, this.padding});
   final String label;
   final Widget? trailing;
   final EdgeInsets? padding;
@@ -21,7 +22,7 @@ class SectionHeader extends StatelessWidget {
       padding: padding ?? const EdgeInsets.fromLTRB(16, 18, 8, 6),
       child: Row(
         children: [
-          Expanded(child: Text(label.toUpperCase(), style: sectionLabelStyle)),
+          Expanded(child: Text(tr(label.toUpperCase()), style: sectionLabelStyle)),
           if (trailing != null) trailing!,
         ],
       ),
@@ -75,7 +76,7 @@ class ResultChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
       child: Text(
-        displayResult(game.result),
+        tr(displayResult(game.result)),
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 13,
@@ -144,7 +145,7 @@ class GameTile extends StatelessWidget {
             if (round.isNotEmpty)
               SizedBox(
                 width: 34,
-                child: Text(round,
+                child: Text(tr(round),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
               ),
             Expanded(
@@ -155,7 +156,7 @@ class GameTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   _playerRow(false, playerWithElo(game.black, game.blackElo, 'Pretas')),
                   const SizedBox(height: 3),
-                  Text(gameSubtitle(game),
+                  Text(tr(gameSubtitle(game)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
@@ -178,7 +179,7 @@ class GameTile extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            label,
+            tr(label),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -233,22 +234,22 @@ class FolderTile extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: compact
-                  ? Text(f.name, style: const TextStyle(fontSize: 15, color: AppColors.textStrong))
+                  ? Text(tr(f.name), style: const TextStyle(fontSize: 15, color: AppColors.textStrong))
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(f.name,
+                        Text(tr(f.name),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
                         const SizedBox(height: 2),
-                        Text(meta.join(' · '), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                        Text(tr(meta.join(' · ')), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                       ],
                     ),
             ),
-            if (compact) Text(meta.last, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            if (compact) Text(tr(meta.last), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             const Icon(Icons.chevron_right, color: AppColors.textFaint),
           ],
         ),
@@ -269,7 +270,7 @@ Future<String?> askText(
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: Text(tr(title)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
@@ -280,8 +281,8 @@ Future<String?> askText(
         onSubmitted: maxLines == 1 ? (v) => Navigator.pop(ctx, v.trim()) : null,
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(confirm)),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tr(confirm))),
       ],
     ),
   );
@@ -291,14 +292,14 @@ Future<bool> confirm(BuildContext context, String title, String message, {String
   final r = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
+      title: Text(tr(title)),
+      content: Text(tr(message)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancelar'))),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: action == 'Excluir' ? AppColors.loss : null),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(action),
+          child: Text(tr(action)),
         ),
       ],
     ),
@@ -315,7 +316,7 @@ void toast(BuildContext context, String msg, {bool important = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(tr(msg)),
       behavior: SnackBarBehavior.floating,
       duration: Duration(milliseconds: important ? 3500 : 1500),
       margin: EdgeInsets.fromLTRB(12, 0, 12, bottom > 80 ? bottom : 12),
@@ -359,11 +360,11 @@ Future<FolderChoice?> pickFolder(BuildContext context, {String title = 'Escolher
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              child: Text(tr(title), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
             ),
             ListTile(
               leading: const Icon(Icons.home_outlined),
-              title: const Text('Biblioteca (sem pasta)'),
+              title: Text(tr('Biblioteca (sem pasta)')),
               onTap: () => Navigator.pop(ctx, const FolderChoice(null)),
             ),
             for (final (f, depth) in items)
@@ -413,8 +414,8 @@ Future<T?> withLoading<T>(BuildContext context, String label, Future<T> Function
           content: Row(children: [
             const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
             const SizedBox(width: 16),
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
-            IconButton(tooltip: 'Cancelar', icon: const Icon(Icons.close), onPressed: cancel),
+            Expanded(child: Text(tr(label), style: const TextStyle(fontSize: 14))),
+            IconButton(tooltip: tr('Cancelar'), icon: const Icon(Icons.close), onPressed: cancel),
           ]),
         ),
       ),
@@ -446,7 +447,7 @@ class FolderSortButton extends StatelessWidget {
     final cur = AppSettings.instance.folderListSort;
     return PopupMenuButton<String>(
       initialValue: cur,
-      tooltip: 'Ordenar pastas',
+      tooltip: tr('Ordenar pastas'),
       onSelected: (v) {
         AppSettings.instance.folderListSort = v;
         onChanged();
@@ -457,7 +458,7 @@ class FolderSortButton extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(folderSortLabels[cur] ?? '', style: const TextStyle(color: AppColors.accent, fontSize: 13)),
+          Text(tr(folderSortLabels[cur] ?? ''), style: const TextStyle(color: AppColors.accent, fontSize: 13)),
           const Icon(Icons.expand_more, size: 18, color: AppColors.accent),
         ]),
       ),

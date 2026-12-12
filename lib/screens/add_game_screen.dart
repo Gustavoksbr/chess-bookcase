@@ -17,6 +17,7 @@ import '../main.dart';
 import 'game_screen.dart' show GameMode;
 import 'import_online_screen.dart';
 import 'opponent_screen.dart';
+import '../i18n.dart';
 
 class AddGameScreen extends StatefulWidget {
   const AddGameScreen({super.key, required this.folderId});
@@ -57,7 +58,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
 
   Future<void> _fromFen() async {
     final fen = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => const BoardEditorScreen(confirmLabel: 'Criar partida')));
+        MaterialPageRoute(builder: (_) => BoardEditorScreen(confirmLabel: tr('Criar partida'))));
     if (fen == null || fen.isEmpty) return;
     await _openNewGame(fen: fen);
   }
@@ -75,7 +76,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
       await _import(text);
     } catch (e) {
-      if (mounted) toast(context, 'Não consegui ler o arquivo: $e', important: true);
+      if (mounted) toast(context, tr('Não consegui ler o arquivo: $e'), important: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,7 +87,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
     if (!mounted) return;
     if (ids.isEmpty) {
       toast(context,
-          lastImportSkipped > 0 ? 'Essas partidas já estavam salvas aqui.' : 'Nenhuma partida reconhecida nesse PGN.',
+          tr(lastImportSkipped > 0 ? 'Essas partidas já estavam salvas aqui.' : 'Nenhuma partida reconhecida nesse PGN.'),
           important: true);
       return;
     }
@@ -98,7 +99,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
         builder: (_) => GameInfoScreen(game: g, openGameAfter: true),
       ));
     } else {
-      toast(context, '${ids.length} importadas${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.', important: true);
+      toast(context, tr('${ids.length} importadas${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.'), important: true);
       Navigator.of(context).pop();
     }
   }
@@ -112,7 +113,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Adicionar em',
+            Text(tr('Adicionar em'),
                 style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
             Text(_folderName),
           ],
@@ -160,8 +161,8 @@ class _AddGameScreenState extends State<AddGameScreen> {
                     children: [
                       const Icon(Icons.content_paste, color: AppColors.accent),
                       const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text('Colar PGN',
+                      Expanded(
+                        child: Text(tr('Colar PGN'),
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
                       ),
                       OutlinedButton(
@@ -171,7 +172,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
                           _pgn.text = t;
                           _onPgnChanged(t);
                         },
-                        child: const Text('Da área de transferência', style: TextStyle(fontSize: 12)),
+                        child: Text(tr('Da área de transferência'), style: TextStyle(fontSize: 12)),
                       ),
                     ],
                   ),
@@ -182,8 +183,8 @@ class _AddGameScreenState extends State<AddGameScreen> {
                     minLines: 7,
                     maxLines: 12,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                    decoration: const InputDecoration(
-                      hintText: '[White "Você"]\n[Black "…"]\n\n1. e4 e5 2. Nf3 …',
+                    decoration: InputDecoration(
+                      hintText: tr('[White "Você"]\n[Black "…"]\n\n1. e4 e5 2. Nf3 …'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -195,11 +196,11 @@ class _AddGameScreenState extends State<AddGameScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            _recognized == 0
+                            tr(_recognized == 0
                                 ? 'Nenhuma partida reconhecida'
                                 : _recognized == 1
                                     ? '1 partida reconhecida · cabeçalhos preenchidos automaticamente'
-                                    : '$_recognized partidas reconhecidas',
+                                    : '$_recognized partidas reconhecidas'),
                             style: TextStyle(
                                 fontSize: 12, color: _recognized > 0 ? AppColors.good : AppColors.loss),
                           ),
@@ -210,7 +211,7 @@ class _AddGameScreenState extends State<AddGameScreen> {
                   FilledButton(
                     onPressed: _recognized == 0 ? null : () => _import(_pgn.text),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    child: Text(_recognized > 1 ? 'Importar $_recognized partidas' : 'Importar e revisar informações'),
+                    child: Text(tr(_recognized > 1 ? 'Importar $_recognized partidas' : 'Importar e revisar informações')),
                   ),
                 ],
               ),
@@ -242,10 +243,10 @@ class _AddGameScreenState extends State<AddGameScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title,
+                      Text(tr(title),
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textStrong)),
                       const SizedBox(height: 2),
-                      Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      Text(tr(subtitle), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                     ],
                   ),
                 ),

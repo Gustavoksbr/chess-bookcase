@@ -38,13 +38,24 @@ jobs:
           python3 tool/patch_android.py
 
       - name: Configurar assinatura
+        # a chave fica só nos secrets do repositório (KEYSTORE_BASE64, KEYSTORE_PASSWORD);
+        # sem eles o APK sai assinado com a chave de depuração e não é publicado
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          cat > android/key.properties <<EOF
-          storePassword=chessbookcase
-          keyPassword=chessbookcase
-          keyAlias=chessbookcase
-          storeFile=${{ github.workspace }}/android-signing/release.jks
-          EOF
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyPassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=rookcase"
+              echo "storeFile=$RUNNER_TEMP/release.jks"
+            } > android/key.properties
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secrets KEYSTORE_BASE64/KEYSTORE_PASSWORD não configurados: o APK não será publicado."
+          fi
 
       - run: flutter --version
       - run: flutter pub get
@@ -52,32 +63,37 @@ jobs:
         run: flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
 
       - name: Renomear APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk chess-bookcase.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk rookcase.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chess-bookcase-apk
-          path: chess-bookcase.apk
+          name: rookcase-apk
+          path: rookcase.apk
 
       - name: Publicar release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: env.SIGNED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
           TAG="v${VERSION}-build.${{ github.run_number }}"
-          gh release create "$TAG" chess-bookcase.apk \
-            --title "Chess Bookcase ${VERSION} (build ${{ github.run_number }})" \
-            --notes "APK para Android (arm64). Baixe o arquivo chess-bookcase.apk abaixo e abra no celular para instalar." \
+          gh release create "$TAG" rookcase.apk \
+            --title "Rookcase ${VERSION} (build ${{ github.run_number }})" \
+            --notes "APK para Android (arm64). Baixe o arquivo rookcase.apk abaixo e abra no celular para instalar." \
             --latest
 
       # Por enquanto (fase de testes pessoais) o APK sai primeiro; a verificação vem depois
       # e só marca o run como falho, sem segurar a versão.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test --exclude-tags network
+      - name: SQLite para os testes com banco
+        run: sudo apt-get install -y libsqlite3-dev >/dev/null
+      - run: flutter test --exclude-tags network,stress
       - name: Testes de importação online (Chess.com / Lichess)
         continue-on-error: true
         run: flutter test --tags network --reporter expanded
+      - name: Teste de estresse (milhares de partidas num oponente)
+        continue-on-error: true
+        run: flutter test --tags stress --reporter expanded
 
   ui-test:
     name: Testes no emulador (prints das telas)

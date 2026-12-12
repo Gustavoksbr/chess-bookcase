@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
 import 'crash_log.dart';
+import 'screens/welcome_screen.dart';
 import 'db/library_db.dart';
 import 'lichess_export.dart' show LichessAccount;
 import 'prep/opponents.dart' show migrateOldOpponents;
@@ -15,11 +16,13 @@ import 'screens/library_screen.dart';
 import 'screens/settings_screen.dart';
 import 'settings.dart';
 import 'theme.dart';
+import 'i18n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await CrashLog.init();
   await AppSettings.instance.load();
+  setLang(AppSettings.instance.lang ?? (WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'pt' ? 'pt' : 'en'));
   await Openings.instance.load();
   await LibraryDb.instance.backfillIds();
   await migrateOldOpponents();
@@ -38,7 +41,7 @@ class ChessBookcaseApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, child) => MaterialApp(
-        title: 'Chess Bookcase',
+        title: tr('Rookcase'),
         debugShowCheckedModeBanner: false,
         theme: buildTheme().copyWith(
           // dicas ao segurar os botões só se o usuário quiser
@@ -46,8 +49,12 @@ class ChessBookcaseApp extends StatelessWidget {
             triggerMode: settings.showTooltips ? TooltipTriggerMode.longPress : TooltipTriggerMode.manual,
           ),
         ),
-        home: child,
-        // o login do Lichess volta para o app por com.gustavoksbr.chessbookcase://oauth/callback?code=…
+        // trocar o idioma recria as telas (os textos são lidos na construção)
+        home: KeyedSubtree(
+          key: ValueKey(appLang),
+          child: settings.welcomed ? child! : const WelcomeScreen(),
+        ),
+        // o login do Lichess volta para o app por com.rookcase://oauth/callback?code=…
         onGenerateRoute: (settings) {
           final name = settings.name ?? '';
           if (!LichessAccount.instance.handleCallback(name)) return null;
@@ -181,10 +188,10 @@ class _HomeShellState extends State<HomeShell> {
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _index,
           onDestinationSelected: _select,
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Biblioteca'),
-            NavigationDestination(icon: Icon(Icons.grid_on), label: 'Tabuleiro'),
-            NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ajustes'),
+          destinations: [
+            NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: tr('Biblioteca')),
+            NavigationDestination(icon: Icon(Icons.grid_on), label: tr('Tabuleiro')),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), label: tr('Ajustes')),
           ],
         ),
       ),

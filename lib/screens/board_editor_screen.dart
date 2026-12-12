@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../i18n.dart';
 
 /// Editor de posição (como lichess.org/editor). Devolve o FEN montado.
 class BoardEditorScreen extends StatefulWidget {
@@ -171,10 +172,10 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
     final editing = _erase || _tool != null;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Montar posição'),
+        title: Text(tr('Montar posição')),
         actions: [
           IconButton(
-            tooltip: 'Virar tabuleiro',
+            tooltip: tr('Virar tabuleiro'),
             icon: const Icon(Icons.swap_vert),
             onPressed: () => setState(() => _orientation = _orientation.opposite),
           ),
@@ -211,7 +212,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
               child: Wrap(spacing: 8, runSpacing: 4, children: [
                 ChoiceChip(
                   avatar: const Icon(Icons.auto_fix_normal, size: 16),
-                  label: const Text('Borracha'),
+                  label: Text(tr('Borracha')),
                   selected: _erase,
                   onSelected: (v) => setState(() {
                     _erase = v;
@@ -220,7 +221,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
                 ),
                 ChoiceChip(
                   avatar: const Icon(Icons.open_with, size: 16),
-                  label: const Text('Arrastar'),
+                  label: Text(tr('Arrastar')),
                   selected: !editing,
                   onSelected: (_) => setState(() {
                     _erase = false;
@@ -228,13 +229,13 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
                   }),
                 ),
                 ActionChip(
-                    label: const Text('Posição inicial'),
+                    label: Text(tr('Posição inicial')),
                     onPressed: () => setState(() {
                           _loadFen(kInitialFEN);
                           _fenError = null;
                         })),
                 ActionChip(
-                    label: const Text('Limpar'),
+                    label: Text(tr('Limpar')),
                     onPressed: () => setState(() {
                           _pieces = {};
                           _fenError = null;
@@ -245,9 +246,9 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: SegmentedButton<Side>(
                 showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: Side.white, label: Text('Brancas jogam')),
-                  ButtonSegment(value: Side.black, label: Text('Pretas jogam')),
+                segments: [
+                  ButtonSegment(value: Side.white, label: Text(tr('Brancas jogam'))),
+                  ButtonSegment(value: Side.black, label: Text(tr('Pretas jogam'))),
                 ],
                 selected: {_turn},
                 onSelectionChanged: (v) => setState(() => _turn = v.first),
@@ -256,7 +257,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
               child: Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                const Padding(padding: EdgeInsets.only(left: 4, right: 4), child: Text('Roques:')),
+                Padding(padding: EdgeInsets.only(left: 4, right: 4), child: Text(tr('Roques:'))),
                 FilterChip(label: const Text('O-O ♔'), selected: _wK, onSelected: (v) => setState(() => _wK = v)),
                 FilterChip(label: const Text('O-O-O ♔'), selected: _wQ, onSelected: (v) => setState(() => _wQ = v)),
                 FilterChip(label: const Text('O-O ♚'), selected: _bK, onSelected: (v) => setState(() => _bK = v)),
@@ -279,10 +280,10 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
                   minLines: 1,
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
                   decoration: InputDecoration(
-                    labelText: 'FEN (cole ou edite: o tabuleiro acompanha)',
+                    labelText: tr('FEN (cole ou edite: o tabuleiro acompanha)'),
                     errorText: _fenError,
                     suffixIcon: IconButton(
-                      tooltip: 'Copiar FEN',
+                      tooltip: tr('Copiar FEN'),
                       icon: const Icon(Icons.copy, size: 18),
                       onPressed: () => Clipboard.setData(ClipboardData(text: _fen)),
                     ),
@@ -293,14 +294,14 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
             if (problem != null && _fenError == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: Text(problem, style: const TextStyle(color: AppColors.loss, fontSize: 13)),
+                child: Text(tr(problem), style: const TextStyle(color: AppColors.loss, fontSize: 13)),
               ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: FilledButton(
                 onPressed: problem != null || _fenError != null ? null : () => Navigator.pop(context, _fen),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                child: Text(widget.confirmLabel),
+                child: Text(tr(widget.confirmLabel)),
               ),
             ),
           ],

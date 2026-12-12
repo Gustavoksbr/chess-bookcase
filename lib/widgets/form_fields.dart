@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../chess/pgn_io.dart';
 import '../theme.dart';
+import '../i18n.dart';
 
 class LabeledField extends StatelessWidget {
   const LabeledField({
@@ -26,7 +27,7 @@ class LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        Text(tr(label), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         const SizedBox(height: 4),
         TextField(
           controller: controller,
@@ -55,7 +56,7 @@ class DateField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        Text(tr(label), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         const SizedBox(height: 4),
         InkWell(
           onTap: () async {
@@ -75,7 +76,7 @@ class DateField extends StatelessWidget {
                   : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => onChanged('')),
             ),
             child: Text(
-              value.isEmpty ? 'Escolher' : displayDate(value),
+              tr(value.isEmpty ? 'Escolher' : displayDate(value)),
               style: TextStyle(fontSize: 15, color: value.isEmpty ? AppColors.textFaint : AppColors.textStrong),
             ),
           ),
@@ -100,7 +101,7 @@ class ChoiceChips extends StatelessWidget {
       children: [
         for (final o in options)
           ChoiceChip(
-            label: Text(labels?[o] ?? o),
+            label: Text(tr(labels?[o] ?? o)),
             selected: o == selected,
             showCheckmark: false,
             selectedColor: AppColors.accent,

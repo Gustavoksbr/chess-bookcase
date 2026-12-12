@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../db/models.dart';
 import '../widgets/common.dart';
+import '../i18n.dart';
 
 /// Link da partida no site de origem (Chess.com, Lichess, transmissão...),
 /// tirado do que já vem no PGN: Link, GameURL, Site (quando é endereço) ou ChapterURL.
@@ -26,5 +27,5 @@ String gameLinkLabel(Uri u) {
 
 Future<void> openGameLink(BuildContext context, Uri u) async {
   final ok = await launchUrl(u, mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) toast(context, 'Não consegui abrir o navegador.', important: true);
+  if (!ok && context.mounted) toast(context, tr('Não consegui abrir o navegador.'), important: true);
 }

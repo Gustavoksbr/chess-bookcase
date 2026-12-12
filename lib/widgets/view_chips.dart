@@ -9,6 +9,7 @@ import '../prep/prep_filter.dart';
 import '../prep/views.dart';
 import '../theme.dart';
 import 'common.dart';
+import '../i18n.dart';
 
 /// Linha de chips: Tudo · filtros salvos · filtro do momento (tracejado) · Filtrar.
 class ViewChips extends StatelessWidget {
@@ -28,7 +29,7 @@ class ViewChips extends StatelessWidget {
     switch (action) {
       case 'save':
         final name = await askText(context,
-            title: 'Nome do filtro', initial: f.isEmpty ? 'Tudo' : f.summary(), confirm: 'Salvar');
+            title: tr('Nome do filtro'), initial: f.isEmpty ? 'Tudo' : f.summary(), confirm: tr('Salvar'));
         if (name == null || name.isEmpty) return;
         await saveView(scope, name, f);
       case 'copy':
@@ -46,13 +47,13 @@ class ViewChips extends StatelessWidget {
     final games = (await treeGames(from, folders)).where((g) => f.matches(g, colorOfGame(g, folders))).toList();
     if (!context.mounted) return;
     if (games.isEmpty) {
-      toast(context, 'Nenhuma partida passa nesse filtro.', important: true);
+      toast(context, tr('Nenhuma partida passa nesse filtro.'), important: true);
       return;
     }
     // fontes são só leitura: a subpasta vai para o oponente
     final parent = from.kind == 'source' ? scope : from;
     final name = await askText(context,
-        title: 'Copiar ${games.length} partida(s) para a subpasta', initial: f.isEmpty ? 'Cópia' : f.summary(), confirm: 'Copiar');
+        title: tr('Copiar ${games.length} partida(s) para a subpasta'), initial: f.isEmpty ? 'Cópia' : f.summary(), confirm: tr('Copiar'));
     if (name == null || name.isEmpty) return;
     final folder = Folder(parentId: parent.id, name: name);
     await db.insertFolder(folder);
@@ -66,7 +67,7 @@ class ViewChips extends StatelessWidget {
           ..openedAt = 0
     ]);
     PositionIndexer.instance.catchUp();
-    if (context.mounted) toast(context, '${games.length} partida(s) copiadas para "$name".', important: true);
+    if (context.mounted) toast(context, tr('${games.length} partida(s) copiadas para "$name".'), important: true);
   }
 
   @override
@@ -79,7 +80,7 @@ class ViewChips extends StatelessWidget {
           child: GestureDetector(
             onLongPress: onLong,
             child: ChoiceChip(
-              label: Text(label, style: const TextStyle(fontSize: 12)),
+              label: Text(tr(label), style: const TextStyle(fontSize: 12)),
               selected: selected,
               showCheckmark: false,
               visualDensity: VisualDensity.compact,
@@ -109,10 +110,10 @@ class ViewChips extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: InputChip(
-              label: Text(active.summary(), style: const TextStyle(fontSize: 12, color: AppColors.analysis)),
+              label: Text(tr(active.summary()), style: const TextStyle(fontSize: 12, color: AppColors.analysis)),
               side: const BorderSide(color: AppColors.analysis),
               visualDensity: VisualDensity.compact,
-              tooltip: 'Filtro do momento (não salvo)',
+              tooltip: tr('Filtro do momento (não salvo)'),
               onPressed: () => _edit(context),
               onDeleted: () async {
                 await applyView(scope, PrepFilter());
@@ -122,7 +123,7 @@ class ViewChips extends StatelessWidget {
           ),
         ActionChip(
           avatar: const Icon(Icons.filter_list, size: 16),
-          label: const Text('Filtrar', style: TextStyle(fontSize: 12)),
+          label: Text(tr('Filtrar'), style: TextStyle(fontSize: 12)),
           visualDensity: VisualDensity.compact,
           onPressed: () => _edit(context),
         ),

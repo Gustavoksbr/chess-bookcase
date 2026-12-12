@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'i18n.dart';
 
 /// Partidas baixadas da internet, prontas para importar.
 class OnlineGames {
@@ -37,7 +38,7 @@ class OnlineImporter {
 
   final http.Client _client;
 
-  static const _ua = 'ChessBookcase/0.2 (Android app; github.com/Gustavoksbr/chess-bookcase)';
+  static const _ua = 'Rookcase/0.3 (Android app; github.com/Gustavoksbr/chess-bookcase)';
   static final _uuid = RegExp(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
 
   void close() => _client.close();
@@ -158,7 +159,7 @@ class OnlineImporter {
       if (games.length >= maxGames) break;
     }
     final last = games.length > maxGames ? games.sublist(games.length - maxGames) : games;
-    return OnlineGames(title: 'Chess.com · $user', pgn: last.join('\n\n'), count: last.length, myNames: [user]);
+    return OnlineGames(title: tr('Chess.com · $user'), pgn: last.join('\n\n'), count: last.length, myNames: [user]);
   }
 
   // -------------------------------------------------------------- Lichess
@@ -176,7 +177,7 @@ class OnlineImporter {
   Future<OnlineGames> _lichessGame(String gameId) async {
     final pgn = await _get(Uri.https('lichess.org', '/game/export/$gameId', {'clocks': 'false', 'evals': 'false'}),
         accept: 'application/x-chess-pgn');
-    return OnlineGames(title: 'Lichess', pgn: pgn, count: 1);
+    return OnlineGames(title: tr('Lichess'), pgn: pgn, count: 1);
   }
 
   Future<OnlineGames> _lichessUser(String user, int maxGames) async {
@@ -191,7 +192,7 @@ class OnlineImporter {
     final games = splitPgnGames(pgn);
     if (games.isEmpty) throw ImportException('O usuário $user não tem partidas no Lichess.');
     // A API devolve da mais nova para a mais antiga.
-    return OnlineGames(title: 'Lichess · $user', pgn: games.reversed.join('\n\n'), count: games.length, myNames: [user]);
+    return OnlineGames(title: tr('Lichess · $user'), pgn: games.reversed.join('\n\n'), count: games.length, myNames: [user]);
   }
 }
 

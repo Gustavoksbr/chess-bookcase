@@ -23,6 +23,14 @@ class AppSettings extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
   }
 
+  // ---------------------------------------------------------------- idioma
+  /// 'pt' ou 'en'; null = ainda não escolheu (mostra as boas-vindas).
+  String? get lang => _prefs.getString('app.lang');
+  set lang(String? v) => v == null ? _prefs.remove('app.lang').then((_) => notifyListeners()) : _set('app.lang', v);
+
+  bool get welcomed => _b('app.welcomed', false);
+  set welcomed(bool v) => _set('app.welcomed', v);
+
   bool _b(String k, bool d) => _prefs.getBool(k) ?? d;
   int _i(String k, int d) => _prefs.getInt(k) ?? d;
 

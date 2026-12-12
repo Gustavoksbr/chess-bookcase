@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../chess/move_tree.dart';
 import '../theme.dart';
+import '../i18n.dart';
 
 final _commandRe = RegExp(r'\[%[^\]]*\]');
 
@@ -31,14 +32,14 @@ class MoveList extends StatelessWidget {
     for (final c in tree.gameComments.map(cleanComment).where((c) => c.isNotEmpty)) {
       out.add(Padding(
         padding: const EdgeInsets.only(bottom: 4),
-        child: Text(c, style: const TextStyle(color: AppColors.comment, fontSize: 13)),
+        child: Text(tr(c), style: const TextStyle(color: AppColors.comment, fontSize: 13)),
       ));
     }
     final first = tree.root.mainChild;
     if (first == null) {
-      out.add(const Padding(
+      out.add(Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Faça os lances no tabuleiro.', style: TextStyle(color: AppColors.textFaint)),
+        child: Text(tr('Faça os lances no tabuleiro.'), style: TextStyle(color: AppColors.textFaint)),
       ));
     } else {
       out.addAll(_sequence(first, 0, isVariation: false));
@@ -108,7 +109,7 @@ class MoveList extends StatelessWidget {
 
   Widget _comment(String text, int depth) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-        child: Text(text, style: TextStyle(color: AppColors.comment, fontSize: depth == 0 ? 14 : 13)),
+        child: Text(tr(text), style: TextStyle(color: AppColors.comment, fontSize: depth == 0 ? 14 : 13)),
       );
 
   Widget _chip(MoveNode node, bool forceNumber, int depth) {

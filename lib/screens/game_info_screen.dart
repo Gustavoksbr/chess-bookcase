@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
 import '../main.dart';
+import '../i18n.dart';
 
 /// Informações opcionais da partida (jogadores, resultado, ritmo, evento…).
 class GameInfoScreen extends StatefulWidget {
@@ -101,18 +102,18 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
   Widget _readOnlyView() {
     final headers = headersFor(g)..removeWhere((k, v) => k.startsWith('Bookcase') || v.isEmpty || v == '?');
     return Scaffold(
-      appBar: AppBar(title: const Text('Informações da partida')),
+      appBar: AppBar(title: Text(tr('Informações da partida'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 40),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(children: [
               Icon(Icons.lock_outline, size: 16, color: AppColors.textMuted),
               SizedBox(width: 6),
               Expanded(
-                child: Text('Partida baixada do site: os dados ficam como vieram. '
-                    'Copie para outra pasta se quiser editar.',
+                child: Text(tr('Partida baixada do site: os dados ficam como vieram. '
+                    'Copie para outra pasta se quiser editar.'),
                     style: TextStyle(fontSize: 12)),
               ),
             ]),
@@ -120,18 +121,18 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
           if (gameLink(g) case final link?)
             ListTile(
               leading: const Icon(Icons.open_in_new, color: AppColors.accent),
-              title: Text(gameLinkLabel(link), style: const TextStyle(color: AppColors.accent)),
+              title: Text(tr(gameLinkLabel(link)), style: const TextStyle(color: AppColors.accent)),
               subtitle: Text('$link', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
               onTap: () => openGameLink(context, link),
               onLongPress: () {
                 Clipboard.setData(ClipboardData(text: '$link'));
-                toast(context, 'Link copiado.', important: true);
+                toast(context, tr('Link copiado.'), important: true);
               },
             ),
           for (final e in headers.entries)
             ListTile(
               dense: true,
-              title: Text(e.key, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              title: Text(tr(e.key), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
               subtitle: SelectableText(e.value, style: const TextStyle(fontSize: 14.5, color: AppColors.textStrong)),
             ),
         ],
@@ -148,7 +149,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Informações da partida'),
+          title: Text(tr('Informações da partida')),
           actions: [
             if (gameLink(g) case final link?)
               IconButton(
@@ -158,18 +159,18 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
               ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(onPressed: _done, child: const Text('Concluído')),
+              child: FilledButton(onPressed: _done, child: Text(tr('Concluído'))),
             ),
           ],
         ),
         body: ListView(
           padding: const EdgeInsets.only(bottom: 40),
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text('Tudo é opcional. Os campos vazios ficam de fora do PGN.', style: TextStyle(fontSize: 12)),
+              child: Text(tr('Tudo é opcional. Os campos vazios ficam de fora do PGN.'), style: TextStyle(fontSize: 12)),
             ),
-            const SectionHeader('Jogadores'),
+            SectionHeader(tr('Jogadores')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,16 +179,16 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                   const SizedBox(height: 12),
                   _playerRow(false, _black, _blackElo),
                   const SizedBox(height: 14),
-                  const Text('Eu joguei de', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text(tr('Eu joguei de'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 6),
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<String>(
                       showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: 'white', label: Text('Brancas')),
-                        ButtonSegment(value: 'black', label: Text('Pretas')),
-                        ButtonSegment(value: '', label: Text('Não joguei')),
+                      segments: [
+                        ButtonSegment(value: 'white', label: Text(tr('Brancas'))),
+                        ButtonSegment(value: 'black', label: Text(tr('Pretas'))),
+                        ButtonSegment(value: '', label: Text(tr('Não joguei'))),
                       ],
                       selected: {_side},
                       onSelectionChanged: (s) => setState(() => _side = s.first),
@@ -196,7 +197,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                 ],
               ),
             ),
-            const SectionHeader('Resultado'),
+            SectionHeader(tr('Resultado')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +209,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                     onSelected: (v) => setState(() => _result = v.isEmpty ? '*' : v),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Motivo', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text(tr('Motivo'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 6),
                   ChoiceChips(
                     options: terminationOptions,
@@ -218,7 +219,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                 ],
               ),
             ),
-            const SectionHeader('Ritmo de jogo'),
+            SectionHeader(tr('Ritmo de jogo')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +230,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                     children: [
                       Expanded(
                         child: LabeledField(
-                          label: 'Tempo inicial (min)',
+                          label: tr('Tempo inicial (min)'),
                           controller: _base,
                           keyboardType: TextInputType.number,
                           onChanged: (_) => _updateSpeedFromTime(),
@@ -238,7 +239,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: LabeledField(
-                          label: 'Incremento (s)',
+                          label: tr('Incremento (s)'),
                           controller: _inc,
                           keyboardType: TextInputType.number,
                           onChanged: (_) => _updateSpeedFromTime(),
@@ -249,33 +250,33 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                 ],
               ),
             ),
-            const SectionHeader('Evento'),
+            SectionHeader(tr('Evento')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   LabeledField(
-                    label: _folderEvent.isNotEmpty && _folderEvent == _event.text ? 'Torneio · herdado da pasta' : 'Torneio',
+                    label: tr(_folderEvent.isNotEmpty && _folderEvent == _event.text ? 'Torneio · herdado da pasta' : 'Torneio'),
                     controller: _event,
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
-                  LabeledField(label: 'Local', controller: _site),
+                  LabeledField(label: tr('Local'), controller: _site),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: DateField(label: 'Data', value: _date, onChanged: (v) => setState(() => _date = v))),
+                      Expanded(child: DateField(label: tr('Data'), value: _date, onChanged: (v) => setState(() => _date = v))),
                       const SizedBox(width: 10),
                       SizedBox(
                         width: 100,
-                        child: LabeledField(label: 'Rodada', controller: _round, keyboardType: TextInputType.text),
+                        child: LabeledField(label: tr('Rodada'), controller: _round, keyboardType: TextInputType.text),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const SectionHeader('Abertura e etiquetas'),
+            SectionHeader(tr('Abertura e etiquetas')),
             Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,11 +294,11 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                         ),
                       Expanded(
                         child: Text(
-                          g.opening.isEmpty ? 'Abertura detectada pelos lances' : g.opening,
+                          tr(g.opening.isEmpty ? 'Abertura detectada pelos lances' : g.opening),
                           style: TextStyle(color: g.opening.isEmpty ? AppColors.textFaint : AppColors.textStrong),
                         ),
                       ),
-                      const Text('automático', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      Text(tr('automático'), style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -307,14 +308,14 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                     children: [
                       for (final t in _tags)
                         InputChip(
-                          label: Text(t),
+                          label: Text(tr(t)),
                           onDeleted: () => setState(() => _tags.remove(t)),
                         ),
                       ActionChip(
                         avatar: const Icon(Icons.add, size: 16, color: AppColors.accent),
-                        label: const Text('etiqueta', style: TextStyle(color: AppColors.accent)),
+                        label: Text(tr('etiqueta'), style: TextStyle(color: AppColors.accent)),
                         onPressed: () async {
-                          final t = await askText(context, title: 'Nova etiqueta', hint: 'Ex.: preparação');
+                          final t = await askText(context, title: tr('Nova etiqueta'), hint: tr('Ex.: preparação'));
                           if (t != null && t.isNotEmpty && !_tags.contains(t)) {
                             setState(() => _tags = [..._tags, t.replaceAll(',', ' ')]);
                           }
@@ -323,7 +324,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  LabeledField(label: 'Notas', controller: _notes, maxLines: 5),
+                  LabeledField(label: tr('Notas'), controller: _notes, maxLines: 5),
                 ],
               ),
             ),
@@ -341,11 +342,11 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
           padding: const EdgeInsets.only(bottom: 14, right: 10),
           child: ColorSwatchBox(white: white, size: 16),
         ),
-        Expanded(child: LabeledField(label: white ? 'Brancas' : 'Pretas', controller: name)),
+        Expanded(child: LabeledField(label: tr(white ? 'Brancas' : 'Pretas'), controller: name)),
         const SizedBox(width: 10),
         SizedBox(
           width: 84,
-          child: LabeledField(label: 'Rating', controller: elo, keyboardType: TextInputType.number),
+          child: LabeledField(label: tr('Rating'), controller: elo, keyboardType: TextInputType.number),
         ),
       ],
     );

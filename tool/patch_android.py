@@ -1,6 +1,6 @@
 """Ajusta o projeto Android gerado pelo `flutter create`.
 
-- assina o APK de release com a chave do repositório (para que as
+- assina o APK de release com a chave dos secrets do GitHub (para que as
   atualizações instalem por cima da versão anterior);
 - define o nome do app exibido no celular.
 
@@ -55,10 +55,12 @@ if "keystoreProperties" not in src:
         sys.exit("Não encontrei a linha de assinatura no build.gradle.kts")
 
 src = src.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 24)")
+# identificador do app na loja (o pacote Dart continua chess_bookcase)
+src = re.sub(r'applicationId = "[^"]*"', 'applicationId = "com.rookcase"', src, count=1)
 gradle.write_text(src)
 
 m = manifest.read_text()
-m = re.sub(r'android:label="[^"]*"', 'android:label="Chess Bookcase"', m, count=1)
+m = re.sub(r'android:label="[^"]*"', 'android:label="Rookcase"', m, count=1)
 if "android.permission.INTERNET" not in m:
     # necessário para importar do Chess.com/Lichess e baixar a rede do Stockfish
     m = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', m, count=1)
@@ -78,19 +80,19 @@ if "flutter_foreground_task.service.ForegroundService" not in m:
         '            android:foregroundServiceType="dataSync"\n'
         '            android:exported="false" />\n'
         '        <meta-data\n'
-        '            android:name="chessbookcase.NOTIFICATION_ICON"\n'
+        '            android:name="rookcase.NOTIFICATION_ICON"\n'
         '            android:resource="@drawable/ic_stat_rook" />\n'
     )
     m = m.replace("</application>", service + "    </application>", 1)
 if 'android:host="oauth"' not in m:
-    # volta do login do Lichess (com.gustavoksbr.chessbookcase://oauth/callback) para o app
+    # volta do login do Lichess (com.rookcase://oauth/callback) para o app
     link = (
         '\n            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />\n'
         '            <intent-filter>\n'
         '                <action android:name="android.intent.action.VIEW" />\n'
         '                <category android:name="android.intent.category.DEFAULT" />\n'
         '                <category android:name="android.intent.category.BROWSABLE" />\n'
-        '                <data android:scheme="com.gustavoksbr.chessbookcase" android:host="oauth" />\n'
+        '                <data android:scheme="com.rookcase" android:host="oauth" />\n'
         '            </intent-filter>'
     )
     m, n = re.subn(r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)', lambda x: x.group(1) + link, m, count=1)

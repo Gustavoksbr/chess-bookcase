@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../chess/move_tree.dart';
 import '../theme.dart';
+import '../i18n.dart';
 
 const _values = {Role.pawn: 1, Role.knight: 3, Role.bishop: 3, Role.rook: 5, Role.queen: 9};
 
@@ -119,7 +120,7 @@ class PlayerBar extends StatelessWidget {
           if (score > 0)
             Padding(
               padding: const EdgeInsets.only(left: 3),
-              child: Text('+$score', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              child: Text(tr('+$score'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
         ],
         const Spacer(),
@@ -131,7 +132,7 @@ class PlayerBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(3),
             ),
             child: Text(
-              formatClock(clock!),
+              tr(formatClock(clock!)),
               style: TextStyle(
                 fontSize: 12.5,
                 fontFeatures: const [FontFeature.tabularFigures()],

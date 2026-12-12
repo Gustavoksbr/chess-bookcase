@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'chess/pgn_io.dart';
 import 'db/models.dart';
 import 'widgets/common.dart';
+import 'i18n.dart';
 
 /// Enviar partidas para o Lichess: abrir uma partida na análise (sem conta) e criar ou
 /// completar estudos na conta do usuário (login oficial do Lichess, OAuth com PKCE: o app
@@ -19,9 +20,9 @@ import 'widgets/common.dart';
 /// O Chess.com não tem API de escrita; para ele fica o "Exportar PGN".
 
 const _host = 'https://lichess.org';
-const _clientId = 'chess-bookcase';
-const redirectUri = 'com.gustavoksbr.chessbookcase://oauth/callback';
-const _ua = 'ChessBookcase (github.com/Gustavoksbr/chess-bookcase)';
+const _clientId = 'rookcase';
+const redirectUri = 'com.rookcase://oauth/callback';
+const _ua = 'Rookcase (github.com/Gustavoksbr/chess-bookcase)';
 
 class LichessAccount {
   LichessAccount._();
@@ -54,10 +55,10 @@ class LichessAccount {
     }
   }
 
-  /// O navegador voltou para o app com com.gustavoksbr.chessbookcase://oauth/callback?code=…
+  /// O navegador voltou para o app com com.rookcase://oauth/callback?code=…
   bool handleCallback(String route) {
     if (!route.contains('code=') && !route.contains('error=')) return false;
-    final uri = Uri.parse(route.startsWith('/') ? 'com.gustavoksbr.chessbookcase://oauth$route' : route);
+    final uri = Uri.parse(route.startsWith('/') ? 'com.rookcase://oauth$route' : route);
     final p = _pending;
     if (p != null && !p.isCompleted) p.complete(uri);
     return true;
@@ -231,14 +232,14 @@ Future<bool> ensureLichessLogin(BuildContext context) async {
   final choice = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Conectar ao Lichess'),
-      content: const Text('Para criar estudos na sua conta, entre no Lichess. O login é no site do Lichess: '
+      title: Text(tr('Conectar ao Lichess')),
+      content: Text(tr('Para criar estudos na sua conta, entre no Lichess. O login é no site do Lichess: '
           'o app não vê sua senha, só ganha permissão de ler e escrever seus estudos. Dá para desconectar '
-          'nas Configurações.'),
+          'nas Configurações.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, 'token'), child: const Text('Usar token')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, 'login'), child: const Text('Entrar')),
+        TextButton(onPressed: () => Navigator.pop(ctx, 'token'), child: Text(tr('Usar token'))),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'login'), child: Text(tr('Entrar'))),
       ],
     ),
   );
@@ -248,25 +249,25 @@ Future<bool> ensureLichessLogin(BuildContext context) async {
     err = await acc.login();
   } else {
     await launchUrl(
-        Uri.parse('$_host/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write&description=Chess+Bookcase'),
+        Uri.parse('$_host/account/oauth/token/create?scopes[]=study:read&scopes[]=study:write&description=Rookcase'),
         mode: LaunchMode.externalApplication);
     if (!context.mounted) return false;
-    final t = await askText(context, title: 'Cole o token do Lichess', hint: 'lip_…', confirm: 'Conectar');
+    final t = await askText(context, title: tr('Cole o token do Lichess'), hint: tr('lip_…'), confirm: tr('Conectar'));
     if (t == null || t.isEmpty) return false;
     err = await acc.useToken(t);
   }
   if (!context.mounted) return false;
   if (err != null) {
-    toast(context, 'Lichess: $err', important: true);
+    toast(context, tr('Lichess: $err'), important: true);
     return false;
   }
-  toast(context, 'Conectado ao Lichess como ${acc.user}.', important: true);
+  toast(context, tr('Conectado ao Lichess como ${acc.user}.'), important: true);
   return true;
 }
 
 /// "Abrir no Lichess": importa a partida (só a linha principal) na análise e abre.
 Future<void> openInLichess(BuildContext context, GameRecord g) async {
-  final url = await withLoading(context, 'Enviando para o Lichess…', () async {
+  final url = await withLoading(context, tr('Enviando para o Lichess…'), () async {
     try {
       return await LichessAccount.instance.importGame(_pgnFor(g));
     } catch (e) {
@@ -275,7 +276,7 @@ Future<void> openInLichess(BuildContext context, GameRecord g) async {
   });
   if (url == null || !context.mounted) return;
   if (url.startsWith('erro:')) {
-    toast(context, 'Lichess: ${url.substring(5)}', important: true);
+    toast(context, tr('Lichess: ${url.substring(5)}'), important: true);
     return;
   }
   await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -284,7 +285,7 @@ Future<void> openInLichess(BuildContext context, GameRecord g) async {
 /// "Enviar para estudo do Lichess": novo estudo ou um dos seus; 64 capítulos por estudo.
 Future<void> sendToLichessStudy(BuildContext context, List<GameRecord> games, {required String suggestedName}) async {
   if (games.isEmpty) {
-    toast(context, 'Nenhuma partida para enviar.', important: true);
+    toast(context, tr('Nenhuma partida para enviar.'), important: true);
     return;
   }
   if (!await ensureLichessLogin(context) || !context.mounted) return;
@@ -326,25 +327,25 @@ Future<void> sendToLichessStudy(BuildContext context, List<GameRecord> games, {r
   if (result == null || !context.mounted) return;
   final (sent, links, err) = result;
   if (err != null) {
-    toast(context, 'Lichess: $err', important: true);
+    toast(context, tr('Lichess: $err'), important: true);
     return;
   }
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Estudo no Lichess'),
-      content: Text(sent < pgns.length
+      title: Text(tr('Estudo no Lichess')),
+      content: Text(tr(sent < pgns.length
           ? '$sent de ${pgns.length} partidas enviadas (o estudo encheu: o Lichess aceita até 64 capítulos).'
-          : '$sent partidas enviadas${links.length > 1 ? ' em ${links.length} estudos' : ''}.'),
+          : '$sent partidas enviadas${links.length > 1 ? ' em ${links.length} estudos' : ''}.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Fechar'))),
         for (var i = 0; i < links.length && i < 3; i++)
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               launchUrl(Uri.parse(links[i]), mode: LaunchMode.externalApplication);
             },
-            child: Text(links.length > 1 ? 'Abrir ${i + 1}' : 'Abrir'),
+            child: Text(tr(links.length > 1 ? 'Abrir ${i + 1}' : 'Abrir')),
           ),
       ],
     ),
@@ -396,18 +397,18 @@ class _TargetSheetState extends State<_TargetSheet> {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
-              Text('Enviar ${widget.count} ${widget.count == 1 ? 'partida' : 'partidas'} para o Lichess',
+              Text(tr('Enviar ${widget.count} ${widget.count == 1 ? 'partida' : 'partidas'} para o Lichess'),
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              Text('Conta: ${acc.user}', style: const TextStyle(fontSize: 12.5)),
+              Text(tr('Conta: ${acc.user}'), style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 12),
-              const Text('Novo estudo', style: TextStyle(fontWeight: FontWeight.w600)),
-              TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nome do estudo')),
+              Text(tr('Novo estudo'), style: TextStyle(fontWeight: FontWeight.w600)),
+              TextField(controller: _name, decoration: InputDecoration(labelText: tr('Nome do estudo'))),
               const SizedBox(height: 8),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'unlisted', label: Text('Com link')),
-                  ButtonSegment(value: 'private', label: Text('Privado')),
-                  ButtonSegment(value: 'public', label: Text('Público')),
+                segments: [
+                  ButtonSegment(value: 'unlisted', label: Text(tr('Com link'))),
+                  ButtonSegment(value: 'private', label: Text(tr('Privado'))),
+                  ButtonSegment(value: 'public', label: Text(tr('Público'))),
                 ],
                 selected: {_visibility},
                 onSelectionChanged: (s) => setState(() => _visibility = s.first),
@@ -415,13 +416,13 @@ class _TargetSheetState extends State<_TargetSheet> {
               if (widget.count > 64)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text('O Lichess aceita 64 capítulos por estudo: serão ${(widget.count / 64).ceil()} estudos.',
+                  child: Text(tr('O Lichess aceita 64 capítulos por estudo: serão ${(widget.count / 64).ceil()} estudos.'),
                       style: const TextStyle(fontSize: 12.5)),
                 ),
               const SizedBox(height: 8),
               FilledButton.icon(
                 icon: const Icon(Icons.add),
-                label: const Text('Criar estudo e enviar'),
+                label: Text(tr('Criar estudo e enviar')),
                 onPressed: () {
                   final n = _name.text.trim();
                   if (n.length < 2) return;
@@ -429,19 +430,19 @@ class _TargetSheetState extends State<_TargetSheet> {
                 },
               ),
               const Divider(height: 28),
-              const Text('Ou acrescentar a um estudo seu', style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(tr('Ou acrescentar a um estudo seu'), style: TextStyle(fontWeight: FontWeight.w600)),
               if (_error != null)
-                Padding(padding: const EdgeInsets.all(8), child: Text('Não consegui listar: $_error'))
+                Padding(padding: const EdgeInsets.all(8), child: Text(tr('Não consegui listar: $_error')))
               else if (_studies == null)
                 const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
               else if (_studies!.isEmpty)
-                const Padding(padding: EdgeInsets.all(8), child: Text('Você ainda não tem estudos.'))
+                Padding(padding: EdgeInsets.all(8), child: Text(tr('Você ainda não tem estudos.')))
               else
                 for (final (id, name) in _studies!)
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.menu_book_outlined),
-                    title: Text(name),
+                    title: Text(tr(name)),
                     onTap: () => Navigator.pop(context, _Target.existing(id, name)),
                   ),
             ],

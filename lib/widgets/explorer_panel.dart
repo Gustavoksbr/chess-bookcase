@@ -19,6 +19,7 @@ import '../prep/prep_filter.dart';
 import '../settings.dart';
 import '../theme.dart';
 import 'common.dart';
+import '../i18n.dart';
 
 enum ExplorerTab { masters, tree, tablebase }
 
@@ -211,7 +212,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   }
 
   Future<void> _chooseTreeFolder() async {
-    final choice = await pickFolder(context, title: 'Árvore de qual pasta?');
+    final choice = await pickFolder(context, title: tr('Árvore de qual pasta?'));
     if (choice?.id == null) return;
     AppSettings.instance.treeFolderId = choice!.id;
     setState(() {
@@ -224,7 +225,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   /// Gera o PGN da árvore inteira (só para baixar; não aparece na tela).
   Future<void> _exportTree() async {
     final games = _treeGames.values.toList();
-    final text = await withLoading(context, 'Gerando o PGN de ${games.length} partidas…',
+    final text = await withLoading(context, tr('Gerando o PGN de ${games.length} partidas…'),
         () => OpeningTree.buildMovetext(games, maxNodes: 50000));
     if (text == null || !mounted) return;
     final name = 'Árvore - ${_treeFolderName.isEmpty ? 'pasta' : _treeFolderName}';
@@ -276,7 +277,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label,
+                    Text(tr(label),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -284,7 +285,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
                         )),
                     // em vez de um aviso, a explicação fica no próprio botão
                     if (!enabled)
-                      const Text('até 7 peças', style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
+                      Text(tr('até 7 peças'), style: TextStyle(fontSize: 10, color: AppColors.textFaint)),
                   ],
                 ),
               ],
@@ -313,8 +314,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.wifi_off, color: AppColors.textMuted),
             const SizedBox(height: 8),
-            Text(_error!, textAlign: TextAlign.center),
-            TextButton(onPressed: _load, child: const Text('Tentar de novo')),
+            Text(tr(_error!), textAlign: TextAlign.center),
+            TextButton(onPressed: _load, child: Text(tr('Tentar de novo'))),
           ]),
         ),
       );
@@ -342,9 +343,9 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     if (total == 0) {
       return ListView(children: [
         if (opening != null) _openingHeader(opening),
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(24),
-          child: Text('Nenhuma partida de mestre chegou a esta posição.', textAlign: TextAlign.center),
+          child: Text(tr('Nenhuma partida de mestre chegou a esta posição.'), textAlign: TextAlign.center),
         ),
       ]);
     }
@@ -368,7 +369,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   Widget _openingHeader(Map<String, dynamic> o) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: Text('${o['eco'] ?? ''}  ${o['name'] ?? ''}',
+        child: Text(tr('${o['eco'] ?? ''}  ${o['name'] ?? ''}'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
@@ -392,22 +393,22 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         ),
         child: Row(
           children: [
-            SizedBox(width: 56, child: Text(move, style: style)),
+            SizedBox(width: 56, child: Text(tr(move), style: style)),
             SizedBox(
               width: 44,
-              child: Text(share == null ? '' : '${(share * 100).round()}%',
+              child: Text(tr(share == null ? '' : '${(share * 100).round()}%'),
                   textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
             SizedBox(
               width: 64,
-              child: Text(games,
+              child: Text(tr(games),
                   textAlign: TextAlign.right,
                   style: header ? style : const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: wdl == null
-                  ? Text('Brancas / Empate / Pretas', style: style)
+                  ? Text(tr('Brancas / Empate / Pretas'), style: style)
                   : _WdlBar(white: wdl.$1, draws: wdl.$2, black: wdl.$3),
             ),
           ],
@@ -431,13 +432,13 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Veja o que um jogador joga em cada posição, a partir das partidas de uma pasta '
-                '(ex.: a pasta de um oponente).', textAlign: TextAlign.center),
+            Text(tr('Veja o que um jogador joga em cada posição, a partir das partidas de uma pasta '
+                '(ex.: a pasta de um oponente).'), textAlign: TextAlign.center),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: _chooseTreeFolder,
               icon: const Icon(Icons.folder_open),
-              label: const Text('Escolher pasta'),
+              label: Text(tr('Escolher pasta')),
             ),
           ]),
         ),
@@ -453,23 +454,23 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             style: TextButton.styleFrom(alignment: Alignment.centerLeft, visualDensity: VisualDensity.compact),
             onPressed: widget.treeFolderId != null ? null : _chooseTreeFolder,
             icon: const Icon(Icons.folder_outlined, size: 18),
-            label: Text(_treeFolderName.isEmpty ? '…' : _treeFolderName,
+            label: Text(tr(_treeFolderName.isEmpty ? '…' : _treeFolderName),
                 maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
         SegmentedButton<String>(
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
-            ButtonSegment(value: '', label: Text('Todas', style: TextStyle(fontSize: 11))),
-            ButtonSegment(value: 'white', label: Text('Br', style: TextStyle(fontSize: 11))),
-            ButtonSegment(value: 'black', label: Text('Pr', style: TextStyle(fontSize: 11))),
+          segments: [
+            ButtonSegment(value: '', label: Text(tr('Todas'), style: TextStyle(fontSize: 11))),
+            ButtonSegment(value: 'white', label: Text(tr('Br'), style: TextStyle(fontSize: 11))),
+            ButtonSegment(value: 'black', label: Text(tr('Pr'), style: TextStyle(fontSize: 11))),
           ],
           selected: {_treeScope == null ? '' : folderFilter(_treeScope!).color},
           onSelectionChanged: (v) => _saveTreeFilter((f) => f.color = v.first),
         ),
         IconButton(
-          tooltip: 'Baixar PGN da árvore',
+          tooltip: tr('Baixar PGN da árvore'),
           visualDensity: VisualDensity.compact,
           onPressed: tree == null || tree.games == 0 ? null : _exportTree,
           icon: const Icon(Icons.download_outlined, size: 20),
@@ -511,7 +512,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         if (_treeProgress.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(_treeProgress, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+            child: Text(tr(_treeProgress), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
           ),
       ]);
     }
@@ -526,19 +527,19 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: tree.games == 0
-                  ? const Text('Nenhuma partida nessa pasta com esse filtro.', textAlign: TextAlign.center)
+                  ? Text(tr('Nenhuma partida nessa pasta com esse filtro.'), textAlign: TextAlign.center)
                   : gameIds.isEmpty && ply >= kIndexPlies
-                      ? const Text('A árvore vai até o lance 25.', textAlign: TextAlign.center)
+                      ? Text(tr('A árvore vai até o lance 25.'), textAlign: TextAlign.center)
                   : gameIds.isEmpty
-                      ? const Column(children: [
+                      ? Column(children: [
                           Icon(Icons.call_split, color: AppColors.analysis),
                           SizedBox(height: 6),
-                          Text('Fora da árvore', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.analysis)),
+                          Text(tr('Fora da árvore'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.analysis)),
                           SizedBox(height: 4),
-                          Text('Nenhuma partida chegou a esta posição.', textAlign: TextAlign.center),
+                          Text(tr('Nenhuma partida chegou a esta posição.'), textAlign: TextAlign.center),
                         ])
-                      : Text('As ${gameIds.length} partida(s) que chegaram aqui terminaram nesta posição '
-                          '(ou passaram do lance 25, onde a árvore para).', textAlign: TextAlign.center),
+                      : Text(tr('As ${gameIds.length} partida(s) que chegaram aqui terminaram nesta posição '
+                          '(ou passaram do lance 25, onde a árvore para).'), textAlign: TextAlign.center),
             )
           else ...[
             _mastersRow('Lance', 'Partidas', null, header: true),
@@ -549,17 +550,17 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           if (gameIds.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Text('Partidas nesta posição (${gameIds.length})',
+              child: Text(tr('Partidas nesta posição (${gameIds.length})'),
                   style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
           for (final id in gameIds.reversed.take(30))
             if (_treeGames[id] != null)
               ListTile(
                 dense: true,
-                title: Text(_treeGames[id]!.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(tr(_treeGames[id]!.title), maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                    '${displayDate(_treeGames[id]!.date)} · ${displayResult(_treeGames[id]!.result)}'
-                    '${_treeGames[id]!.speed.isNotEmpty ? ' · ${_treeGames[id]!.speed}' : ''}',
+                    tr('${displayDate(_treeGames[id]!.date)} · ${displayResult(_treeGames[id]!.result)}'
+                    '${_treeGames[id]!.speed.isNotEmpty ? ' · ${_treeGames[id]!.speed}' : ''}'),
                     style: const TextStyle(fontSize: 11.5)),
                 onTap: () => HomeShell.openGame(context, id),
               ),
@@ -617,19 +618,19 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           child: Row(children: [
             Expanded(
-              child: Text(verdict,
+              child: Text(tr(verdict),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: verdictColor)),
             ),
             if (dtm is num && dtm != 0)
-              Text('Mate em ${((dtm.abs() + 1) ~/ 2)}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              Text(tr('Mate em ${((dtm.abs() + 1) ~/ 2)}'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ]),
         ),
         if (winning.isNotEmpty) ...[_tbHeader('Vencendo'), for (final m in winning) _tbRow(m)],
         if (drawing.isNotEmpty) ...[_tbHeader('Empate'), for (final m in drawing) _tbRow(m)],
         if (losing.isNotEmpty) ...[_tbHeader('Perdendo'), for (final m in losing) _tbRow(m)],
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(12),
-          child: Text('Tablebases Syzygy (até 7 peças) via Lichess.',
+          child: Text(tr('Tablebases Syzygy (até 7 peças) via Lichess.'),
               style: TextStyle(fontSize: 11, color: AppColors.textFaint)),
         ),
       ],
@@ -643,7 +644,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         width: double.infinity,
         color: const Color(0xFF3B4A2A),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textStrong)),
+        child: Text(tr(label), style: const TextStyle(fontSize: 13, color: AppColors.textStrong)),
       );
 
   Widget _tbRow(Map<String, dynamic> m) {
@@ -677,13 +678,13 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
         child: Row(children: [
           Expanded(
-            child: Text(m['san'] as String,
+            child: Text(tr(m['san'] as String),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(color: badgeColor, borderRadius: BorderRadius.circular(4)),
-            child: Text(badge, style: const TextStyle(fontSize: 12, color: Colors.white)),
+            child: Text(tr(badge), style: const TextStyle(fontSize: 12, color: Colors.white)),
           ),
         ]),
       ),

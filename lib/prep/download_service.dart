@@ -3,16 +3,18 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../chess/openings.dart';
 import '../db/library_db.dart';
+import '../i18n.dart';
 import 'opponents.dart';
 
 /// Download das partidas num serviço do Android com notificação: continua mesmo
 /// com o app fechado. O app só manda comandos e mostra o progresso que recebe.
 
-const _iconMeta = NotificationIcon(metaDataName: 'chessbookcase.NOTIFICATION_ICON', backgroundColor: Color(0xFFA8774A));
+const _iconMeta = NotificationIcon(metaDataName: 'rookcase.NOTIFICATION_ICON', backgroundColor: Color(0xFFA8774A));
 
 // ------------------------------------------------------------------ app
 
@@ -30,8 +32,8 @@ class DownloadService implements DownloadRemote {
       FlutterForegroundTask.init(
         androidNotificationOptions: AndroidNotificationOptions(
           channelId: 'downloads',
-          channelName: 'Downloads de partidas',
-          channelDescription: 'Progresso ao baixar partidas do Chess.com, do Lichess e de transmissões.',
+          channelName: tr('Downloads de partidas'),
+          channelDescription: tr('Progresso ao baixar partidas do Chess.com, do Lichess e de transmissões.'),
           onlyAlertOnce: true,
         ),
         iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
@@ -78,8 +80,8 @@ class DownloadService implements DownloadRemote {
         final r = await FlutterForegroundTask.startService(
           serviceId: 701,
           serviceTypes: [ForegroundServiceTypes.dataSync],
-          notificationTitle: 'Baixando partidas',
-          notificationText: 'Começando…',
+          notificationTitle: tr('Baixando partidas'),
+          notificationText: tr('Começando…'),
           notificationIcon: _iconMeta,
           callback: downloadTaskCallback,
         );
@@ -115,6 +117,9 @@ class _DownloadTask extends TaskHandler {
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
+    } catch (_) {}
+    try {
+      setLang((await SharedPreferences.getInstance()).getString('app.lang') ?? 'pt');
     } catch (_) {}
     await Openings.instance.load();
     await LibraryDb.instance.db; // abre o banco neste processo
@@ -178,12 +183,12 @@ class _DownloadTask extends TaskHandler {
           ? '${st.message.replaceAll('…', '')} · ${st.added} novas'
           : running.map((s) => '${s.label}: ${s.added}').join(' · ');
       FlutterForegroundTask.updateService(
-        notificationTitle: title,
-        notificationText: text,
+        notificationTitle: tr(title),
+        notificationText: tr(text),
         notificationIcon: _iconMeta,
-        notificationButtons: const [
-          NotificationButton(id: 'pause', text: 'Pausar'),
-          NotificationButton(id: 'open', text: 'Abrir'),
+        notificationButtons: [
+          NotificationButton(id: 'pause', text: tr('Pausar')),
+          NotificationButton(id: 'open', text: tr('Abrir')),
         ],
       );
       return;
@@ -191,12 +196,12 @@ class _DownloadTask extends TaskHandler {
     if (paused.isNotEmpty) {
       final added = paused.fold<int>(0, (n, s) => n + s.added);
       FlutterForegroundTask.updateService(
-        notificationTitle: 'Pausado · ${paused.map((s) => s.label).join(', ')}',
-        notificationText: '$added novas salvas até aqui. Continua de onde parou.',
+        notificationTitle: tr('Pausado · ${paused.map((s) => s.label).join(', ')}'),
+        notificationText: tr('$added novas salvas até aqui. Continua de onde parou.'),
         notificationIcon: _iconMeta,
-        notificationButtons: const [
-          NotificationButton(id: 'resume', text: 'Continuar'),
-          NotificationButton(id: 'dismiss', text: 'Dispensar'),
+        notificationButtons: [
+          NotificationButton(id: 'resume', text: tr('Continuar')),
+          NotificationButton(id: 'dismiss', text: tr('Dispensar')),
         ],
       );
       // pausado e esquecido: o serviço sai sozinho depois de um tempo
@@ -207,16 +212,16 @@ class _DownloadTask extends TaskHandler {
     final skipped = all.fold<int>(0, (n, s) => n + s.skipped);
     final errors = all.expand((s) => s.errors).toList();
     FlutterForegroundTask.updateService(
-      notificationTitle: errors.isEmpty
+      notificationTitle: tr(errors.isEmpty
           ? 'Concluído · ${all.map((s) => s.label).toSet().join(', ')}'
-          : 'Parou com erro · ${errors.first}',
-      notificationText: errors.isEmpty
+          : 'Parou com erro · ${errors.first}'),
+      notificationText: tr(errors.isEmpty
           ? '$added novas${skipped > 0 ? ' · $skipped já estavam salvas' : ''} · árvore pronta'
-          : '$added salvas. Abra o app e toque em Atualizar para continuar.',
+          : '$added salvas. Abra o app e toque em Atualizar para continuar.'),
       notificationIcon: _iconMeta,
-      notificationButtons: const [
-        NotificationButton(id: 'open', text: 'Abrir'),
-        NotificationButton(id: 'dismiss', text: 'OK'),
+      notificationButtons: [
+        NotificationButton(id: 'open', text: tr('Abrir')),
+        NotificationButton(id: 'dismiss', text: tr('OK')),
       ],
     );
     // a notificação de concluído fica alguns minutos e o serviço encerra

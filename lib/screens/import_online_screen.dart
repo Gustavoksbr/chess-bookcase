@@ -8,6 +8,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
+import '../i18n.dart';
 
 /// Importa coleções/partidas do Chess.com e estudos/partidas do Lichess.
 class ImportOnlineScreen extends StatefulWidget {
@@ -70,7 +71,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
             : 'Baixei os dados, mas não encontrei partidas válidas.');
         return;
       }
-      toast(context, '${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.', important: true);
+      toast(context, tr('${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.'), important: true);
       // Devolve a pasta criada (para abrir) ou true.
       Navigator.of(context).pop<Object>(_newFolder && target != null ? target : true);
     } on ImportException catch (e) {
@@ -91,9 +92,9 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Importar do Chess.com / Lichess',
+            Text(tr('Importar do Chess.com / Lichess'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            Text('em $_folderName',
+            Text(tr('em $_folderName'),
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
           ],
         ),
@@ -107,7 +108,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Link ou usuário', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text(tr('Link ou usuário'), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: _input,
@@ -116,9 +117,9 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                     autocorrect: false,
                     style: const TextStyle(fontSize: 14, color: AppColors.textStrong),
                     decoration: InputDecoration(
-                      hintText: 'chess.com/analysis/collection/… ou lichess.org/study/…',
+                      hintText: tr('chess.com/analysis/collection/… ou lichess.org/study/…'),
                       suffixIcon: IconButton(
-                        tooltip: 'Colar',
+                        tooltip: tr('Colar'),
                         icon: const Icon(Icons.content_paste),
                         onPressed: () async {
                           final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -129,14 +130,14 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                   ),
                   if (_looksLikeUser) ...[
                     const SizedBox(height: 12),
-                    Text('Últimas partidas do usuário "${_input.text.trim()}" no:',
+                    Text(tr('Últimas partidas do usuário "${_input.text.trim()}" no:'),
                         style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                     const SizedBox(height: 6),
                     SegmentedButton<OnlineSource>(
                       showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: OnlineSource.chesscom, label: Text('Chess.com')),
-                        ButtonSegment(value: OnlineSource.lichess, label: Text('Lichess')),
+                      segments: [
+                        ButtonSegment(value: OnlineSource.chesscom, label: Text(tr('Chess.com'))),
+                        ButtonSegment(value: OnlineSource.lichess, label: Text(tr('Lichess'))),
                       ],
                       selected: {_source},
                       onSelectionChanged: (s) => setState(() => _source = s.first),
@@ -144,7 +145,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text('Quantidade', style: TextStyle(fontSize: 13)),
+                        Text(tr('Quantidade'), style: TextStyle(fontSize: 13)),
                         Expanded(
                           child: Slider(
                             value: _max.toDouble(),
@@ -162,19 +163,19 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                   const SizedBox(height: 4),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Criar uma pasta com o nome da coleção', style: TextStyle(fontSize: 14)),
-                    subtitle: Text('Dentro de "$_folderName"', style: const TextStyle(fontSize: 12)),
+                    title: Text(tr('Criar uma pasta com o nome da coleção'), style: TextStyle(fontSize: 14)),
+                    subtitle: Text(tr('Dentro de "$_folderName"'), style: const TextStyle(fontSize: 12)),
                     value: _newFolder,
                     onChanged: (v) => setState(() => _newFolder = v),
                   ),
                   const SizedBox(height: 4),
                   LabeledField(
-                    label: 'Seus nomes nas partidas (separados por vírgula)',
+                    label: tr('Seus nomes nas partidas (separados por vírgula)'),
                     controller: _me,
-                    hint: 'Ex.: Ana Souza, anasouza',
+                    hint: tr('Ex.: Ana Souza, anasouza'),
                   ),
                   const SizedBox(height: 4),
-                  const Text('Usado para marcar com que cor você jogou e calcular o placar da pasta.',
+                  Text(tr('Usado para marcar com que cor você jogou e calcular o placar da pasta.'),
                       style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
@@ -183,7 +184,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                       children: [
                         const Icon(Icons.error_outline, size: 18, color: AppColors.loss),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(_error!, style: const TextStyle(color: AppColors.loss, fontSize: 13))),
+                        Expanded(child: Text(tr(_error!), style: const TextStyle(color: AppColors.loss, fontSize: 13))),
                       ],
                     ),
                   ],
@@ -195,32 +196,32 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                         ? const SizedBox(
                             width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.cloud_download_outlined),
-                    label: Text(_busy ? 'Baixando…' : 'Importar'),
+                    label: Text(tr(_busy ? 'Baixando…' : 'Importar')),
                   ),
                 ],
               ),
             ),
-            const SectionHeader('O que dá para importar'),
-            const _Help(
+            SectionHeader(tr('O que dá para importar')),
+            _Help(
               icon: Icons.collections_bookmark_outlined,
-              title: 'Coleção da biblioteca do Chess.com',
+              title: tr('Coleção da biblioteca do Chess.com'),
               text: 'Na coleção, toque em Compartilhar e copie o link (ou copie o endereço da página). '
                   'A coleção precisa estar compartilhada por link ou pública.',
             ),
-            const _Help(
+            _Help(
               icon: Icons.school_outlined,
-              title: 'Estudo do Lichess',
+              title: tr('Estudo do Lichess'),
               text: 'lichess.org/study/… importa todos os capítulos; o link de um capítulo importa só ele. '
                   'O estudo precisa ser público ou não listado.',
             ),
-            const _Help(
+            _Help(
               icon: Icons.sports_esports_outlined,
-              title: 'Partida do Lichess',
+              title: tr('Partida do Lichess'),
               text: 'Ex.: lichess.org/abcd1234.',
             ),
-            const _Help(
+            _Help(
               icon: Icons.person_outline,
-              title: 'Usuário (Chess.com ou Lichess)',
+              title: tr('Usuário (Chess.com ou Lichess)'),
               text: 'Digite só o nome de usuário para trazer as últimas partidas.',
             ),
           ],
@@ -240,8 +241,8 @@ class _Help extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       leading: Icon(icon, color: AppColors.accent),
-      title: Text(title, style: const TextStyle(fontSize: 14, color: AppColors.textStrong)),
-      subtitle: Text(text, style: const TextStyle(fontSize: 12)),
+      title: Text(tr(title), style: const TextStyle(fontSize: 14, color: AppColors.textStrong)),
+      subtitle: Text(tr(text), style: const TextStyle(fontSize: 12)),
     );
   }
 }

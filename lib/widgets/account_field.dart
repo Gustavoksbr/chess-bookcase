@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../prep/opponents.dart' show AccountError, verifyAccount;
 import '../theme.dart';
+import '../i18n.dart';
 
 const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/chess-bookcase)';
 
@@ -119,7 +120,7 @@ class _AccountFieldState extends State<AccountField> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(widget.label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      Text(tr(widget.label), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
       const SizedBox(height: 4),
       TextField(
         controller: widget.controller,
@@ -144,9 +145,9 @@ class _AccountFieldState extends State<AccountField> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.person_outline, size: 20),
-                title: Text(detail.isNotEmpty && widget.site == 'lichess' ? '$detail $user' : user,
+                title: Text(tr(detail.isNotEmpty && widget.site == 'lichess' ? '$detail $user' : user),
                     style: const TextStyle(color: AppColors.textStrong)),
-                subtitle: widget.site == 'chesscom' ? Text(detail, maxLines: 2) : null,
+                subtitle: tr(widget.site == 'chesscom' ? Text(tr(detail), maxLines: 2) : null),
                 onTap: () => _pick(user),
               ),
           ]),
@@ -154,7 +155,7 @@ class _AccountFieldState extends State<AccountField> {
       if (_note.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text(_note, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          child: Text(tr(_note), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ),
     ]);
   }

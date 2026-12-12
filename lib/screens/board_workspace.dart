@@ -8,6 +8,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'game_screen.dart';
+import '../i18n.dart';
 
 /// Aba "Tabuleiro": todos os tabuleiros abertos (partidas e rascunhos),
 /// com um menu lateral para trocar entre eles.
@@ -241,9 +242,9 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text('Tabuleiros abertos',
+              child: Text(tr('Tabuleiros abertos'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
             ),
             Padding(
@@ -254,7 +255,7 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
                   newDraft();
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('Novo tabuleiro (rascunho)'),
+                label: Text(tr('Novo tabuleiro (rascunho)')),
               ),
             ),
             const Divider(height: 1),
@@ -266,10 +267,10 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
                 ],
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
               child: Text(
-                'Rascunhos ficam guardados no celular, mas fora da biblioteca até você salvar.',
+                tr('Rascunhos ficam guardados no celular, mas fora da biblioteca até você salvar.'),
                 style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
               ),
             ),
@@ -286,15 +287,15 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
       color: active ? AppColors.accent.withValues(alpha: 0.15) : Colors.transparent,
       child: ListTile(
         leading: Icon(b.isDraft ? Icons.edit_note : Icons.grid_on, color: info?.color ?? AppColors.textMuted),
-        title: Text(info?.title ?? '…',
+        title: Text(tr(info?.title ?? '…'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 color: AppColors.textStrong, fontWeight: active ? FontWeight.w700 : FontWeight.w500, fontSize: 14.5)),
-        subtitle: Text(info?.subtitle ?? '',
+        subtitle: Text(tr(info?.subtitle ?? ''),
             maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
         trailing: IconButton(
-          tooltip: 'Fechar',
+          tooltip: tr('Fechar'),
           icon: const Icon(Icons.close, size: 20),
           onPressed: () => _close(b),
         ),

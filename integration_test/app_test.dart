@@ -2,6 +2,7 @@ import 'package:chess_bookcase/chess/openings.dart';
 import 'package:chess_bookcase/db/library_db.dart';
 import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/library_actions.dart';
+import 'package:chess_bookcase/i18n.dart';
 import 'package:chess_bookcase/main.dart';
 import 'package:chess_bookcase/prep/opponents.dart' show migrateOldOpponents;
 import 'package:chess_bookcase/screens/board_workspace.dart';
@@ -91,6 +92,10 @@ void main() {
           b);
     }
     await migrateOldOpponents();
+    // as boas-vindas aparecem só na primeira abertura; o teste usa o app em português
+    AppSettings.instance.lang = 'pt';
+    AppSettings.instance.welcomed = true;
+    setLang('pt');
 
     await binding.convertFlutterSurfaceToImage();
     await tester.pumpWidget(const ChessBookcaseApp());

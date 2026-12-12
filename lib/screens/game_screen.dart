@@ -27,6 +27,7 @@ import '../prep/opponents.dart' show deleteGameRemembering;
 import 'board_editor_screen.dart';
 import 'engine_settings_screen.dart';
 import 'game_info_screen.dart';
+import '../i18n.dart';
 
 enum GameMode { edit, analysis }
 
@@ -252,7 +253,7 @@ class _GameScreenState extends State<GameScreen> {
     if (created) {
       _changed();
       if (!node.isMainContinuation) {
-        toast(context, _isDraftBoard || _analysis ? 'Nova variante (rascunho)' : 'Nova variante salva na partida');
+        toast(context, tr(_isDraftBoard || _analysis ? 'Nova variante (rascunho)' : 'Nova variante salva na partida'));
       }
     }
     _persistBoard();
@@ -377,8 +378,8 @@ class _GameScreenState extends State<GameScreen> {
     if (_readOnly && m == GameMode.edit) {
       toast(
           context,
-          'Partida baixada do site: fica como foi jogada. Para estudar linhas, '
-          'use Analisar ou copie a partida para outra pasta.',
+          tr('Partida baixada do site: fica como foi jogada. Para estudar linhas, '
+          'use Analisar ou copie a partida para outra pasta.'),
           important: true);
       return;
     }
@@ -412,15 +413,15 @@ class _GameScreenState extends State<GameScreen> {
   Future<String?> _askDraft() => showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Análise não salva'),
-          content: const Text('Você fez alterações no modo Analisar. O que fazer com elas?'),
+          title: Text(tr('Análise não salva')),
+          content: Text(tr('Você fez alterações no modo Analisar. O que fazer com elas?')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'discard'),
-              child: const Text('Descartar', style: TextStyle(color: AppColors.loss)),
+              child: Text(tr('Descartar'), style: TextStyle(color: AppColors.loss)),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Salvar na partida')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text(tr('Salvar na partida'))),
           ],
         ),
       );
@@ -435,7 +436,7 @@ class _GameScreenState extends State<GameScreen> {
       _draftDirty = false;
     });
     _persistBoard();
-    if (!quiet) toast(context, 'Análise salva na partida.');
+    if (!quiet) toast(context, tr('Análise salva na partida.'));
   }
 
   void _discardDraft() {
@@ -477,7 +478,7 @@ class _GameScreenState extends State<GameScreen> {
 
   void _toggleEngine() {
     if (!_settings.engineEnabled) {
-      toast(context, 'O Stockfish está desligado em Ajustes › Motor de análise.', important: true);
+      toast(context, tr('O Stockfish está desligado em Ajustes › Motor de análise.'), important: true);
       return;
     }
     setState(() => _engineOn = !_engineOn);
@@ -538,48 +539,48 @@ class _GameScreenState extends State<GameScreen> {
                         selected: node.nags.contains(nag),
                         onSelected: (_) => Navigator.pop(ctx, 'nag$nag'),
                       ),
-                    ActionChip(label: const Text('Limpar'), onPressed: () => Navigator.pop(ctx, 'nag0')),
+                    ActionChip(label: Text(tr('Limpar')), onPressed: () => Navigator.pop(ctx, 'nag0')),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
               ListTile(
                 leading: const Icon(Icons.call_split, color: AppColors.accent),
-                title: const Text('Adicionar variante'),
-                subtitle: Text('Volta para antes de ${node.san} para você jogar outro lance'),
+                title: Text(tr('Adicionar variante')),
+                subtitle: Text(tr('Volta para antes de ${node.san} para você jogar outro lance')),
                 onTap: () => Navigator.pop(ctx, 'variant'),
               ),
               ListTile(
                 leading: const Icon(Icons.comment_outlined),
-                title: Text(node.comments.isEmpty ? 'Adicionar comentário' : 'Editar comentário'),
+                title: Text(tr(node.comments.isEmpty ? 'Adicionar comentário' : 'Editar comentário')),
                 onTap: () => Navigator.pop(ctx, 'comment'),
               ),
               if (!_isMainline(node))
                 ListTile(
                   leading: const Icon(Icons.vertical_align_top),
-                  title: const Text('Tornar linha principal'),
+                  title: Text(tr('Tornar linha principal')),
                   onTap: () => Navigator.pop(ctx, 'main'),
                 ),
               if (!_isMainline(node))
                 ListTile(
                   leading: const Icon(Icons.arrow_upward),
-                  title: const Text('Subir variante'),
+                  title: Text(tr('Subir variante')),
                   onTap: () => Navigator.pop(ctx, 'up'),
                 ),
               ListTile(
                 leading: const Icon(Icons.content_copy),
-                title: const Text('Copiar PGN desta linha'),
-                subtitle: const Text('Do início até o fim desta variante, sem as outras'),
+                title: Text(tr('Copiar PGN desta linha')),
+                subtitle: Text(tr('Do início até o fim desta variante, sem as outras')),
                 onTap: () => Navigator.pop(ctx, 'copyline'),
               ),
               ListTile(
                 leading: const Icon(Icons.grid_on),
-                title: const Text('Copiar FEN desta posição'),
+                title: Text(tr('Copiar FEN desta posição')),
                 onTap: () => Navigator.pop(ctx, 'copyfen'),
               ),
               ListTile(
                 leading: const Icon(Icons.content_cut, color: AppColors.loss),
-                title: const Text('Excluir a partir daqui', style: TextStyle(color: AppColors.loss)),
+                title: Text(tr('Excluir a partir daqui'), style: TextStyle(color: AppColors.loss)),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
             ],
@@ -608,16 +609,16 @@ class _GameScreenState extends State<GameScreen> {
       _goTo(parent);
       toast(
         context,
-        _isDraftBoard || _analysis
+        tr(_isDraftBoard || _analysis
             ? 'Jogue o lance alternativo: ele vira uma variante de ${node.san} (rascunho).'
-            : 'Jogue o lance alternativo: ele vira uma variante de ${node.san} e é salvo na partida.',
+            : 'Jogue o lance alternativo: ele vira uma variante de ${node.san} e é salvo na partida.'),
       );
     } else if (action == 'copyline') {
       await Clipboard.setData(ClipboardData(text: _linePgn(node)));
-      if (mounted) toast(context, 'PGN da linha copiado.', important: true);
+      if (mounted) toast(context, tr('PGN da linha copiado.'), important: true);
     } else if (action == 'copyfen') {
       await Clipboard.setData(ClipboardData(text: node.position.fen));
-      if (mounted) toast(context, 'FEN copiado.', important: true);
+      if (mounted) toast(context, tr('FEN copiado.'), important: true);
     } else if (action == 'comment') {
       await _editComment(node);
     } else if (action == 'main') {
@@ -668,14 +669,14 @@ class _GameScreenState extends State<GameScreen> {
   Future<void> _editComment(MoveNode node) async {
     if (node.isRoot) {
       final text = await askText(context,
-          title: 'Comentário inicial', initial: _tree.gameComments.join(' '), maxLines: 5);
+          title: tr('Comentário inicial'), initial: _tree.gameComments.join(' '), maxLines: 5);
       if (text == null) return;
       setState(() => _tree.gameComments = text.isEmpty ? [] : [text]);
       _changed();
       return;
     }
     final text = await askText(context,
-        title: 'Comentário em ${node.san}', initial: node.comments.map(cleanComment).join(' '), maxLines: 5);
+        title: tr('Comentário em ${node.san}'), initial: node.comments.map(cleanComment).join(' '), maxLines: 5);
     if (text == null) return;
     // preserva comandos como [%eval] e [%cal]
     final commands = node.comments.expand((c) => RegExp(r'\[%[^\]]*\]').allMatches(c).map((m) => m.group(0)!));
@@ -709,10 +710,10 @@ class _GameScreenState extends State<GameScreen> {
         await _editComment(_current);
       case 'copy':
         await Clipboard.setData(ClipboardData(text: _currentPgn()));
-        if (mounted) toast(context, 'PGN copiado.');
+        if (mounted) toast(context, tr('PGN copiado.'));
       case 'fen':
         await Clipboard.setData(ClipboardData(text: _current.position.fen));
-        if (mounted) toast(context, 'FEN copiado.');
+        if (mounted) toast(context, tr('FEN copiado.'));
       case 'share':
         if (rec != null) {
           if (_dirty) await _saveNow();
@@ -734,7 +735,7 @@ class _GameScreenState extends State<GameScreen> {
         await _saveTreeLine();
       case 'copyto':
         if (rec == null) return;
-        final dest = await pickFolder(context, title: 'Copiar para…');
+        final dest = await pickFolder(context, title: tr('Copiar para…'));
         if (dest == null) return;
         final copy = rec.copy()
           ..id = null
@@ -743,14 +744,14 @@ class _GameScreenState extends State<GameScreen> {
           ..createdAt = DateTime.now().millisecondsSinceEpoch
           ..openedAt = 0;
         await _db.insertGame(copy);
-        if (mounted) toast(context, 'Copiada. A cópia pode ser editada à vontade.', important: true);
+        if (mounted) toast(context, tr('Copiada. A cópia pode ser editada à vontade.'), important: true);
       case 'move':
         if (rec == null) return;
-        final choice = await pickFolder(context, title: 'Mover partida para…');
+        final choice = await pickFolder(context, title: tr('Mover partida para…'));
         if (choice == null) return;
         await _db.moveGame(rec.id!, choice.id);
         rec.folderId = choice.id;
-        if (mounted) toast(context, 'Partida movida.');
+        if (mounted) toast(context, tr('Partida movida.'));
       case 'delete':
         if (rec == null) return;
         if (await confirm(
@@ -767,7 +768,7 @@ class _GameScreenState extends State<GameScreen> {
         await _saveDraftBoard();
       case 'editor':
         final fen = await Navigator.of(context).push<String>(MaterialPageRoute(
-            builder: (_) => BoardEditorScreen(initialFen: _current.position.fen, confirmLabel: 'Abrir rascunho')));
+            builder: (_) => BoardEditorScreen(initialFen: _current.position.fen, confirmLabel: tr('Abrir rascunho'))));
         if (fen == null || !mounted) return;
         HomeShell.openDraft(context, '', startFen: fen);
     }
@@ -792,14 +793,14 @@ class _GameScreenState extends State<GameScreen> {
         children: [
           const Icon(Icons.account_tree_outlined, size: 18, color: AppColors.accent),
           const SizedBox(width: 6),
-          const Expanded(
-            child: Text('Árvore (só leitura) · sua linha é rascunho',
+          Expanded(
+            child: Text(tr('Árvore (só leitura) · sua linha é rascunho'),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
           TextButton.icon(
             onPressed: _tree.root.children.isEmpty ? null : _saveTreeLine,
             icon: const Icon(Icons.save_alt, size: 18),
-            label: const Text('Salvar linha'),
+            label: Text(tr('Salvar linha')),
           ),
         ],
       ),
@@ -808,18 +809,18 @@ class _GameScreenState extends State<GameScreen> {
 
   /// Guarda a linha analisada como partida comum (editável) numa pasta, ex.: Prep.
   Future<void> _saveTreeLine() async {
-    final choice = await pickFolder(context, title: 'Salvar a linha em… (ex.: Prep)');
+    final choice = await pickFolder(context, title: tr('Salvar a linha em… (ex.: Prep)'));
     if (choice == null || !mounted) return;
     final g = await createGame(choice.id, fen: _tree.customStart ? _tree.root.position.fen : '');
     final copy = MoveTree.fromPgn(_tree.toMovetext(), fen: g.startFen.isEmpty ? null : g.startFen)..clearDraft();
     g.movetext = copy.toMovetext();
     await _db.updateGame(g);
     final name = choice.id == null ? 'Biblioteca' : await _db.folderName(choice.id);
-    if (mounted) toast(context, 'Linha salva em $name.', important: true);
+    if (mounted) toast(context, tr('Linha salva em $name.'), important: true);
   }
 
   Future<void> _saveDraftBoard() async {
-    final choice = await pickFolder(context, title: 'Salvar na biblioteca em…');
+    final choice = await pickFolder(context, title: tr('Salvar na biblioteca em…'));
     if (choice == null || !mounted) return;
     final g = await createGame(choice.id, fen: _tree.customStart ? _tree.root.position.fen : '');
     _tree.clearDraft();
@@ -828,7 +829,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: g)));
     if (!mounted) return;
-    toast(context, 'Partida salva na biblioteca.');
+    toast(context, tr('Partida salva na biblioteca.'));
     await widget.host.showGame(_ob, g.id!, mode: GameMode.edit);
   }
 
@@ -857,12 +858,12 @@ class _GameScreenState extends State<GameScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 16),
-            const Text('Carregando partida…', style: TextStyle(color: AppColors.textMuted)),
+            Text(tr('Carregando partida…'), style: TextStyle(color: AppColors.textMuted)),
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () => widget.host.closeBoard(_ob),
               icon: const Icon(Icons.close),
-              label: const Text('Cancelar'),
+              label: Text(tr('Cancelar')),
             ),
           ]),
         ),
@@ -1021,7 +1022,7 @@ class _GameScreenState extends State<GameScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
           child: Row(children: [
-            Text(collapsed ? 'Lances · $last' : 'Lances',
+            Text(tr(collapsed ? 'Lances · $last' : 'Lances'),
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             const Spacer(),
             Icon(collapsed ? Icons.expand_less : Icons.expand_more, size: 18, color: AppColors.textMuted),
@@ -1069,7 +1070,7 @@ class _GameScreenState extends State<GameScreen> {
       titleSpacing: 0,
       toolbarHeight: 50,
       leading: IconButton(
-        tooltip: 'Tabuleiros abertos',
+        tooltip: tr('Tabuleiros abertos'),
         onPressed: widget.host.openDrawer,
         icon: Badge(
           isLabelVisible: widget.host.openBoardCount > 1,
@@ -1081,9 +1082,9 @@ class _GameScreenState extends State<GameScreen> {
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rec?.title ?? 'Rascunho', maxLines: 1, overflow: TextOverflow.ellipsis,
+          Text(tr(rec?.title ?? 'Rascunho'), maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16)),
-          Text(subtitle,
+          Text(tr(subtitle),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
@@ -1092,13 +1093,13 @@ class _GameScreenState extends State<GameScreen> {
       actions: [
         if (hasSiblings) ...[
           IconButton(
-            tooltip: 'Partida anterior da pasta',
+            tooltip: tr('Partida anterior da pasta'),
             visualDensity: VisualDensity.compact,
             onPressed: i > 0 ? () => _openSibling(-1) : null,
             icon: const Icon(Icons.skip_previous_outlined),
           ),
           IconButton(
-            tooltip: 'Próxima partida da pasta',
+            tooltip: tr('Próxima partida da pasta'),
             visualDensity: VisualDensity.compact,
             onPressed: i < _siblings.length - 1 ? () => _openSibling(1) : null,
             icon: const Icon(Icons.skip_next_outlined),
@@ -1106,34 +1107,34 @@ class _GameScreenState extends State<GameScreen> {
         ],
         if (rec != null)
           IconButton(
-            tooltip: 'Informações da partida',
+            tooltip: tr('Informações da partida'),
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.info_outline),
             onPressed: () => _menu('info'),
           ),
         PopupMenuButton<String>(
-          tooltip: 'Mais opções',
+          tooltip: tr('Mais opções'),
           onSelected: _menu,
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'flip', child: Text('Virar tabuleiro')),
-            const PopupMenuItem(value: 'editor', child: Text('Montar posição (novo rascunho)')),
-            const PopupMenuItem(value: 'comment', child: Text('Comentar lance')),
+            PopupMenuItem(value: 'flip', child: Text(tr('Virar tabuleiro'))),
+            PopupMenuItem(value: 'editor', child: Text(tr('Montar posição (novo rascunho)'))),
+            PopupMenuItem(value: 'comment', child: Text(tr('Comentar lance'))),
             if (_isDraftBoard && _treeFolderId == null)
-              const PopupMenuItem(value: 'saveDraft', child: Text('Salvar na biblioteca')),
+              PopupMenuItem(value: 'saveDraft', child: Text(tr('Salvar na biblioteca'))),
             if (_treeFolderId != null)
-              const PopupMenuItem(value: 'saveLine', child: Text('Salvar linha numa pasta')),
-            const PopupMenuItem(value: 'copy', child: Text('Copiar PGN')),
-            const PopupMenuItem(value: 'fen', child: Text('Copiar FEN da posição')),
-            if (rec != null) const PopupMenuItem(value: 'share', child: Text('Exportar PGN')),
-            if (rec != null) const PopupMenuItem(value: 'liOpen', child: Text('Abrir no Lichess (análise)')),
-            if (rec != null) const PopupMenuItem(value: 'liStudy', child: Text('Enviar para estudo do Lichess')),
+              PopupMenuItem(value: 'saveLine', child: Text(tr('Salvar linha numa pasta'))),
+            PopupMenuItem(value: 'copy', child: Text(tr('Copiar PGN'))),
+            PopupMenuItem(value: 'fen', child: Text(tr('Copiar FEN da posição'))),
+            if (rec != null) PopupMenuItem(value: 'share', child: Text(tr('Exportar PGN'))),
+            if (rec != null) PopupMenuItem(value: 'liOpen', child: Text(tr('Abrir no Lichess (análise)'))),
+            if (rec != null) PopupMenuItem(value: 'liStudy', child: Text(tr('Enviar para estudo do Lichess'))),
             if (rec != null && gameLink(rec) != null)
-              PopupMenuItem(value: 'web', child: Text(gameLinkLabel(gameLink(rec)!))),
+              PopupMenuItem(value: 'web', child: Text(tr(gameLinkLabel(gameLink(rec)!)))),
             if (rec != null && _readOnly)
-              const PopupMenuItem(value: 'copyto', child: Text('Copiar para outra pasta'))
+              PopupMenuItem(value: 'copyto', child: Text(tr('Copiar para outra pasta')))
             else if (rec != null)
-              const PopupMenuItem(value: 'move', child: Text('Mover para outra pasta')),
-            if (rec != null) const PopupMenuItem(value: 'delete', child: Text('Excluir partida')),
+              PopupMenuItem(value: 'move', child: Text(tr('Mover para outra pasta'))),
+            if (rec != null) PopupMenuItem(value: 'delete', child: Text(tr('Excluir partida'))),
           ],
         ),
       ],
@@ -1157,7 +1158,7 @@ class _GameScreenState extends State<GameScreen> {
               children: [
                 Icon(icon, size: 15, color: active ? fg : AppColors.text),
                 const SizedBox(width: 5),
-                Text(label,
+                Text(tr(label),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? fg : AppColors.text)),
               ],
             ),
@@ -1173,7 +1174,7 @@ class _GameScreenState extends State<GameScreen> {
         if (!saving) const Icon(Icons.check, size: 15, color: AppColors.good),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(saving ? 'Salvando…' : 'Salvo',
+          child: Text(tr(saving ? 'Salvando…' : 'Salvo'),
               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.good)),
         ),
       ]);
@@ -1187,13 +1188,13 @@ class _GameScreenState extends State<GameScreen> {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
-            child: const Text('Descartar', style: TextStyle(fontSize: 12)),
+            child: Text(tr('Descartar'), style: TextStyle(fontSize: 12)),
           )
         else ...[
           const Icon(Icons.lock_outline, size: 14, color: AppColors.textMuted),
           const SizedBox(width: 4),
-          const Flexible(
-            child: Text('Partida baixada · só leitura',
+          Flexible(
+            child: Text(tr('Partida baixada · só leitura'),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
           ),
         ],
@@ -1207,7 +1208,7 @@ class _GameScreenState extends State<GameScreen> {
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 8),
           ),
-          child: const Text('Descartar', style: TextStyle(fontSize: 12)),
+          child: Text(tr('Descartar'), style: TextStyle(fontSize: 12)),
         ),
         const SizedBox(width: 2),
         FilledButton(
@@ -1218,11 +1219,11 @@ class _GameScreenState extends State<GameScreen> {
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 12),
           ),
-          child: const Text('Salvar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          child: Text(tr('Salvar'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
         ),
       ]);
     } else {
-      right = const Text('Rascunho: não altera a partida',
+      right = Text(tr('Rascunho: não altera a partida'),
           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: AppColors.analysis));
     }
 
@@ -1256,14 +1257,14 @@ class _GameScreenState extends State<GameScreen> {
         children: [
           const Icon(Icons.edit_note, size: 18, color: AppColors.textMuted),
           const SizedBox(width: 6),
-          const Expanded(
-            child: Text('Rascunho não salvo',
+          Expanded(
+            child: Text(tr('Rascunho não salvo'),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
           TextButton.icon(
             onPressed: _saveDraftBoard,
             icon: const Icon(Icons.save_alt, size: 18),
-            label: const Text('Salvar na biblioteca'),
+            label: Text(tr('Salvar na biblioteca')),
           ),
         ],
       ),
@@ -1298,21 +1299,21 @@ class _GameScreenState extends State<GameScreen> {
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textStrong)),
                 ),
                 Expanded(
-                  child: Text(status,
+                  child: Text(tr(status),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: _engine.error != null ? AppColors.loss : AppColors.textMuted)),
                 ),
                 if (_settings.multiPv > 1 && canExpand)
                   IconButton(
-                    tooltip: _engineExpanded ? 'Mostrar só a melhor linha' : 'Mostrar todas as linhas',
+                    tooltip: tr(_engineExpanded ? 'Mostrar só a melhor linha' : 'Mostrar todas as linhas'),
                     visualDensity: VisualDensity.compact,
                     iconSize: 20,
                     onPressed: () => setState(() => _engineExpanded = !_engineExpanded),
                     icon: Icon(expanded ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
                   ),
                 IconButton(
-                  tooltip: 'Configurar Stockfish',
+                  tooltip: tr('Configurar Stockfish'),
                   visualDensity: VisualDensity.compact,
                   iconSize: 18,
                   onPressed: _openEngineSettings,

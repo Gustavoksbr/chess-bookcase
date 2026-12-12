@@ -4,6 +4,7 @@ import '../chess/pgn_io.dart';
 import '../theme.dart';
 import '../widgets/form_fields.dart';
 import 'prep_filter.dart';
+import '../i18n.dart';
 
 /// Editor do filtro da preparação. Devolve o novo filtro ou null se cancelar.
 Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial,
@@ -29,7 +30,7 @@ Future<(PrepFilter, String)?> editViewFilter(BuildContext context, PrepFilter in
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _FilterSheet(initial: initial.copy(), title: 'Filtrar partidas', viewActions: true),
+    builder: (ctx) => _FilterSheet(initial: initial.copy(), title: tr('Filtrar partidas'), viewActions: true),
   );
   return r is (PrepFilter, String) ? r : null;
 }
@@ -85,7 +86,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             children: [
               Row(children: [
                 Expanded(
-                    child: Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+                    child: Text(tr(widget.title), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
                 if (widget.copyFrom != null)
                   TextButton.icon(
                     onPressed: () => setState(() {
@@ -94,21 +95,21 @@ class _FilterSheetState extends State<_FilterSheet> {
                       _max.text = f.maxOppElo?.toString() ?? '';
                     }),
                     icon: const Icon(Icons.content_copy, size: 16),
-                    label: Text(widget.copyLabel ?? 'Copiar'),
+                    label: Text(tr(widget.copyLabel ?? 'Copiar')),
                   ),
               ]),
               const SizedBox(height: 14),
               if (widget.showColor) ...[
-                Text('Partidas em que ele jogou de', style: label),
+                Text(tr('Partidas em que ele jogou de'), style: label),
                 const SizedBox(height: 6),
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<String>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'white', label: Text('Brancas')),
-                      ButtonSegment(value: 'black', label: Text('Pretas')),
-                      ButtonSegment(value: '', label: Text('As duas')),
+                    segments: [
+                      ButtonSegment(value: 'white', label: Text(tr('Brancas'))),
+                      ButtonSegment(value: 'black', label: Text(tr('Pretas'))),
+                      ButtonSegment(value: '', label: Text(tr('As duas'))),
                     ],
                     selected: {f.color},
                     onSelectionChanged: (v) => setState(() => f.color = v.first),
@@ -116,25 +117,25 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ),
                 const SizedBox(height: 16),
               ],
-              Text('Ritmo (nenhum marcado = todos)', style: label),
+              Text(tr('Ritmo (nenhum marcado = todos)'), style: label),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final s in speedOptions)
                   FilterChip(
-                    label: Text(s),
+                    label: Text(tr(s)),
                     selected: f.speeds.contains(s),
                     onSelected: (v) => setState(() => v ? f.speeds.add(s) : f.speeds.remove(s)),
                   ),
               ]),
               const SizedBox(height: 16),
-              Text('Período', style: label),
+              Text(tr('Período'), style: label),
               const SizedBox(height: 6),
               Wrap(spacing: 8, children: [
-                ActionChip(label: const Text('Últimos 3 meses'), onPressed: () => _since(3)),
-                ActionChip(label: const Text('Último ano'), onPressed: () => _since(12)),
-                ActionChip(label: const Text('2 anos'), onPressed: () => _since(24)),
+                ActionChip(label: Text(tr('Últimos 3 meses')), onPressed: () => _since(3)),
+                ActionChip(label: Text(tr('Último ano')), onPressed: () => _since(12)),
+                ActionChip(label: Text(tr('2 anos')), onPressed: () => _since(24)),
                 ActionChip(
-                    label: const Text('Tudo'),
+                    label: Text(tr('Tudo')),
                     onPressed: () => setState(() {
                           f.from = '';
                           f.to = '';
@@ -142,35 +143,35 @@ class _FilterSheetState extends State<_FilterSheet> {
               ]),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: DateField(label: 'De', value: f.from, onChanged: (v) => setState(() => f.from = v))),
+                Expanded(child: DateField(label: tr('De'), value: f.from, onChanged: (v) => setState(() => f.from = v))),
                 const SizedBox(width: 10),
-                Expanded(child: DateField(label: 'Até', value: f.to, onChanged: (v) => setState(() => f.to = v))),
+                Expanded(child: DateField(label: tr('Até'), value: f.to, onChanged: (v) => setState(() => f.to = v))),
               ]),
               const SizedBox(height: 16),
-              Text('Valendo rating', style: label),
+              Text(tr('Valendo rating'), style: label),
               const SizedBox(height: 6),
               SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<String>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: '', label: Text('Tanto faz')),
-                    ButtonSegment(value: 'yes', label: Text('Com rating')),
-                    ButtonSegment(value: 'no', label: Text('Sem rating')),
+                  segments: [
+                    ButtonSegment(value: '', label: Text(tr('Tanto faz'))),
+                    ButtonSegment(value: 'yes', label: Text(tr('Com rating'))),
+                    ButtonSegment(value: 'no', label: Text(tr('Sem rating'))),
                   ],
                   selected: {f.rated},
                   onSelectionChanged: (v) => setState(() => f.rated = v.first),
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Rating do adversário dele', style: label),
+              Text(tr('Rating do adversário dele'), style: label),
               const SizedBox(height: 6),
               Row(children: [
                 Expanded(
                   child: TextField(
                     controller: _min,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(hintText: 'mínimo'),
+                    decoration: InputDecoration(hintText: tr('mínimo')),
                   ),
                 ),
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('a')),
@@ -178,7 +179,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   child: TextField(
                     controller: _max,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(hintText: 'máximo'),
+                    decoration: InputDecoration(hintText: tr('máximo')),
                   ),
                 ),
               ]),
@@ -187,31 +188,31 @@ class _FilterSheetState extends State<_FilterSheet> {
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                   onPressed: () => _done('apply'),
-                  child: const Text('Aplicar agora (não salva)'),
+                  child: Text(tr('Aplicar agora (não salva)')),
                 ),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                   onPressed: () => _done('save'),
                   icon: const Icon(Icons.bookmark_border),
-                  label: const Text('Salvar como filtro… (vira um atalho)'),
+                  label: Text(tr('Salvar como filtro… (vira um atalho)')),
                 ),
                 const SizedBox(height: 6),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                   onPressed: () => _done('copy'),
                   icon: const Icon(Icons.create_new_folder_outlined),
-                  label: const Text('Copiar essas partidas para uma subpasta'),
+                  label: Text(tr('Copiar essas partidas para uma subpasta')),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context, (PrepFilter(color: f.color), 'apply')),
-                  child: const Text('Limpar filtro (ver tudo)'),
+                  child: Text(tr('Limpar filtro (ver tudo)')),
                 ),
               ] else
               Row(children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, PrepFilter(color: widget.showColor ? '' : f.color)),
-                  child: const Text('Limpar filtro'),
+                  child: Text(tr('Limpar filtro')),
                 ),
                 const Spacer(),
                 FilledButton(
@@ -220,7 +221,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     f.maxOppElo = int.tryParse(_max.text.trim());
                     Navigator.pop(context, f);
                   },
-                  child: const Text('Aplicar'),
+                  child: Text(tr('Aplicar')),
                 ),
               ]),
             ],
