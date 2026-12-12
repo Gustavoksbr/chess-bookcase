@@ -20,7 +20,18 @@ void main() {
   test('Lichess: transmissões do Hikaru e partidas dele', () async {
     final c = http.Client();
     final li = Lichess(c);
-    final (tours, method) = await li.tours(hikaru, 'Nakamura_Hikaru', ['Nakamura', 'Hikaru Nakamura'], maxPages: 2);
+    final List<LiTour> tours;
+    final String method;
+    try {
+      (tours, method) = await li.tours(hikaru, 'Nakamura_Hikaru', ['Nakamura', 'Hikaru Nakamura'], maxPages: 2);
+    } on Exception catch (e) {
+      // o IP da CI é compartilhado: o Lichess às vezes limita (429); no celular isso não acontece assim
+      if ('$e'.contains('muitas requisições')) {
+        markTestSkipped('Lichess limitou o IP da CI: $e');
+        return;
+      }
+      rethrow;
+    }
     log('LICHESS ($method): ${tours.length} torneios: ${tours.take(5).map((t) => t.name).join(' | ')}');
     expect(tours, isNotEmpty);
     var games = 0, checked = 0;

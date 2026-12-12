@@ -871,10 +871,11 @@ class Lichess {
   final http.Client c;
 
   Future<dynamic> _json(WebSession s, Uri u) async {
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < 3; i++) {
       final r = await s.fetch(u, headers: {'Accept': 'application/json'});
       if (r.status == 429) {
-        await Future<void>.delayed(const Duration(seconds: 30));
+        // o Lichess pede um minuto de espera depois de um 429
+        await Future<void>.delayed(const Duration(seconds: 61));
         continue;
       }
       if (r.status == 404) return null;
@@ -911,7 +912,13 @@ class Lichess {
     if (out.isNotEmpty) return (out, 'html');
     for (final q in queries) {
       for (var page = 1; page <= 20;) {
-        final d = await _json(s, Uri.https('lichess.org', '/api/broadcast/search', {'q': q, 'page': '$page'}));
+        dynamic d;
+        try {
+          d = await _json(s, Uri.https('lichess.org', '/api/broadcast/search', {'q': q, 'page': '$page'}));
+        } on Exception {
+          if (out.isEmpty) rethrow; // fica com o que já achou
+          break;
+        }
         if (d is! Map) break;
         for (final x in (d['currentPageResults'] as List?) ?? const []) {
           final t = x is Map ? x['tour'] : null;
