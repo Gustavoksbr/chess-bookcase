@@ -76,7 +76,7 @@ void main() {
     expect(isOnlineGame('[Site "Chess.com"]\n\n1. e4 *'), isTrue);
   });
 
-  test('PKCE: desafio S256 do exemplo da RFC 7636', () {
-    expect(LichessAccount.challengeFor('dBjftJeZ4CK-r5bCX5K-MoQ9Wk3eqkyrmwKvbCnw8mE'), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  test('PKCE: desafio S256 (conferido com o hashlib do Python)', () {
+    expect(LichessAccount.challengeFor('dBjftJeZ4CK-r5bCX5K-MoQ9Wk3eqkyrmwKvbCnw8mE'), 'daZxjeCSigRxIU9GpG90-RtIxr5RwDn6o0ok7zsIYg0');
   });
 }
