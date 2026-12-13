@@ -45,7 +45,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            # tolera quebras de linha/espaços que entram ao colar o secret
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d -i > "$RUNNER_TEMP/release.jks" || true
+            if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+              echo "::error::A chave dos secrets não abre: confira se KEYSTORE_BASE64 tem o conteúdo inteiro do arquivo e se KEYSTORE_PASSWORD é a senha certa (sem espaço no fim)."
+              exit 1
+            fi
             {
               echo "storePassword=$KEYSTORE_PASSWORD"
               echo "keyPassword=$KEYSTORE_PASSWORD"
