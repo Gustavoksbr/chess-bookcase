@@ -10,10 +10,15 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppSettings.instance;
+    // escuta as configurações aqui: a tela é const e o app não a reconstrói sozinho
+    // quando só o "idioma escolhido" muda (ex.: voltar para a escolha de idioma)
     return Scaffold(
       body: SafeArea(
-        child: s.lang == null ? const _LanguageStep() : const _IntroStep(),
+        child: ListenableBuilder(
+          listenable: AppSettings.instance,
+          builder: (context, _) =>
+              AppSettings.instance.lang == null ? const _LanguageStep() : const _IntroStep(),
+        ),
       ),
     );
   }

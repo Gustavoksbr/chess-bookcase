@@ -92,9 +92,9 @@ void main() {
           b);
     }
     await migrateOldOpponents();
-    // as boas-vindas aparecem só na primeira abertura; o teste usa o app em português
-    AppSettings.instance.lang = 'pt';
-    AppSettings.instance.welcomed = true;
+    // começa como na primeira abertura: boas-vindas com a escolha do idioma
+    AppSettings.instance.lang = null;
+    AppSettings.instance.welcomed = false;
     setLang('pt');
 
     await binding.convertFlutterSurfaceToImage();
@@ -128,6 +128,29 @@ void main() {
       await tester.tap(f.first);
       await _wait(tester, wait);
     }
+
+    void expectText(String text, String why) {
+      if (find.text(text).evaluate().isEmpty) {
+        // ignore: avoid_print
+        print('FALHOU: $why');
+        errors.add(why);
+      }
+    }
+
+    // ---- boas-vindas: escolher idioma, trocar de novo, começar
+    expectText('Escolha o idioma · Choose your language', 'boas-vindas sem a escolha de idioma');
+    await shot('00a_idioma');
+    await tap(find.text('English'), wait: 2);
+    expectText('Get started', 'escolher inglês não mostrou as boas-vindas em inglês');
+    await shot('00b_boas_vindas_en');
+    await tap(find.widgetWithText(TextButton, 'English'), wait: 2);
+    expectText('Escolha o idioma · Choose your language', 'botão de idioma não voltou para a escolha');
+    await shot('00c_idioma_de_novo');
+    await tap(find.text('Português'), wait: 2);
+    expectText('Começar', 'escolher português não mostrou as boas-vindas em português');
+    await shot('00d_boas_vindas_pt');
+    await tap(find.text('Começar'), wait: 2);
+    expectText('Biblioteca', 'Começar não abriu a biblioteca');
 
     Finder inBoard(Finder f) => find.descendant(of: find.byType(BoardWorkspace), matching: f);
     Finder inDrawer(Finder f) => find.descendant(of: find.byType(Drawer), matching: f);
