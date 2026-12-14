@@ -43,10 +43,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _exportAll() async {
+  Future<void> _exportAll({bool download = false}) async {
     final games = await LibraryDb.instance.allGames();
     if (!mounted) return;
-    await shareGames(context, games, fileName: 'rookcase-backup', keepFolders: true);
+    final d = DateTime.now();
+    final name = 'rookcase-backup-${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    if (download) {
+      await downloadGames(context, games, fileName: name, keepFolders: true);
+    } else {
+      await shareGames(context, games, fileName: name, keepFolders: true);
+    }
   }
 
   Future<void> _importBackup() async {
@@ -256,9 +262,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           SectionHeader(tr('Backup')),
           ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: Text(tr('Baixar backup (.pgn)')),
+            subtitle: Text(tr('Um arquivo com todas as partidas e as pastas, salvo no celular')),
+            onTap: () => _exportAll(download: true),
+          ),
+          ListTile(
             leading: const Icon(Icons.ios_share),
-            title: Text(tr('Exportar toda a biblioteca')),
-            subtitle: Text(tr('Um arquivo .pgn com todas as partidas e as pastas')),
+            title: Text(tr('Compartilhar backup')),
+            subtitle: Text(tr('Mandar para o Drive, e-mail, WhatsApp…')),
             onTap: _exportAll,
           ),
           ListTile(

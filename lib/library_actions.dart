@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -92,6 +95,15 @@ Future<void> shareGames(BuildContext context, List<GameRecord> games,
     toast(context, tr('Nenhuma partida para exportar.'), important: true);
     return;
   }
+  final text = await gamesPgnText(games, relativeTo: relativeTo, keepFolders: keepFolders);
+  if (!context.mounted) return;
+  await sharePgnText(context, text, fileName: fileName);
+}
+
+/// Um único texto PGN com todas as partidas (separadas por linha em branco).
+/// Com [keepFolders], cada partida leva a subpasta onde está, e o Rookcase recria as
+/// pastas ao importar; Lichess e Chess.com ignoram essa etiqueta.
+Future<String> gamesPgnText(List<GameRecord> games, {int? relativeTo, bool keepFolders = false}) async {
   final buf = StringBuffer();
   for (final g in games) {
     String? path;
@@ -101,7 +113,31 @@ Future<void> shareGames(BuildContext context, List<GameRecord> games,
     buf.writeln(exportPgn(g, folderPath: path).trim());
     buf.writeln();
   }
-  await sharePgnText(context, buf.toString(), fileName: fileName);
+  return buf.toString();
+}
+
+/// Salva as partidas num arquivo .pgn no celular (o Android pergunta onde: Downloads,
+/// Drive…). Sem permissões: quem grava é o seletor de arquivos do sistema.
+Future<void> downloadGames(BuildContext context, List<GameRecord> games,
+    {required String fileName, int? relativeTo, bool keepFolders = false}) async {
+  if (games.isEmpty) {
+    toast(context, tr('Nenhuma partida para exportar.'), important: true);
+    return;
+  }
+  final text = await gamesPgnText(games, relativeTo: relativeTo, keepFolders: keepFolders);
+  final safe = fileName.replaceAll(RegExp(r'[^\w\- ]'), '_').trim();
+  try {
+    final saved = await FilePicker.saveFile(
+      fileName: '${safe.isEmpty ? 'partidas' : safe}.pgn',
+      bytes: Uint8List.fromList(utf8.encode(text)),
+      dialogTitle: tr('Salvar arquivo PGN'),
+    );
+    if (saved == null || !context.mounted) return;
+    toast(context, tr(games.length == 1 ? 'Partida salva no arquivo.' : '${games.length} partidas salvas no arquivo.'),
+        important: true);
+  } catch (e) {
+    if (context.mounted) toast(context, tr('Não consegui salvar: $e'), important: true);
+  }
 }
 
 /// Compartilha um texto PGN como arquivo .pgn (salvar, mandar, abrir em outro app).
@@ -145,8 +181,12 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
                 onTap: () => Navigator.pop(ctx, 'dup')),
           ],
           ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: Text(tr('Baixar arquivo (.pgn)')),
+              onTap: () => Navigator.pop(ctx, 'download')),
+          ListTile(
               leading: const Icon(Icons.ios_share),
-              title: Text(tr('Exportar PGN')),
+              title: Text(tr('Compartilhar PGN')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
               leading: const Icon(Icons.open_in_new),
@@ -195,6 +235,8 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
       onChanged();
     case 'share':
       await shareGames(context, [g], fileName: g.title);
+    case 'download':
+      await downloadGames(context, [g], fileName: g.title);
     case 'liOpen':
       await openInLichess(context, g);
     case 'liStudy':
@@ -241,8 +283,13 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
                 onTap: () => Navigator.pop(ctx, 'move')),
           ],
           ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: Text(tr('Baixar arquivo (.pgn)')),
+              subtitle: Text(tr('Todas as partidas, com as subpastas. Abre no Rookcase, no Lichess (estudo) e no Chess.com')),
+              onTap: () => Navigator.pop(ctx, 'download')),
+          ListTile(
               leading: const Icon(Icons.ios_share),
-              title: Text(tr('Exportar todas as partidas (PGN)')),
+              title: Text(tr('Compartilhar PGN')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
               leading: const Icon(Icons.menu_book_outlined),
@@ -311,6 +358,10 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
       final games = await _db.gamesDeep(f.id!);
       if (!context.mounted) return;
       await shareGames(context, games, fileName: f.name, relativeTo: f.id, keepFolders: true);
+    case 'download':
+      final games = await _db.gamesDeep(f.id!);
+      if (!context.mounted) return;
+      await downloadGames(context, games, fileName: f.name, relativeTo: f.id, keepFolders: true);
     case 'liStudy':
       final games = await _db.gamesDeep(f.id!);
       if (!context.mounted) return;

@@ -29,6 +29,16 @@ jobs:
           channel: stable
           cache: true
 
+      # guarda as dependências do Gradle entre um build e outro (o 1º build depois de
+      # mudar o pubspec ainda baixa tudo; os seguintes reaproveitam)
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-release-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'tool/patch_android.py') }}
+          restore-keys: gradle-release-${{ runner.os }}-
+
       - name: Gerar projeto Android (se ainda não existir)
         run: |
           if [ ! -d android ]; then
@@ -122,6 +132,14 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-debug-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'tool/patch_android.py') }}
+          restore-keys: gradle-debug-${{ runner.os }}-
 
       - name: Gerar projeto Android
         run: |
