@@ -203,6 +203,31 @@ void main() {
     await shot('12_modo_editar');
     await tap(inBoard(find.byTooltip('Desligar Stockfish')), wait: 1);
 
+    // comentário de lance: adicionar (com contador), alterar e excluir
+    Future<void> longPress(Finder f) async {
+      if (f.evaluate().isEmpty) {
+        // ignore: avoid_print
+        print('NÃO ENCONTRADO: $f');
+        errors.add('não encontrado: $f');
+        return;
+      }
+      await tester.longPress(f.first);
+      await _wait(tester, 1);
+    }
+
+    await longPress(inBoard(find.text('Nf6')));
+    await tap(find.text('Adicionar comentário'));
+    await tester.enterText(find.byType(TextField).last, 'Pirc: plano com e5');
+    await _wait(tester, 1);
+    expectText('19/100', 'contador de caracteres do comentário');
+    await shot('12a_comentario');
+    await tap(find.text('Salvar'));
+    expectText('Pirc: plano com e5', 'comentário não apareceu na lista de lances');
+    await longPress(inBoard(find.text('Nf6')));
+    expectText('Alterar comentário', 'menu do lance sem "Alterar comentário"');
+    await tap(find.text('Excluir comentário'));
+    if (find.text('Pirc: plano com e5').evaluate().isNotEmpty) errors.add('comentário não foi excluído');
+
     // árvore da pasta do torneio (aba Árvore do explorador)
     AppSettings.instance.treeFolderId = (await db.subfolders(null)).first.folder.id;
     await tap(inBoard(find.byTooltip('Explorador (mestres e tablebase)')), wait: 2);

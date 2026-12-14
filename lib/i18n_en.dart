@@ -653,4 +653,9 @@ const kEn = <String, String>{
   'Português ou inglês': 'Portuguese or English',
   'Presencial': 'Over the board',
   'Presencial (FIDE {})': 'Over the board (FIDE {})',
+  'Alterar comentário': 'Edit comment',
+  'Excluir comentário': 'Delete comment',
+  'Comentário excluído.': 'Comment deleted.',
+  'Comentário salvo.': 'Comment saved.',
+  'Excluir': 'Delete',
 };

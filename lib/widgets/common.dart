@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
@@ -265,6 +266,8 @@ Future<String?> askText(
   String hint = '',
   String confirm = 'Salvar',
   int maxLines = 1,
+  int? maxLength,
+  String? deleteLabel,
 }) {
   final ctrl = TextEditingController(text: initial);
   return showDialog<String>(
@@ -276,11 +279,28 @@ Future<String?> askText(
         autofocus: true,
         maxLines: maxLines,
         minLines: 1,
+        maxLength: maxLength,
+        maxLengthEnforcement: MaxLengthEnforcement.enforced,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(hintText: hint),
+        // o contador aparece só depois que a pessoa começa a digitar
+        buildCounter: maxLength == null
+            ? null
+            : (context, {required currentLength, required isFocused, maxLength}) => currentLength == 0
+                ? null
+                : Text('$currentLength/$maxLength',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: currentLength >= maxLength! ? AppColors.loss : AppColors.textMuted)),
         onSubmitted: maxLines == 1 ? (v) => Navigator.pop(ctx, v.trim()) : null,
       ),
       actions: [
+        if (deleteLabel != null)
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.loss),
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: Text(tr(deleteLabel)),
+          ),
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
         FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tr(confirm))),
       ],

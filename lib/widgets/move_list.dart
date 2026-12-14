@@ -18,6 +18,7 @@ class MoveList extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     this.currentKey,
+    this.onCommentTap,
   });
 
   final MoveTree tree;
@@ -26,13 +27,20 @@ class MoveList extends StatelessWidget {
   final ValueChanged<MoveNode> onLongPress;
   final GlobalKey? currentKey;
 
+  /// Toque num comentário: abre a edição do comentário daquele lance (raiz = comentário inicial).
+  final ValueChanged<MoveNode>? onCommentTap;
+
   @override
   Widget build(BuildContext context) {
     final out = <Widget>[];
     for (final c in tree.gameComments.map(cleanComment).where((c) => c.isNotEmpty)) {
-      out.add(Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(tr(c), style: const TextStyle(color: AppColors.comment, fontSize: 13)),
+      out.add(GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onCommentTap == null ? null : () => onCommentTap!(tree.root),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(c, style: const TextStyle(color: AppColors.comment, fontSize: 13)),
+        ),
       ));
     }
     final first = tree.root.mainChild;
@@ -62,13 +70,13 @@ class MoveList extends StatelessWidget {
     while (n != null) {
       final node = n;
       for (final c in node.startingComments.map(cleanComment).where((c) => c.isNotEmpty)) {
-        items.add(_comment(c, depth));
+        items.add(_comment(c, depth, node));
         needNumber = true;
       }
       items.add(_chip(node, needNumber, depth));
       needNumber = false;
       for (final c in node.comments.map(cleanComment).where((c) => c.isNotEmpty)) {
-        items.add(_comment(c, depth));
+        items.add(_comment(c, depth, node));
         needNumber = true;
       }
       final parent = node.parent!;
@@ -107,9 +115,13 @@ class MoveList extends StatelessWidget {
     );
   }
 
-  Widget _comment(String text, int depth) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-        child: Text(tr(text), style: TextStyle(color: AppColors.comment, fontSize: depth == 0 ? 14 : 13)),
+  Widget _comment(String text, int depth, MoveNode node) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onCommentTap == null ? null : () => onCommentTap!(node),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+          child: Text(text, style: TextStyle(color: AppColors.comment, fontSize: depth == 0 ? 14 : 13)),
+        ),
       );
 
   Widget _chip(MoveNode node, bool forceNumber, int depth) {

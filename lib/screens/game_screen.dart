@@ -552,9 +552,18 @@ class _GameScreenState extends State<GameScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.comment_outlined),
-                title: Text(tr(node.comments.isEmpty ? 'Adicionar comentário' : 'Editar comentário')),
+                title: Text(tr(_commentOf(node).isEmpty ? 'Adicionar comentário' : 'Alterar comentário')),
+                subtitle: _commentOf(node).isEmpty
+                    ? null
+                    : Text(_commentOf(node), maxLines: 2, overflow: TextOverflow.ellipsis),
                 onTap: () => Navigator.pop(ctx, 'comment'),
               ),
+              if (_commentOf(node).isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline, color: AppColors.loss),
+                  title: Text(tr('Excluir comentário')),
+                  onTap: () => Navigator.pop(ctx, 'uncomment'),
+                ),
               if (!_isMainline(node))
                 ListTile(
                   leading: const Icon(Icons.vertical_align_top),
@@ -621,6 +630,8 @@ class _GameScreenState extends State<GameScreen> {
       if (mounted) toast(context, tr('FEN copiado.'), important: true);
     } else if (action == 'comment') {
       await _editComment(node);
+    } else if (action == 'uncomment') {
+      _setComment(node, '');
     } else if (action == 'main') {
       _tree.promoteToMainline(node);
       _changed();
@@ -666,27 +677,44 @@ class _GameScreenState extends State<GameScreen> {
     return true;
   }
 
-  Future<void> _editComment(MoveNode node) async {
-    if (node.isRoot) {
-      final text = await askText(context,
-          title: tr('Comentário inicial'), initial: _tree.gameComments.join(' '), maxLines: 5);
-      if (text == null) return;
-      setState(() => _tree.gameComments = text.isEmpty ? [] : [text]);
-      _changed();
-      return;
-    }
-    final text = await askText(context,
-        title: tr('Comentário em ${node.san}'), initial: node.comments.map(cleanComment).join(' '), maxLines: 5);
-    if (text == null) return;
-    // preserva comandos como [%eval] e [%cal]
-    final commands = node.comments.expand((c) => RegExp(r'\[%[^\]]*\]').allMatches(c).map((m) => m.group(0)!));
+  /// Limite de um comentário (os que vieram maiores num PGN podem ser só encurtados).
+  static const commentLimit = 100;
+
+  /// O comentário (único) do lance, sem os comandos [%clk], [%eval]…
+  String _commentOf(MoveNode node) {
+    final parts = node.isRoot ? _tree.gameComments : [...node.startingComments, ...node.comments];
+    return parts.map(cleanComment).where((c) => c.isNotEmpty).join(' ');
+  }
+
+  void _setComment(MoveNode node, String text) {
     setState(() {
+      if (node.isRoot) {
+        _tree.gameComments = text.isEmpty ? [] : [text];
+        return;
+      }
+      // preserva comandos como [%clk], [%eval] e [%cal]
+      final commands = [...node.startingComments, ...node.comments]
+          .expand((c) => RegExp(r'\[%[^\]]*\]').allMatches(c).map((m) => m.group(0)!));
+      node.startingComments = [];
       node.comments = [
         if (text.isNotEmpty) text,
         if (commands.isNotEmpty) commands.join(' '),
       ];
     });
     _changed();
+    toast(context, tr(text.isEmpty ? 'Comentário excluído.' : 'Comentário salvo.'));
+  }
+
+  Future<void> _editComment(MoveNode node) async {
+    final old = _commentOf(node);
+    final text = await askText(context,
+        title: tr(node.isRoot ? 'Comentário inicial' : 'Comentário em ${node.san}'),
+        initial: old,
+        maxLines: 4,
+        maxLength: old.length > commentLimit ? old.length : commentLimit,
+        deleteLabel: old.isEmpty ? null : 'Excluir');
+    if (text == null || text == old || !mounted) return;
+    _setComment(node, text);
   }
 
   // --------------------------------------------------------------- menu
@@ -1045,6 +1073,7 @@ class _GameScreenState extends State<GameScreen> {
           currentKey: _currentKey,
           onTap: (n) => _goTo(n),
           onLongPress: _moveMenu,
+          onCommentTap: _editComment,
         ),
       ),
     );
@@ -1118,7 +1147,9 @@ class _GameScreenState extends State<GameScreen> {
           itemBuilder: (_) => [
             PopupMenuItem(value: 'flip', child: Text(tr('Virar tabuleiro'))),
             PopupMenuItem(value: 'editor', child: Text(tr('Montar posição (novo rascunho)'))),
-            PopupMenuItem(value: 'comment', child: Text(tr('Comentar lance'))),
+            PopupMenuItem(
+                value: 'comment',
+                child: Text(tr(_commentOf(_current).isEmpty ? 'Comentar lance' : 'Alterar comentário'))),
             if (_isDraftBoard && _treeFolderId == null)
               PopupMenuItem(value: 'saveDraft', child: Text(tr('Salvar na biblioteca'))),
             if (_treeFolderId != null)
