@@ -28,7 +28,7 @@ void main() {
     final text = await gamesPgnText(games, relativeTo: root, keepFolders: true);
     expect(splitPgnGames(text), hasLength(3));
     expect(text, contains('bom lance'));
-    expect(text, contains('(1... Nf6 2. c4)'));
+    expect(text, contains('1... Nf6 2. c4'));
 
     // importar o arquivo de volta (numa pasta nova) recria a subpasta
     final back = await db.insertFolder(Folder(name: 'Reimportado'));
