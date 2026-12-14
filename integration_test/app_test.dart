@@ -219,7 +219,7 @@ void main() {
     await tap(find.text('Adicionar comentário'));
     await tester.enterText(find.byType(TextField).last, 'Pirc: plano com e5');
     await _wait(tester, 1);
-    expectText('18/100', 'contador de caracteres do comentário');
+    expectText('18/500', 'contador de caracteres do comentário');
     await shot('12a_comentario');
     await tap(find.text('Salvar'));
     expectText('Pirc: plano com e5', 'comentário não apareceu na lista de lances');

@@ -658,4 +658,6 @@ const kEn = <String, String>{
   'Comentário excluído.': 'Comment deleted.',
   'Comentário salvo.': 'Comment saved.',
   'Excluir': 'Delete',
+  'mais': 'more',
+  'menos': 'less',
 };

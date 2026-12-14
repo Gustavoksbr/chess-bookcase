@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../chess/move_tree.dart';
@@ -34,12 +35,12 @@ class MoveList extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = <Widget>[];
     for (final c in tree.gameComments.map(cleanComment).where((c) => c.isNotEmpty)) {
-      out.add(GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onCommentTap == null ? null : () => onCommentTap!(tree.root),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(c, style: const TextStyle(color: AppColors.comment, fontSize: 13)),
+      out.add(Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: CommentText(
+          text: c,
+          fontSize: 13,
+          onTap: onCommentTap == null ? null : () => onCommentTap!(tree.root),
         ),
       ));
     }
@@ -115,13 +116,10 @@ class MoveList extends StatelessWidget {
     );
   }
 
-  Widget _comment(String text, int depth, MoveNode node) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
+  Widget _comment(String text, int depth, MoveNode node) => CommentText(
+        text: text,
+        fontSize: depth == 0 ? 14 : 13,
         onTap: onCommentTap == null ? null : () => onCommentTap!(node),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-          child: Text(text, style: TextStyle(color: AppColors.comment, fontSize: depth == 0 ? 14 : 13)),
-        ),
       );
 
   Widget _chip(MoveNode node, bool forceNumber, int depth) {
@@ -169,6 +167,64 @@ class MoveList extends StatelessWidget {
               ),
           ]),
           style: TextStyle(fontSize: fontSize),
+        ),
+      ),
+    );
+  }
+}
+
+/// Comentário na lista de lances: curto aparece inteiro; longo aparece recolhido
+/// com "… mais" (toque abre/fecha). Tocar no texto abre a edição.
+class CommentText extends StatefulWidget {
+  const CommentText({super.key, required this.text, this.fontSize = 13, this.onTap});
+
+  /// A partir de quantos caracteres o comentário aparece recolhido.
+  static const collapsedLength = 90;
+
+  final String text;
+  final double fontSize;
+  final VoidCallback? onTap;
+
+  @override
+  State<CommentText> createState() => _CommentTextState();
+}
+
+class _CommentTextState extends State<CommentText> {
+  bool _open = false;
+  late final _toggle = TapGestureRecognizer()..onTap = () => setState(() => _open = !_open);
+
+  @override
+  void dispose() {
+    _toggle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.text;
+    final long = text.length > CommentText.collapsedLength + 10;
+    var shown = text;
+    if (long && !_open) {
+      // corta no fim de uma palavra
+      final cut = text.lastIndexOf(' ', CommentText.collapsedLength);
+      shown = text.substring(0, cut > 40 ? cut : CommentText.collapsedLength).trimRight();
+    }
+    final style = TextStyle(color: AppColors.comment, fontSize: widget.fontSize);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+        child: Text.rich(
+          TextSpan(style: style, children: [
+            TextSpan(text: shown),
+            if (long)
+              TextSpan(
+                text: _open ? '  ${tr('menos')}' : '… ${tr('mais')}',
+                recognizer: _toggle,
+                style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600),
+              ),
+          ]),
         ),
       ),
     );

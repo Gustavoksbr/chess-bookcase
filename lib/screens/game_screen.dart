@@ -678,7 +678,8 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// Limite de um comentário (os que vieram maiores num PGN podem ser só encurtados).
-  static const commentLimit = 100;
+  /// Na lista de lances os longos aparecem recolhidos, com "… mais".
+  static const commentLimit = 500;
 
   /// O comentário (único) do lance, sem os comandos [%clk], [%eval]…
   String _commentOf(MoveNode node) {
@@ -710,7 +711,7 @@ class _GameScreenState extends State<GameScreen> {
     final text = await askText(context,
         title: tr(node.isRoot ? 'Comentário inicial' : 'Comentário em ${node.san}'),
         initial: old,
-        maxLines: 4,
+        maxLines: 8,
         maxLength: old.length > commentLimit ? old.length : commentLimit,
         deleteLabel: old.isEmpty ? null : 'Excluir');
     if (text == null || text == old || !mounted) return;
