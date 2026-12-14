@@ -171,6 +171,8 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       child: Scaffold(
+        // cada tela decide se encolhe com o teclado (o tabuleiro não encolhe)
+        resizeToAvoidBottomInset: false,
         body: IndexedStack(
           index: _index,
           children: [

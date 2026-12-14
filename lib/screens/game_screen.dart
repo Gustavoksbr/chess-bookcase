@@ -898,6 +898,8 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
     return Scaffold(
+      // o teclado (ao comentar) não espreme o tabuleiro: o diálogo fica por cima
+      resizeToAvoidBottomInset: false,
       appBar: _appBar(),
       body: LayoutBuilder(builder: (context, c) {
         const stripH = 40.0;

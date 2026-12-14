@@ -219,6 +219,7 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
   Widget build(BuildContext context) {
     final active = _active;
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       key: _scaffoldKey,
       drawer: _drawer(),
       onDrawerChanged: (open) {

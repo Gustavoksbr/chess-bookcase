@@ -272,6 +272,10 @@ void main() {
     await _wait(tester, 1);
     await tap(find.text('Abrir árvore'));
     await tap(find.text('As duas cores'), wait: 3);
+    // a árvore é montada em segundo plano: espera os lances aparecerem
+    for (var i = 0; i < 20 && find.text('e4').evaluate().isEmpty; i++) {
+      await _wait(tester, 1);
+    }
     await shot('19_tabuleiro_arvore');
     await tap(find.text('e4'), wait: 2);
     await shot('20_arvore_e4');
