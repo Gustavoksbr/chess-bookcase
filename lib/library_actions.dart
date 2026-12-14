@@ -157,8 +157,10 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
+    // menus longos (pasta) rolam, em vez de esconder as últimas opções
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
@@ -203,7 +205,7 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
               subtitle: fromSource ? Text(tr('Não volta quando você atualizar')) : null,
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
-      ),
+      )),
     ),
   );
   if (!context.mounted || action == null) return;
@@ -260,8 +262,10 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
+    // menus longos (pasta) rolam, em vez de esconder as últimas opções
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
@@ -302,7 +306,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
                   style: const TextStyle(color: AppColors.loss)),
               onTap: () => Navigator.pop(ctx, 'delete')),
         ],
-      ),
+      )),
     ),
   );
   if (!context.mounted || action == null) return;
