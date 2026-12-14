@@ -10,6 +10,7 @@ import '../crash_log.dart';
 import '../db/library_db.dart';
 import '../library_actions.dart';
 import '../lichess_export.dart';
+import '../updater.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -281,9 +282,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           SectionHeader(tr('Sobre')),
+          if (updatesEnabled)
+            ListTile(
+              leading: const Icon(Icons.system_update_outlined),
+              title: Text(tr('Verificar atualização')),
+              subtitle: Text(tr('Você tem a versão $versionLabel')),
+              onTap: () => checkForUpdate(context),
+            ),
           ListTile(
             leading: Icon(Icons.info_outline),
-            title: Text(tr('Rookcase')),
+            title: Text('Rookcase $versionLabel'),
             subtitle: Text(
               tr('Software livre (GPL-3.0). Usa o tabuleiro e a lógica de xadrez do Lichess '
               '(chessground, dartchess), o Stockfish e a base de aberturas do Lichess.'),

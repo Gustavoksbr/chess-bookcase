@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'chess/openings.dart';
 import 'crash_log.dart';
+import 'updater.dart';
 import 'screens/welcome_screen.dart';
 import 'db/library_db.dart';
 import 'lichess_export.dart' show LichessAccount;
@@ -117,6 +118,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      checkForUpdateQuietly(context);
       ChessgroundImages.instance.loadAll(
         AppSettings.instance.pieceSet.assets,
         devicePixelRatio: MediaQuery.of(context).devicePixelRatio,

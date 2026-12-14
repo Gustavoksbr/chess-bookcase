@@ -65,7 +65,11 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - name: Build APK
-        run: flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
+        # STORE=github liga o "Verificar atualização" (a versão da Play Store sai com STORE=play)
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }} \
+            --dart-define=STORE=github --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$VERSION
 
       - name: Renomear APK
         run: cp build/app/outputs/flutter-apk/app-release.apk rookcase.apk
