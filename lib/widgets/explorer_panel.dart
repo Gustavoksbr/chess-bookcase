@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -169,6 +171,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     // cada carga tem um número: se o filtro mudar no meio (ex.: Brancas → Pretas), a carga
     // antiga não sobrescreve a nova quando terminar depois
     final gen = ++_treeGen;
+    final sw = Stopwatch()..start();
+    _tlog('carregar árvore #$gen (pasta $id)');
     setState(() => _treeLoading = true);
     final db = LibraryDb.instance;
     final folders = {for (final f in await db.allFolders()) f.id!: f};
@@ -184,6 +188,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     final games = (await treeGames(folder, folders, light: true))
         .where((g) => filter.matches(g, colorOfGame(g, folders)))
         .toList();
+    _tlog('#$gen: ${games.length} partidas lidas em ${sw.elapsedMilliseconds} ms');
     if (gen != _treeGen || !mounted) return;
     _treeFolder = folder;
     _treeScope = scope;
@@ -197,6 +202,9 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
         setState(() => _treeProgress = 'Preparando a árvore: $done de $total partidas (só na primeira vez)…');
       });
       tree = _treeCache[key] = IndexedTree(games);
+      _tlog('#$gen: índice conferido em ${sw.elapsedMilliseconds} ms');
+    } else {
+      _tlog('#$gen: árvore já estava na memória');
     }
     if (!mounted || gen != _treeGen) return;
     setState(() {
@@ -245,27 +253,34 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     await sharePgnText(context, '[Event "$name"]\n[Result "*"]\n\n$text\n', fileName: name);
   }
 
+  // chave = árvore + posição: uma árvore nova (outra cor/filtro) nunca herda a espera da antiga
   final _fetching = <String>{};
   final _prefetching = <String>{};
   final _retries = <String, int>{};
+  bool _dbBusy = false;
+
+  String _fk(IndexedTree tree, String key) => '${identityHashCode(tree)}|$key';
 
   /// Carrega a posição da árvore e redesenha quando chegar. Se o banco estiver ocupado
-  /// (ex.: um download gravando), tenta de novo em vez de ficar com a lista velha.
+  /// (ex.: o app organizando partidas recém-baixadas), espera e tenta de novo, sem desistir
+  /// enquanto a tela estiver aberta nesta posição.
   void _fetchTree(IndexedTree tree, String key) {
-    if (!_fetching.add(key)) return;
+    final fk = _fk(tree, key);
+    if (!_fetching.add(fk)) return;
+    final sw = Stopwatch()..start();
     tree.at(key).then((_) {
-      _fetching.remove(key);
-      if (mounted) setState(() {});
+      _tlog('posição carregada em ${sw.elapsedMilliseconds} ms');
+      _fetching.remove(fk);
+      _retries.remove(fk);
+      if (mounted) setState(() => _dbBusy = false);
     }, onError: (Object e, StackTrace st) {
-      _fetching.remove(key);
-      final n = (_retries[key] ?? 0) + 1;
-      _retries[key] = n;
-      if (n > 4) {
-        friendlyError(e, st);
-        return;
-      }
-      Future<void>.delayed(Duration(milliseconds: 300 * n), () {
-        if (mounted) setState(() {});
+      _tlog('posição falhou depois de ${sw.elapsedMilliseconds} ms: $e');
+      _fetching.remove(fk);
+      final n = (_retries[fk] ?? 0) + 1;
+      _retries[fk] = n;
+      if (n == 3) friendlyError(e, st); // registra uma vez no relatório
+      Future<void>.delayed(Duration(milliseconds: math.min(300 * n, 2000)), () {
+        if (mounted) setState(() => _dbBusy = n >= 2);
       });
     });
   }
@@ -276,12 +291,13 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       final mv = widget.position.parseSan(m.san);
       if (mv == null) continue;
       final key = OpeningTree.key(widget.position.play(mv));
-      if (tree.peek(key) == null && _prefetching.add(key)) {
+      final fk = _fk(tree, key);
+      if (tree.peek(key) == null && _prefetching.add(fk)) {
         // ao terminar, redesenha: se a pessoa já tiver ido para essa posição, aparece na hora
         tree.at(key).then((_) {
-          _prefetching.remove(key);
+          _prefetching.remove(fk);
           if (mounted) setState(() {});
-        }, onError: (Object _) => _prefetching.remove(key));
+        }, onError: (Object _) => _prefetching.remove(fk));
       }
     }
   }
@@ -565,10 +581,15 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       return ListView(children: [
         headerWithViews,
         const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-        if (_treeProgress.isNotEmpty)
+        if (_treeProgress.isNotEmpty || _dbBusy)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(tr(_treeProgress), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+            child: Text(
+                tr(_treeProgress.isNotEmpty
+                    ? _treeProgress
+                    : 'O app está organizando partidas recém-baixadas; a árvore aparece em seguida…'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12)),
           ),
       ]);
     }
@@ -791,4 +812,9 @@ class _WdlBar extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Registro de tempos da árvore (só no modo de teste/depuração, para achar lentidões).
+void _tlog(String m) {
+  if (kDebugMode) debugPrint('[árvore] $m');
 }

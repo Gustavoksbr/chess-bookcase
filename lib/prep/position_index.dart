@@ -75,7 +75,9 @@ class PositionIndexer extends ChangeNotifier {
         if (ids.isEmpty) break;
         pending = ids.length;
         notifyListeners();
+        final sw = Stopwatch()..start();
         await _index(await db.gamesByIds(ids));
+        if (kDebugMode) debugPrint('[árvore] índice: ${ids.length} partidas em ${sw.elapsedMilliseconds} ms');
       }
     } catch (e) {
       debugPrint('índice de posições: $e');
@@ -90,6 +92,8 @@ class PositionIndexer extends ChangeNotifier {
   /// Garante o índice destas partidas agora (primeira vez que a árvore abre).
   /// [onProgress] recebe quantas faltam.
   Future<void> ensure(Iterable<int> ids, {void Function(int done, int total)? onProgress}) async {
+    // se o índice já está sendo feito aqui, espera em vez de fazer o mesmo trabalho duas vezes
+    if (_running) await _idle?.future;
     final db = LibraryDb.instance;
     final missing = await db.unindexedGames(ids: ids);
     for (var i = 0; i < missing.length; i += 300) {

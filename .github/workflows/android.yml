@@ -195,6 +195,12 @@ jobs:
             adb shell wm size 720x1280
             adb shell wm density 320
             timeout 900 flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-pequeno.log 2>&1 || echo "falhou (pequeno)"
+            # árvore com prep de verdade, fechando o app de verdade entre as duas fases
+            adb shell wm size reset
+            adb shell wm density reset
+            timeout 900 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/tree_restart_test.dart --dart-define=PHASE=1 -d emulator-5554 > screenshots/drive-arvore1.log 2>&1 || echo "falhou (árvore 1)"
+            adb shell am force-stop com.rookcase || true
+            timeout 600 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/tree_restart_test.dart --dart-define=PHASE=2 -d emulator-5554 > screenshots/drive-arvore2.log 2>&1 || echo "falhou (árvore 2)"
 
       - uses: actions/upload-artifact@v4
         if: always()
