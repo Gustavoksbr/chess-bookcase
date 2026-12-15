@@ -7,8 +7,8 @@ import '../db/models.dart';
 import '../library_actions.dart';
 import '../prep/opponents.dart' show PrepDownloads;
 import '../theme.dart';
+import '../widgets/add_menu.dart';
 import '../widgets/common.dart';
-import 'add_game_screen.dart';
 import 'folder_screen.dart';
 import '../main.dart';
 import '../i18n.dart';
@@ -115,7 +115,7 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _add() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddGameScreen(folderId: null)));
+    await showAddMenu(context, null);
     reload();
   }
 
@@ -132,14 +132,6 @@ class LibraryScreenState extends State<LibraryScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: tr('Nova pasta'),
-            icon: const Icon(Icons.create_new_folder_outlined),
-            onPressed: () async {
-              final id = await createFolderDialog(context, null);
-              if (id != null) reload();
-            },
-          ),
         ],
       ),
       floatingActionButton: FloatingActionButton(

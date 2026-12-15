@@ -41,6 +41,27 @@ class CrashLog {
     } catch (_) {}
   }
 
+  /// Resumo dos últimos [n] erros: data e primeira linha (tipo e mensagem).
+  static Future<List<String>> recent(int n) async {
+    final f = _file;
+    if (f == null || !await f.exists()) return const [];
+    try {
+      final entries = (await f.readAsString()).split('--- ').where((e) => e.trim().isNotEmpty).toList();
+      return [
+        for (final e in entries.reversed.take(n))
+          () {
+            final lines = e.split('\n');
+            final when = lines.first.trim();
+            final what = lines.length > 1 ? lines[1].trim() : '';
+            final short = what.length > 160 ? '${what.substring(0, 160)}…' : what;
+            return '• ${when.length >= 16 ? when.substring(0, 16).replaceFirst('T', ' ') : when} · $short';
+          }()
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<File?> file() async => _file != null && await _file!.exists() ? _file : null;
 }
 

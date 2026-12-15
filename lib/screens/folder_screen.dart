@@ -9,6 +9,7 @@ import '../folder_defaults.dart';
 import '../library_actions.dart';
 import '../settings.dart';
 import '../theme.dart';
+import '../widgets/add_menu.dart';
 import '../widgets/common.dart';
 import '../prep/opponents.dart';
 import '../prep/prep_filter.dart';
@@ -171,16 +172,6 @@ class _FolderScreenState extends State<FolderScreen> {
           ],
         ),
         actions: [
-          // criar subpasta fica no topo (como "Nova pasta" na biblioteca); o + é só para partidas
-          if (f != null && widget.colorView == null && !_isSource)
-            IconButton(
-              tooltip: tr('Nova subpasta'),
-              icon: const Icon(Icons.create_new_folder_outlined),
-              onPressed: () async {
-                final id = await createFolderDialog(context, widget.folderId);
-                if (id != null) _load();
-              },
-            ),
           if (f != null && widget.colorView == null)
             IconButton(
               tooltip: tr('Mais opções da pasta'),
@@ -274,7 +265,7 @@ class _FolderScreenState extends State<FolderScreen> {
                         child: Text(
                             tr(_isSource
                                 ? 'Nenhuma partida ainda. Toque em Atualizar para baixar.'
-                                : 'Nenhuma partida aqui ainda. Toque em + Partida.'),
+                                : 'Nenhuma partida aqui ainda. Toque no +.'),
                             textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
                       ),
                   ],
@@ -289,15 +280,14 @@ class _FolderScreenState extends State<FolderScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        FloatingActionButton.extended(
-          heroTag: 'game',
+        FloatingActionButton(
+          heroTag: 'add',
+          tooltip: tr('Nova pasta ou partida'),
           onPressed: () async {
-            await Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => AddGameScreen(folderId: widget.folderId)));
+            await showAddMenu(context, widget.folderId);
             _load();
           },
-          icon: const Icon(Icons.add),
-          label: Text(tr('Partida')),
+          child: const Icon(Icons.add, size: 28),
         ),
       ],
     );

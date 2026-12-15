@@ -152,6 +152,17 @@ void main() {
     await tap(find.text('Começar'), wait: 2);
     expectText('Biblioteca', 'Começar não abriu a biblioteca');
 
+    // ---- "+": primeiro Pasta ou Partida, depois as opções de cada
+    await tap(find.byTooltip('Nova pasta ou partida'));
+    expectText('Pasta', '+ sem a escolha Pasta');
+    expectText('Partida', '+ sem a escolha Partida');
+    await shot('00e_mais');
+    await tap(find.text('Pasta'));
+    expectText('Preparar contra oponente', 'opções de pasta incompletas');
+    await shot('00f_mais_pasta');
+    await tester.tapAt(const Offset(20, 80));
+    await _wait(tester, 1);
+
     Finder inBoard(Finder f) => find.descendant(of: find.byType(BoardWorkspace), matching: f);
     Finder inDrawer(Finder f) => find.descendant(of: find.byType(Drawer), matching: f);
 

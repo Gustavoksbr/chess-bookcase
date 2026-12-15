@@ -5,11 +5,13 @@ import 'package:dartchess/dartchess.dart' show PieceKind;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../crash_log.dart';
 import '../db/library_db.dart';
 import '../library_actions.dart';
 import '../lichess_export.dart';
+import '../report.dart';
 import '../updater.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -41,6 +43,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _refresh() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _report() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                  tr('Vai junto um resumo do aparelho e do app (versão, Android, modelo, quantidade de partidas, '
+                      'últimos erros). Nenhuma partida, nome ou conta. Você vê tudo antes de enviar.'),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.email_outlined),
+              title: Text(tr('Por e-mail')),
+              subtitle: const Text(reportEmail),
+              onTap: () => Navigator.pop(ctx, 'email'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.code),
+              title: Text(tr('No GitHub (issue pública)')),
+              subtitle: Text(tr('Precisa de conta no GitHub')),
+              onTap: () => Navigator.pop(ctx, 'github'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file),
+              title: Text(tr('Enviar o relatório completo (arquivo)')),
+              subtitle: Text(tr('Todos os erros com os detalhes técnicos, por onde você quiser')),
+              onTap: () => Navigator.pop(ctx, 'file'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    switch (choice) {
+      case 'email':
+        await reportByEmail(context);
+      case 'github':
+        await reportOnGitHub(context);
+      case 'file':
+        final f = await CrashLog.file();
+        if (!mounted) return;
+        if (f == null) {
+          toast(context, tr('Nenhum erro registrado.'), important: true);
+          return;
+        }
+        await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: 'Erros do Rookcase', text: reportEmail));
+    }
   }
 
   Future<void> _exportAll({bool download = false}) async {
@@ -281,19 +337,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.bug_report_outlined),
-            title: Text(tr('Enviar relatório de erros')),
-            subtitle: Text(tr('Se o app fechou sozinho ou algo deu errado')),
-            onTap: () async {
-              final f = await CrashLog.file();
-              if (!context.mounted) return;
-              if (f == null) {
-                toast(context, tr('Nenhum erro registrado.'), important: true);
-                return;
-              }
-              await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: 'Erros do Rookcase'));
-            },
+            title: Text(tr('Relatar um problema')),
+            subtitle: Text(tr('Se o app fechou sozinho, deu erro ou algo não funciona como deveria')),
+            onTap: _report,
           ),
           SectionHeader(tr('Sobre')),
+          ListTile(
+            leading: const Icon(Icons.code),
+            title: Text(tr('Código-fonte (GitHub)')),
+            subtitle: Text(tr('Software livre: veja, sugira ou contribua')),
+            onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
+          ),
           if (updatesEnabled)
             ListTile(
               leading: const Icon(Icons.system_update_outlined),

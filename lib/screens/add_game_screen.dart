@@ -71,60 +71,13 @@ class _AddGameScreenState extends State<AddGameScreen> {
     setState(() => _busy = true);
     try {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
-      // várias partidas: oferece criar uma pasta com o nome do arquivo (ex.: estudo do Lichess)
-      final n = parseManyPgn(text).length;
-      int? target = widget.folderId;
-      if (n > 1 && mounted) {
-        final suggested = file.name.replaceAll(RegExp(r'\.pgn$', caseSensitive: false), '').replaceAll('_', ' ').trim();
-        final choice = await _askTarget(n, suggested);
-        if (choice == null) return;
-        if (choice.isNotEmpty) target = await LibraryDb.instance.insertFolder(Folder(name: choice, parentId: widget.folderId));
-      }
-      await _import(text, folderId: target);
+      // as partidas entram nesta pasta (para uma pasta nova: + › Pasta › Importar arquivo)
+      await _import(text);
     } catch (e, st) {
       if (mounted) toast(context, tr('Não consegui ler o arquivo: ${friendlyError(e, st)}'), important: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  /// Onde pôr as N partidas do arquivo: '' = aqui; nome = numa pasta nova; null = cancelou.
-  Future<String?> _askTarget(int n, String suggested) {
-    final name = TextEditingController(text: suggested);
-    var newFolder = true;
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: Text(tr('Importar $n partidas')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: newFolder,
-                onChanged: (v) => set(() => newFolder = v ?? true),
-                title: Text(tr('Criar uma pasta para elas')),
-                subtitle: Text(tr(newFolder ? 'Dentro de "$_folderName"' : 'Ficam direto em "$_folderName"')),
-              ),
-              if (newFolder)
-                TextField(controller: name, decoration: InputDecoration(labelText: tr('Nome da pasta'))),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
-            FilledButton(
-              onPressed: () {
-                final v = name.text.trim();
-                Navigator.pop(ctx, newFolder ? (v.isEmpty ? tr('Importadas') : v) : '');
-              },
-              child: Text(tr('Importar')),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _import(String text, {int? folderId}) async {
@@ -172,12 +125,12 @@ class _AddGameScreenState extends State<AddGameScreen> {
             _option(Icons.grid_on, 'Nova partida no tabuleiro', 'Digite os lances jogando no tabuleiro',
                 () => _openNewGame()),
             _option(Icons.file_open_outlined, 'Importar arquivo .pgn',
-                'Um arquivo com várias partidas vira várias entradas', _importFile),
+                'As partidas do arquivo entram nesta pasta', _importFile),
             _option(Icons.cloud_download_outlined, 'Importar do Chess.com ou Lichess',
                 'Coleções da biblioteca, estudos, partidas ou usuário', () async {
               final nav = Navigator.of(context);
               final done = await nav.push<Object>(
-                  MaterialPageRoute(builder: (_) => ImportOnlineScreen(folderId: widget.folderId)));
+                  MaterialPageRoute(builder: (_) => ImportOnlineScreen(folderId: widget.folderId, newFolder: false)));
               if (!mounted || done == null) return;
               if (done is int) {
                 await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: done)));
@@ -185,14 +138,6 @@ class _AddGameScreenState extends State<AddGameScreen> {
                 nav.pop();
               }
             }),
-            _option(Icons.track_changes, 'Preparar contra oponente',
-                'Baixa as partidas dele do Chess.com/Lichess e monta a árvore', () async {
-              final nav = Navigator.of(context);
-              final id = await nav.push<Object>(
-                  MaterialPageRoute(builder: (_) => OpponentScreen(parentId: widget.folderId)));
-              if (!mounted || id is! int) return;
-              await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: id)));
-            }, color: AppColors.loss),
             _option(Icons.my_location_outlined, 'A partir de uma posição', 'Monte no tabuleiro ou cole um FEN', _fromFen),
             const SizedBox(height: 6),
             Panel(

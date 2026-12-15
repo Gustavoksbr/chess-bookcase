@@ -13,8 +13,11 @@ import '../crash_log.dart';
 
 /// Importa coleções/partidas do Chess.com e estudos/partidas do Lichess.
 class ImportOnlineScreen extends StatefulWidget {
-  const ImportOnlineScreen({super.key, required this.folderId});
+  const ImportOnlineScreen({super.key, required this.folderId, this.newFolder = true});
   final int? folderId;
+
+  /// Marcado de início: criar uma pasta com o nome da coleção/estudo.
+  final bool newFolder;
 
   @override
   State<ImportOnlineScreen> createState() => _ImportOnlineScreenState();
@@ -25,7 +28,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
   late final _me = TextEditingController(text: AppSettings.instance.myNames);
   OnlineSource _source = OnlineSource.chesscom;
   int _max = 20;
-  bool _newFolder = true;
+  late bool _newFolder = widget.newFolder;
   bool _busy = false;
   String? _error;
   String _folderName = 'Biblioteca';
