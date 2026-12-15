@@ -115,6 +115,14 @@ void main() {
       await tester.pumpWidget(const ChessBookcaseApp());
       await settle(tester, 2);
       await tap(find.text('Tabuleiro'), 'aba Tabuleiro', wait: 0.1);
+      if (find.text('Árvore').hitTestable().evaluate().isEmpty) {
+        // o tabuleiro da árvore não voltou aberto (o processo foi morto): abre de novo
+        log('tabuleiro reaberto sem a árvore; abrindo pela pasta');
+        await tap(find.text('Biblioteca'), 'aba Biblioteca');
+        await tap(find.text('Gustavo'), 'oponente Gustavo', wait: 2);
+        await tap(find.text('Abrir árvore'), 'Abrir árvore');
+        await tap(find.text('Pretas').last, 'árvore de pretas', wait: 0.1);
+      }
       await measure('pretas ao reabrir', seconds: 20);
       await tap(find.text('Br'), 'filtro Brancas', wait: 0.1);
       await measure('brancas ao reabrir', seconds: 20);

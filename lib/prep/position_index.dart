@@ -133,10 +133,15 @@ class IndexedTree {
     return _pending[h] ??= _load(h).whenComplete(() => _pending.remove(h));
   }
 
+  /// Esquece uma busca que está demorando demais (a próxima chamada a [at] tenta de novo).
+  void forgetPending(String key) => _pending.remove(positionHash(key));
+
   Future<(List<TreeMove>, List<int>)> _load(int h) async {
     final moves = <String, TreeMove>{};
     final ids = <int>{};
-    for (final (id, san) in await LibraryDb.instance.positionRows(h)) {
+    // nunca espera para sempre: se o banco travar, dá erro e a tela tenta de novo
+    final rows = await LibraryDb.instance.positionRows(h).timeout(const Duration(seconds: 10));
+    for (final (id, san) in rows) {
       final g = _games[id];
       if (g == null) continue;
       ids.add(id);

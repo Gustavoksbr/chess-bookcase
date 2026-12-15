@@ -93,6 +93,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _waitTimer?.cancel();
     super.dispose();
   }
 
@@ -264,24 +265,60 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
   /// Carrega a posição da árvore e redesenha quando chegar. Se o banco estiver ocupado
   /// (ex.: o app organizando partidas recém-baixadas), espera e tenta de novo, sem desistir
   /// enquanto a tela estiver aberta nesta posição.
+  ///
+  /// Além do aviso de "chegou", um relógio confere a cada 300 ms se a posição já está
+  /// pronta e redesenha: a tela nunca depende de um único aviso para sair do "carregando"
+  /// (antes, se esse aviso se perdia, a árvore só aparecia depois de trocar de aba).
+  final _fetchStarted = <String, DateTime>{};
+  String _lastBuildState = '';
+  Timer? _waitTimer;
+
   void _fetchTree(IndexedTree tree, String key) {
+    _ensureWaitTimer();
     final fk = _fk(tree, key);
-    if (!_fetching.add(fk)) return;
+    if (!_fetching.add(fk)) {
+      // a mesma busca está demorando demais: esquece e tenta de novo
+      final t0 = _fetchStarted[fk];
+      if (t0 == null || DateTime.now().difference(t0) < const Duration(seconds: 6)) return;
+      _tlog('posição demorando mais de 6 s: tentando de novo');
+      tree.forgetPending(key);
+    }
+    _fetchStarted[fk] = DateTime.now();
     final sw = Stopwatch()..start();
     tree.at(key).then((_) {
       _tlog('posição carregada em ${sw.elapsedMilliseconds} ms');
       _fetching.remove(fk);
+      _fetchStarted.remove(fk);
       _retries.remove(fk);
       if (mounted) setState(() => _dbBusy = false);
     }, onError: (Object e, StackTrace st) {
       _tlog('posição falhou depois de ${sw.elapsedMilliseconds} ms: $e');
-      _fetching.remove(fk);
       final n = (_retries[fk] ?? 0) + 1;
       _retries[fk] = n;
       if (n == 3) friendlyError(e, st); // registra uma vez no relatório
       Future<void>.delayed(Duration(milliseconds: math.min(300 * n, 2000)), () {
+        _fetching.remove(fk);
+        _fetchStarted.remove(fk);
         if (mounted) setState(() => _dbBusy = n >= 2);
       });
+    });
+  }
+
+  void _ensureWaitTimer() {
+    if (_waitTimer != null) return;
+    _waitTimer = Timer.periodic(const Duration(milliseconds: 300), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      final tree = _tree;
+      final key = OpeningTree.key(widget.position);
+      // nada esperando (ou já chegou): para o relógio e redesenha uma última vez
+      if (tree == null || _tab != ExplorerTab.tree || tree.peek(key) != null) {
+        t.cancel();
+        _waitTimer = null;
+      }
+      setState(() {});
     });
   }
 
@@ -568,6 +605,8 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           ]);
     final posKey = OpeningTree.key(widget.position);
     final hit = tree?.peek(posKey);
+    final state = 'árvore ${tree == null ? 'nenhuma' : '${tree.games} partidas'}, posição ${hit == null ? 'esperando' : 'pronta'}';
+    if (state != _lastBuildState) _tlog('tela: ${_lastBuildState = state}');
     if (tree != null && hit == null) _fetchTree(tree, posKey);
     if (hit != null) {
       _lastHit = hit;
@@ -816,5 +855,6 @@ class _WdlBar extends StatelessWidget {
 
 /// Registro de tempos da árvore (só no modo de teste/depuração, para achar lentidões).
 void _tlog(String m) {
-  if (kDebugMode) debugPrint('[árvore] $m');
+  // ignore: avoid_print
+  if (kDebugMode) print('[árvore] $m');
 }
