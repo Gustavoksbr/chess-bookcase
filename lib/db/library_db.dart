@@ -359,13 +359,21 @@ class LibraryDb {
   }
 
   /// Todas as partidas da pasta e das subpastas.
-  Future<List<GameRecord>> gamesDeep(int folderId) async {
+  /// Colunas sem os lances (o mais pesado): para listas e árvores, que não precisam deles.
+  static const _lightCols = 'g.id, g.folder_id, g.start_fen, g.white, g.black, g.white_elo, g.black_elo, '
+      'g.my_side, g.result, g.termination, g.speed, g.time_initial, g.time_increment, g.event, g.site, '
+      'g.date, g.round, g.eco, g.opening, g.tags, g.ply_count, g.extra_headers, g.source_id, g.uid, '
+      'g.created_at, g.updated_at, g.opened_at';
+
+  /// Partidas da pasta e das subpastas. [light]: sem os lances (bem mais rápido em pastas
+  /// grandes; não use para exportar ou abrir a partida).
+  Future<List<GameRecord>> gamesDeep(int folderId, {bool light = false}) async {
     final d = await db;
     final rows = await d.rawQuery('''
       WITH RECURSIVE tree(id) AS (
         SELECT ? UNION ALL SELECT f.id FROM folders f JOIN tree t ON f.parent_id = t.id
       )
-      SELECT g.* FROM games g WHERE g.folder_id IN (SELECT id FROM tree) ORDER BY g.folder_id, g.id
+      SELECT ${light ? _lightCols : 'g.*'} FROM games g WHERE g.folder_id IN (SELECT id FROM tree) ORDER BY g.folder_id, g.id
     ''', [folderId]);
     return rows.map(GameRecord.fromMap).toList();
   }

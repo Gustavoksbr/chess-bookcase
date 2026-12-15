@@ -950,7 +950,8 @@ class _GameScreenState extends State<GameScreen> {
               child: !_explorerOn
                   ? _movesView()
                   : explorerFull
-                      ? ExplorerPanel(position: _current.position, onMove: (m) => _onMove(m))
+                      ? ExplorerPanel(
+                          position: _current.position, onMove: (m) => _onMove(m), treeFolderId: _treeFolderId)
                       : Column(
                           children: [
                             Expanded(

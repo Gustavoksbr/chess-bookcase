@@ -34,11 +34,15 @@ class ExplorerPanel extends StatefulWidget {
   /// Tabuleiro de árvore: fixa a pasta e abre direto na aba Árvore.
   final int? treeFolderId;
 
+  /// Esquece as árvores na memória (como ao fechar e abrir o app). Para os testes.
+  static void forgetTrees() => _ExplorerPanelState._treeCache.clear();
+
   @override
   State<ExplorerPanel> createState() => _ExplorerPanelState();
 }
 
 class _ExplorerPanelState extends State<ExplorerPanel> {
+
   static final _cache = <String, Map<String, dynamic>>{};
   static final _client = http.Client();
   static const _ua = 'ChessBookcase (Android app; github.com/Gustavoksbr/rookcase)';
@@ -156,10 +160,15 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     }
   }
 
+  int _treeGen = 0;
+
   Future<void> _loadTree() async {
     final s = AppSettings.instance;
     final id = _folderId;
     if (id == null) return;
+    // cada carga tem um número: se o filtro mudar no meio (ex.: Brancas → Pretas), a carga
+    // antiga não sobrescreve a nova quando terminar depois
+    final gen = ++_treeGen;
     setState(() => _treeLoading = true);
     final db = LibraryDb.instance;
     final folders = {for (final f in await db.allFolders()) f.id!: f};
@@ -172,8 +181,10 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     // filtro de ver: fica no oponente (ou na própria pasta)
     final scope = await viewScope(folder);
     final filter = activeFilter(scope);
-    final games =
-        (await treeGames(folder, folders)).where((g) => filter.matches(g, colorOfGame(g, folders))).toList();
+    final games = (await treeGames(folder, folders, light: true))
+        .where((g) => filter.matches(g, colorOfGame(g, folders)))
+        .toList();
+    if (gen != _treeGen || !mounted) return;
     _treeFolder = folder;
     _treeScope = scope;
     final stamp = games.fold<int>(0, (m, g) => g.updatedAt > m ? g.updatedAt : m);
@@ -187,7 +198,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       });
       tree = _treeCache[key] = IndexedTree(games);
     }
-    if (!mounted) return;
+    if (!mounted || gen != _treeGen) return;
     setState(() {
       _tree = tree;
       _treeProgress = '';
@@ -226,15 +237,16 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   /// Gera o PGN da árvore inteira (só para baixar; não aparece na tela).
   Future<void> _exportTree() async {
-    final games = _treeGames.values.toList();
-    final text = await withLoading(context, tr('Gerando o PGN de ${games.length} partidas…'),
-        () => OpeningTree.buildMovetext(games, maxNodes: 50000));
+    final ids = _treeGames.keys.toList();
+    final text = await withLoading(context, tr('Gerando o PGN de ${ids.length} partidas…'),
+        () async => OpeningTree.buildMovetext(await LibraryDb.instance.gamesByIds(ids), maxNodes: 50000));
     if (text == null || !mounted) return;
     final name = 'Árvore - ${_treeFolderName.isEmpty ? 'pasta' : _treeFolderName}';
     await sharePgnText(context, '[Event "$name"]\n[Result "*"]\n\n$text\n', fileName: name);
   }
 
   final _fetching = <String>{};
+  final _prefetching = <String>{};
   final _retries = <String, int>{};
 
   /// Carrega a posição da árvore e redesenha quando chegar. Se o banco estiver ocupado
@@ -264,9 +276,12 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
       final mv = widget.position.parseSan(m.san);
       if (mv == null) continue;
       final key = OpeningTree.key(widget.position.play(mv));
-      if (tree.peek(key) == null && !_fetching.contains(key)) {
-        _fetching.add(key);
-        tree.at(key).whenComplete(() => _fetching.remove(key)).ignore();
+      if (tree.peek(key) == null && _prefetching.add(key)) {
+        // ao terminar, redesenha: se a pessoa já tiver ido para essa posição, aparece na hora
+        tree.at(key).then((_) {
+          _prefetching.remove(key);
+          if (mounted) setState(() {});
+        }, onError: (Object _) => _prefetching.remove(key));
       }
     }
   }

@@ -70,8 +70,8 @@ Future<void> deleteView(Folder scope, String name) async {
 }
 
 /// Partidas "dele" para a árvore: num oponente, só as das fontes (sem a Prep e cópias).
-Future<List<GameRecord>> treeGames(Folder f, Map<int, Folder> folders) async {
-  final all = await LibraryDb.instance.gamesDeep(f.id!);
+Future<List<GameRecord>> treeGames(Folder f, Map<int, Folder> folders, {bool light = false}) async {
+  final all = await LibraryDb.instance.gamesDeep(f.id!, light: light);
   if (!f.isOpponent) return all;
   return all.where((g) => folders[g.folderId]?.kind == 'source').toList();
 }

@@ -44,7 +44,7 @@ class ViewChips extends StatelessWidget {
   Future<void> _copy(BuildContext context, PrepFilter f) async {
     final db = LibraryDb.instance;
     final folders = {for (final x in await db.allFolders()) x.id!: x};
-    final games = (await treeGames(from, folders)).where((g) => f.matches(g, colorOfGame(g, folders))).toList();
+    final games = (await treeGames(from, folders, light: true)).where((g) => f.matches(g, colorOfGame(g, folders))).toList();
     if (!context.mounted) return;
     if (games.isEmpty) {
       toast(context, tr('Nenhuma partida passa nesse filtro.'), important: true);
