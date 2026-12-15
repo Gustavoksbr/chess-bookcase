@@ -157,7 +157,7 @@ void main() {
         buf.write('[Event "Rated blitz game"]\n[Site "https://lichess.org/b$i"]\n[White "y$i"]\n[Black "fulano"]\n'
             '[Result "0-1"]\n\n1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 0-1\n\n');
       }
-      await importPgnText(buf.toString(), src.id);
+      await importPgnText(buf.toString(), src.id, extraNames: ['fulano']); // como o download faz: sabe quem é o oponente
     }
     await tester.pumpWidget(const ChessBookcaseApp());
     await settle(tester, 2);

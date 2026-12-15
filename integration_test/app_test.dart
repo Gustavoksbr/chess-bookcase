@@ -346,6 +346,8 @@ void main() {
     await tap(find.text('Partida'));
     await shot('j03_mais_partida');
     await tap(find.text('Colar PGN'));
+    // no emulador o app nem sempre consegue ler a área de transferência: cola à mão
+    await tester.enterText(find.byType(TextField).last, _fallbackPgn);
     await tap(find.text('Importar'), wait: 3);
     expectText('Pedro Alves × Ana Souza', 'as partidas coladas não apareceram na pasta');
     await shot('j04_coladas');

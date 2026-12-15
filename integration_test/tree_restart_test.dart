@@ -2,8 +2,8 @@
 // com uma prep de verdade: Chess.com "gustavoksbr", últimos 3 meses.
 //
 // Roda em duas fases, com o app FECHADO de verdade entre elas (adb force-stop no CI):
-//   PHASE=1: baixa a prep, abre a árvore de brancas, troca para pretas;
-//   PHASE=2: abre o app de novo, vai ao Tabuleiro, mede a árvore; troca de cor.
+//   fase 1 (app sem dados): baixa a prep, abre a árvore de brancas, troca para pretas;
+//   fase 2 (a prep já existe): abre o app de novo, vai ao Tabuleiro, mede a árvore; troca de cor.
 // Mede quanto tempo a árvore leva para mostrar os lances e se ela só aparece depois de
 // trocar de aba (o bug relatado).
 import 'package:chess_bookcase/chess/openings.dart';
@@ -20,7 +20,6 @@ import 'package:integration_test/integration_test.dart';
 // ignore: avoid_print
 void log(String s) => print('[teste] $s');
 
-const phase = int.fromEnvironment('PHASE', defaultValue: 1);
 
 Future<void> settle(WidgetTester t, [double seconds = 1]) async {
   for (var i = 0; i < (seconds * 10).ceil(); i++) {
@@ -31,8 +30,11 @@ Future<void> settle(WidgetTester t, [double seconds = 1]) async {
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('árvore depois de baixar e de reabrir (fase $phase)', (tester) async {
+  testWidgets('árvore depois de baixar e de reabrir', (tester) async {
     final problems = <String>[];
+    // fase 2 = o app já tem a prep (a fase 1 baixou e o CI fechou o app de verdade)
+    final phase = (await LibraryDb.instance.allFolders()).any((f) => f.name == 'Gustavo') ? 2 : 1;
+    log('FASE $phase');
     await AppSettings.instance.load();
     await Openings.instance.load();
     AppSettings.instance.lang = 'pt';
