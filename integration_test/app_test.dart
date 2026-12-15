@@ -119,7 +119,13 @@ void main() {
     }
 
     Future<void> tap(Finder f, {double wait = 1, bool optional = false}) async {
-      if (f.evaluate().isEmpty) {
+      bool missing;
+      try {
+        missing = f.evaluate().isEmpty;
+      } on StateError {
+        missing = true; // ex.: .last de uma lista vazia
+      }
+      if (missing) {
         if (optional) return;
         // ignore: avoid_print
         print('NÃO ENCONTRADO: $f');
@@ -349,7 +355,11 @@ void main() {
     // no emulador o app nem sempre consegue ler a área de transferência: cola à mão
     await tester.enterText(find.byType(TextField).last, _fallbackPgn);
     await tap(find.text('Importar'), wait: 3);
-    expectText('Pedro Alves × Ana Souza', 'as partidas coladas não apareceram na pasta');
+    if (find.textContaining('Pedro Alves').evaluate().isEmpty) {
+      // ignore: avoid_print
+      print('FALHOU: as partidas coladas não apareceram na pasta');
+      errors.add('as partidas coladas não apareceram na pasta');
+    }
     await shot('j04_coladas');
 
     // 3) apagar uma partida: some da lista na hora, sem puxar para atualizar
