@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
 import '../i18n.dart';
+import '../crash_log.dart';
 
 /// Importa coleções/partidas do Chess.com e estudos/partidas do Lichess.
 class ImportOnlineScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
     } on ImportException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Algo deu errado: $e');
+      if (mounted) setState(() => _error = 'Algo deu errado: ${friendlyError(e)}');
     } finally {
       importer.close();
       if (mounted) setState(() => _busy = false);

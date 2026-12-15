@@ -14,6 +14,8 @@ class AppSettings extends ChangeNotifier {
   static final AppSettings instance = AppSettings._();
 
   late SharedPreferences _prefs;
+  bool _loaded = false;
+  bool get isLoaded => _loaded;
 
   static const hashOptions = <int>[16, 32, 64, 128, 256, 512];
 
@@ -21,6 +23,7 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
+    _loaded = true;
   }
 
   // ---------------------------------------------------------------- idioma

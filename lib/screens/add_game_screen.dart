@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
+import '../db/models.dart';
 import '../library_actions.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -18,6 +19,7 @@ import 'game_screen.dart' show GameMode;
 import 'import_online_screen.dart';
 import 'opponent_screen.dart';
 import '../i18n.dart';
+import '../crash_log.dart';
 
 class AddGameScreen extends StatefulWidget {
   const AddGameScreen({super.key, required this.folderId});
@@ -63,27 +65,70 @@ class _AddGameScreenState extends State<AddGameScreen> {
     await _openNewGame(fen: fen);
   }
 
-  Future<void> _newSubfolder() async {
-    final id = await createFolderDialog(context, widget.folderId);
-    if (id != null && mounted) Navigator.of(context).pop();
-  }
-
   Future<void> _importFile() async {
     final file = await FilePicker.pickFile(type: FileType.any);
     if (file == null) return;
     setState(() => _busy = true);
     try {
       final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
-      await _import(text);
-    } catch (e) {
-      if (mounted) toast(context, tr('Não consegui ler o arquivo: $e'), important: true);
+      // várias partidas: oferece criar uma pasta com o nome do arquivo (ex.: estudo do Lichess)
+      final n = parseManyPgn(text).length;
+      int? target = widget.folderId;
+      if (n > 1 && mounted) {
+        final suggested = file.name.replaceAll(RegExp(r'\.pgn$', caseSensitive: false), '').replaceAll('_', ' ').trim();
+        final choice = await _askTarget(n, suggested);
+        if (choice == null) return;
+        if (choice.isNotEmpty) target = await LibraryDb.instance.insertFolder(Folder(name: choice, parentId: widget.folderId));
+      }
+      await _import(text, folderId: target);
+    } catch (e, st) {
+      if (mounted) toast(context, tr('Não consegui ler o arquivo: ${friendlyError(e, st)}'), important: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _import(String text) async {
-    final ids = await importPgnText(text, widget.folderId);
+  /// Onde pôr as N partidas do arquivo: '' = aqui; nome = numa pasta nova; null = cancelou.
+  Future<String?> _askTarget(int n, String suggested) {
+    final name = TextEditingController(text: suggested);
+    var newFolder = true;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text(tr('Importar $n partidas')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: newFolder,
+                onChanged: (v) => set(() => newFolder = v ?? true),
+                title: Text(tr('Criar uma pasta para elas')),
+                subtitle: Text(tr(newFolder ? 'Dentro de "$_folderName"' : 'Ficam direto em "$_folderName"')),
+              ),
+              if (newFolder)
+                TextField(controller: name, decoration: InputDecoration(labelText: tr('Nome da pasta'))),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancelar'))),
+            FilledButton(
+              onPressed: () {
+                final v = name.text.trim();
+                Navigator.pop(ctx, newFolder ? (v.isEmpty ? tr('Importadas') : v) : '');
+              },
+              child: Text(tr('Importar')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _import(String text, {int? folderId}) async {
+    final ids = await importPgnText(text, folderId ?? widget.folderId);
     if (!mounted) return;
     if (ids.isEmpty) {
       toast(context,
@@ -149,9 +194,6 @@ class _AddGameScreenState extends State<AddGameScreen> {
               await nav.pushReplacement(MaterialPageRoute(builder: (_) => FolderScreen(folderId: id)));
             }, color: AppColors.loss),
             _option(Icons.my_location_outlined, 'A partir de uma posição', 'Monte no tabuleiro ou cole um FEN', _fromFen),
-            _option(Icons.create_new_folder_outlined, 'Nova subpasta', 'Ex.: "Rodada 6", "Preparação"',
-                _newSubfolder,
-                color: AppColors.analysis),
             const SizedBox(height: 6),
             Panel(
               child: Column(

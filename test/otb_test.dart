@@ -3,6 +3,9 @@ import 'package:chess_bookcase/db/models.dart';
 import 'package:chess_bookcase/prep/otb.dart';
 import 'package:chess_bookcase/prep/otb_search.dart';
 import 'package:chess_bookcase/lichess_export.dart' show LichessAccount;
+import 'dart:io';
+
+import 'package:chess_bookcase/crash_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String pgn(Map<String, String> tags) =>
@@ -78,5 +81,13 @@ void main() {
 
   test('PKCE: desafio S256 (conferido com o hashlib do Python)', () {
     expect(LichessAccount.challengeFor('dBjftJeZ4CK-r5bCX5K-MoQ9Wk3eqkyrmwKvbCnw8mE'), 'daZxjeCSigRxIU9GpG90-RtIxr5RwDn6o0ok7zsIYg0');
+  });
+
+  test('erros amigáveis: sem conexão, mensagens do app e código para o resto', () {
+    expect(friendlyError(const SocketException('Failed host lookup')), 'sem conexão');
+    expect(friendlyError(Exception('Essa conta não existe no Lichess.')), 'Essa conta não existe no Lichess.');
+    final msg = friendlyError(StateError('x'));
+    expect(msg, startsWith('erro inesperado no app (código SE-'));
+    expect(errorCode(StateError('x')), errorCode(StateError('y')));
   });
 }

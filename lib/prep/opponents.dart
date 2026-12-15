@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../chess/openings.dart';
 import '../chess/pgn_io.dart';
+import '../crash_log.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../online_import.dart' show splitPgnGames;
@@ -659,21 +660,15 @@ class PrepDownloads extends ChangeNotifier {
       }
     } on _Paused {
       rethrow;
-    } catch (e) {
-      st.errors.add('$label: ${_msg(e)}');
-      up?.errors.add('$label: ${_msg(e)}');
+    } catch (e, trace) {
+      st.errors.add('$label: ${_msg(e, trace)}');
+      up?.errors.add('$label: ${_msg(e, trace)}');
     } finally {
       client.close();
     }
   }
 
-  static String _msg(Object e) {
-    final s = e.toString();
-    if (s.contains('SocketException') || s.contains('ClientException') || s.contains('Timeout')) {
-      return 'sem conexão';
-    }
-    return s.replaceFirst('Exception: ', '');
-  }
+  static String _msg(Object e, [StackTrace? st]) => friendlyError(e, st);
 
   /// Marcadores de progresso (para retomar um download interrompido sem baixar tudo de novo).
   Future<Map<String, dynamic>> _cursor(int folderId, PrepFilter filter) async {

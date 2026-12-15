@@ -63,7 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final ids = await importPgnText(text, null);
       if (mounted) toast(context, tr('${ids.length} importada(s)${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}, com as pastas.'), important: true);
     } catch (e) {
-      if (mounted) toast(context, tr('Não consegui importar: $e'), important: true);
+      if (mounted) toast(context, tr('Não consegui importar: ${friendlyError(e)}'), important: true);
     }
   }
 

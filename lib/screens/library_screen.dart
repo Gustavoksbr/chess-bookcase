@@ -37,6 +37,17 @@ class LibraryScreenState extends State<LibraryScreen> {
     super.initState();
     reload();
     PrepDownloads.instance.addListener(_onDownloads);
+    _db.changes.addListener(_onDbChange);
+  }
+
+  Timer? _dbTimer;
+
+  /// Qualquer gravação na biblioteca (apagar, mover, importar…) atualiza a lista.
+  void _onDbChange() {
+    _dbTimer?.cancel();
+    _dbTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) reload();
+    });
   }
 
   DateTime _lastDlReload = DateTime(0);
@@ -52,6 +63,8 @@ class LibraryScreenState extends State<LibraryScreen> {
   @override
   void dispose() {
     PrepDownloads.instance.removeListener(_onDownloads);
+    _db.changes.removeListener(_onDbChange);
+    _dbTimer?.cancel();
     _debounce?.cancel();
     _search.dispose();
     super.dispose();

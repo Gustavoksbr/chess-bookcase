@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:path/path.dart' as p;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:sqflite/sqflite.dart';
 
 import '../settings.dart';
@@ -11,6 +12,11 @@ class LibraryDb {
   static final LibraryDb instance = LibraryDb._();
 
   Database? _db;
+
+  /// Muda a cada gravação na biblioteca: as telas abertas escutam e se atualizam
+  /// sozinhas (ex.: apagar uma partida não deixa "fantasmas" na lista).
+  final changes = ValueNotifier<int>(0);
+  void _touch() => changes.value++;
 
   Future<Database> get db async => _db ??= await _open();
 
@@ -200,7 +206,8 @@ class LibraryDb {
       final f = Folder.fromMap(r);
       return FolderSummary(f, children[f.id]?.length ?? 0, count(f.id!), deep(f.id!, act, actT), deep(f.id!, opened, openT));
     }).toList();
-    sortFolders(list, AppSettings.instance.folderListSort);
+    // no serviço de download (outro processo) as configurações podem não estar carregadas
+    sortFolders(list, AppSettings.instance.isLoaded ? AppSettings.instance.folderListSort : 'activity');
     return list;
   }
 
@@ -227,20 +234,24 @@ class LibraryDb {
     final map = f.toMap()..remove('id');
     final id = await (await db).insert('folders', map);
     f.id = id;
+    _touch();
     return id;
   }
 
   Future<void> updateFolder(Folder f) async {
     f.updatedAt = DateTime.now().millisecondsSinceEpoch;
     await (await db).update('folders', f.toMap(), where: 'id = ?', whereArgs: [f.id]);
+    _touch();
   }
 
   Future<void> deleteGamesIn(int folderId) async {
     await (await db).delete('games', where: 'folder_id = ?', whereArgs: [folderId]);
+    _touch();
   }
 
   Future<void> deleteFolder(int id) async {
     await (await db).delete('folders', where: 'id = ?', whereArgs: [id]);
+    _touch();
   }
 
   /// Encontra (ou cria) a subpasta com este nome.
@@ -293,6 +304,7 @@ class LibraryDb {
         g.id = await txn.insert('games', g.toMap()..remove('id'));
       }
     });
+    _touch();
   }
 
   Future<List<GameRecord>> games(int? folderId, {String sort = 'round'}) async {
@@ -376,6 +388,7 @@ class LibraryDb {
     final map = g.toMap()..remove('id');
     final id = await (await db).insert('games', map);
     g.id = id;
+    _touch();
     return id;
   }
 
@@ -406,6 +419,7 @@ class LibraryDb {
     if (touch) g.updatedAt = DateTime.now().millisecondsSinceEpoch;
     // os lances podem ter mudado: o índice de posições desta partida é refeito depois
     await (await db).update('games', g.toMap()..['pos_indexed'] = 0, where: 'id = ?', whereArgs: [g.id]);
+    _touch();
   }
 
   /// Partidas ainda sem índice de posições (entre [ids], ou todas se nulo).
@@ -459,14 +473,17 @@ class LibraryDb {
 
   Future<void> deleteGame(int id) async {
     await (await db).delete('games', where: 'id = ?', whereArgs: [id]);
+    _touch();
   }
 
   Future<void> moveGame(int id, int? folderId) async {
     await (await db).update('games', {'folder_id': folderId}, where: 'id = ?', whereArgs: [id]);
+    _touch();
   }
 
   Future<void> moveFolder(int id, int? parentId) async {
     await (await db).update('folders', {'parent_id': parentId}, where: 'id = ?', whereArgs: [id]);
+    _touch();
   }
 
   Future<String?> folderName(int? id) async {

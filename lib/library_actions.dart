@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'chess/move_tree.dart';
 import 'chess/pgn_io.dart';
+import 'crash_log.dart';
 import 'db/library_db.dart';
 import 'db/models.dart';
 import 'folder_defaults.dart';
@@ -135,8 +136,8 @@ Future<void> downloadGames(BuildContext context, List<GameRecord> games,
     if (saved == null || !context.mounted) return;
     toast(context, tr(games.length == 1 ? 'Partida salva no arquivo.' : '${games.length} partidas salvas no arquivo.'),
         important: true);
-  } catch (e) {
-    if (context.mounted) toast(context, tr('Não consegui salvar: $e'), important: true);
+  } catch (e, st) {
+    if (context.mounted) toast(context, tr('Não consegui salvar: ${friendlyError(e, st)}'), important: true);
   }
 }
 

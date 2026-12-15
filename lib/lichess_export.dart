@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'chess/pgn_io.dart';
+import 'crash_log.dart';
 import 'db/models.dart';
 import 'widgets/common.dart';
 import 'i18n.dart';
@@ -220,7 +221,7 @@ class LichessAccount {
   }
 }
 
-String _msg(Object e) => '$e'.replaceFirst('Exception: ', '');
+String _msg(Object e) => friendlyError(e);
 
 /// PGN de uma partida para o Lichess (variações e comentários vão junto nos estudos).
 String _pgnFor(GameRecord g) => exportPgn(g).trim();

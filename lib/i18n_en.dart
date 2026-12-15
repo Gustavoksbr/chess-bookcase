@@ -681,4 +681,12 @@ const kEn = <String, String>{
   'Um arquivo com todas as partidas e as pastas, salvo no celular': 'A file with all games and folders, saved on the phone',
   'Compartilhar backup': 'Share backup',
   'Mandar para o Drive, e-mail, WhatsApp…': 'Send to Drive, email, WhatsApp…',
+  'o site demorou demais para responder': 'the site took too long to respond',
+  'o site respondeu com erro': 'the site answered with an error',
+  'erro inesperado no app (código {}). Se continuar, envie o relatório em Ajustes.': 'unexpected error in the app (code {}). If it keeps happening, send the report in Settings.',
+  'Algo deu errado: {}': 'Something went wrong: {}',
+  'Criar uma pasta para elas': 'Create a folder for them',
+  'Ficam direto em "{}"': 'They go straight into "{}"',
+  'Nome da pasta': 'Folder name',
+  'Importadas': 'Imported',
 };

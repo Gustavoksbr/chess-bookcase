@@ -9,6 +9,7 @@ import 'package:multistockfish/multistockfish.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../settings.dart';
+import '../crash_log.dart';
 
 /// Uma linha calculada pelo motor.
 class EngineLine {
@@ -353,7 +354,7 @@ class NnueService extends ChangeNotifier {
       await sink.close();
       await tmp.rename(target.path);
     } catch (e) {
-      error = 'Falha no download: $e';
+      error = 'Falha no download: ${friendlyError(e)}';
       if (await tmp.exists()) await tmp.delete();
     } finally {
       client.close();

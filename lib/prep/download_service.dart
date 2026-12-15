@@ -10,6 +10,8 @@ import '../chess/openings.dart';
 import '../db/library_db.dart';
 import '../i18n.dart';
 import 'opponents.dart';
+import '../settings.dart';
+import '../crash_log.dart';
 
 /// Download das partidas num serviço do Android com notificação: continua mesmo
 /// com o app fechado. O app só manda comandos e mostra o progresso que recebe.
@@ -119,7 +121,10 @@ class _DownloadTask extends TaskHandler {
       WidgetsFlutterBinding.ensureInitialized();
     } catch (_) {}
     try {
-      setLang((await SharedPreferences.getInstance()).getString('app.lang') ?? 'pt');
+      // este processo é separado do app: carrega as configurações e o registro de erros
+      await AppSettings.instance.load();
+      setLang(AppSettings.instance.lang ?? 'pt');
+      await CrashLog.init();
     } catch (_) {}
     await Openings.instance.load();
     await LibraryDb.instance.db; // abre o banco neste processo

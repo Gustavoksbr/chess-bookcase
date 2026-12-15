@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -52,12 +53,26 @@ class _FolderScreenState extends State<FolderScreen> {
     super.initState();
     _load();
     PrepDownloads.instance.addListener(_onDownloads);
+    _db.changes.addListener(_onDbChange);
   }
 
   @override
   void dispose() {
     PrepDownloads.instance.removeListener(_onDownloads);
+    _db.changes.removeListener(_onDbChange);
+    _dbTimer?.cancel();
     super.dispose();
+  }
+
+  Timer? _dbTimer;
+  bool _closing = false;
+
+  /// Qualquer gravação na biblioteca (apagar, mover, importar…) atualiza a pasta.
+  void _onDbChange() {
+    _dbTimer?.cancel();
+    _dbTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) _load();
+    });
   }
 
   DateTime _lastDlReload = DateTime(0);
@@ -70,9 +85,14 @@ class _FolderScreenState extends State<FolderScreen> {
   }
 
   Future<void> _load() async {
+    if (_closing) return;
     final f = await _db.folder(widget.folderId);
     if (f == null) {
-      if (mounted) Navigator.of(context).pop();
+      // pasta apagada: fecha uma vez só (o aviso de mudança e o menu chamam juntos)
+      if (mounted && !_closing) {
+        _closing = true;
+        Navigator.of(context).pop();
+      }
       return;
     }
     final path = await _db.folderPath(widget.folderId);
@@ -151,6 +171,16 @@ class _FolderScreenState extends State<FolderScreen> {
           ],
         ),
         actions: [
+          // criar subpasta fica no topo (como "Nova pasta" na biblioteca); o + é só para partidas
+          if (f != null && widget.colorView == null && !_isSource)
+            IconButton(
+              tooltip: tr('Nova subpasta'),
+              icon: const Icon(Icons.create_new_folder_outlined),
+              onPressed: () async {
+                final id = await createFolderDialog(context, widget.folderId);
+                if (id != null) _load();
+              },
+            ),
           if (f != null && widget.colorView == null)
             IconButton(
               tooltip: tr('Mais opções da pasta'),
@@ -259,18 +289,6 @@ class _FolderScreenState extends State<FolderScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        FloatingActionButton.extended(
-          heroTag: 'sub',
-          backgroundColor: AppColors.surface2,
-          foregroundColor: AppColors.textStrong,
-          onPressed: () async {
-            final id = await createFolderDialog(context, widget.folderId);
-            if (id != null) _load();
-          },
-          icon: const Icon(Icons.create_new_folder_outlined),
-          label: Text(tr('Nova subpasta')),
-        ),
-        const SizedBox(height: 12),
         FloatingActionButton.extended(
           heroTag: 'game',
           onPressed: () async {
