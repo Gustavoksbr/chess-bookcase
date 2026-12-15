@@ -313,17 +313,6 @@ void main() {
       }
     }
 
-    Future<void> longPress(Finder f) async {
-      if (f.evaluate().isEmpty) {
-        // ignore: avoid_print
-        print('NÃO ENCONTRADO: $f');
-        errors.add('não encontrado: $f');
-        return;
-      }
-      await tester.longPress(f.first);
-      await _wait(tester, 1);
-    }
-
     Future<void> scrollTo(Finder f) async {
       try {
         await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).last, maxScrolls: 30);
