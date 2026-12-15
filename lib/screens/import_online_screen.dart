@@ -127,7 +127,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                         icon: const Icon(Icons.content_paste),
                         onPressed: () async {
                           final data = await Clipboard.getData(Clipboard.kTextPlain);
-                          if (data?.text != null) setState(() => _input.text = data!.text!.trim());
+                          if (mounted && data?.text != null) setState(() => _input.text = data!.text!.trim());
                         },
                       ),
                     ),

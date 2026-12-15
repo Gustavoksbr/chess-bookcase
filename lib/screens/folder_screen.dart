@@ -527,7 +527,7 @@ class _FolderScreenState extends State<FolderScreen> {
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           InkWell(
             onTap: () async {
-              if (await editSourceFilter(context, f)) setState(() {});
+              if (await editSourceFilter(context, f) && mounted) setState(() {});
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),

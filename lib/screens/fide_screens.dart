@@ -374,7 +374,7 @@ class _ToursScreenState extends State<_ToursScreen> {
   Future<void> _save() async {
     await setOtbTours(widget.source, _tours);
     _changed = true;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _search() async {

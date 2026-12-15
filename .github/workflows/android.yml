@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # toda madrugada (03:17 de Brasília) roda tudo, inclusive o emulador e o "macaco",
+  # para pegar problemas antes de alguém esbarrar neles; não publica release
+  schedule:
+    - cron: '17 6 * * *'
 
 permissions:
   contents: write
@@ -107,17 +111,20 @@ jobs:
       - name: SQLite para os testes com banco
         run: sudo apt-get install -y libsqlite3-dev >/dev/null
       - run: flutter test --exclude-tags network,stress
+      # os testes lentos (internet e estresse) ficam para a rodada da noite ou manual
       - name: Testes de importação online (Chess.com / Lichess)
+        if: github.event_name != 'push'
         continue-on-error: true
         run: flutter test --tags network --reporter expanded
       - name: Teste de estresse (milhares de partidas num oponente)
+        if: github.event_name != 'push'
         continue-on-error: true
         run: flutter test --tags stress --reporter expanded
 
   ui-test:
     name: Testes no emulador (prints das telas)
-    # só quando pedido: "Run workflow" no GitHub ou "[prints]" na mensagem do commit
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[prints]')
+    # só quando pedido ("Run workflow" ou "[prints]" no commit) e toda madrugada
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.head_commit.message, '[prints]')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -183,6 +190,8 @@ jobs:
           script: |
             mkdir -p screenshots
             timeout 900 flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-grande.log 2>&1 || echo "falhou (grande)"
+            # usuário real: jornada completa + "macaco" (toques aleatórios por ~6 min)
+            timeout 900 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/monkey_test.dart -d emulator-5554 > screenshots/drive-macaco.log 2>&1 || echo "falhou (macaco)"
             adb shell wm size 720x1280
             adb shell wm density 320
             timeout 900 flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-pequeno.log 2>&1 || echo "falhou (pequeno)"

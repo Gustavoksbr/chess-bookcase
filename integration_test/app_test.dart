@@ -9,6 +9,7 @@ import 'package:chess_bookcase/screens/board_workspace.dart';
 import 'package:chess_bookcase/widgets/explorer_panel.dart';
 import 'package:chess_bookcase/settings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -293,6 +294,114 @@ void main() {
     await tap(find.text('Lances'));
     await shot('21_lances_recolhidos');
     await tap(find.textContaining('Lances ·'), optional: true);
+
+
+    // =====================================================================
+    // JORNADA DE UM USUÁRIO REAL: criar pasta pelo +, colar PGN, apagar uma partida
+    // (a lista tem que se atualizar sozinha), comentar, apagar a pasta rolando o menu,
+    // trocar o idioma e voltar. Cada passo confere o resultado na tela.
+    // =====================================================================
+    Future<void> toLibraryRoot() async {
+      await tap(find.text('Biblioteca'), optional: true);
+      for (var i = 0; i < 6 && find.byTooltip('Nova pasta ou partida').evaluate().isEmpty; i++) {
+        if (find.byType(BackButton).evaluate().isEmpty) break;
+        await back();
+      }
+      // na raiz o + existe e não há botão de voltar
+      for (var i = 0; i < 6 && find.byType(BackButton).evaluate().isNotEmpty; i++) {
+        await back();
+      }
+    }
+
+    Future<void> longPress(Finder f) async {
+      if (f.evaluate().isEmpty) {
+        // ignore: avoid_print
+        print('NÃO ENCONTRADO: $f');
+        errors.add('não encontrado: $f');
+        return;
+      }
+      await tester.longPress(f.first);
+      await _wait(tester, 1);
+    }
+
+    Future<void> scrollTo(Finder f) async {
+      try {
+        await tester.scrollUntilVisible(f, 250, scrollable: find.byType(Scrollable).last, maxScrolls: 30);
+      } catch (_) {}
+      await _wait(tester, 0.5);
+    }
+
+    void expectNoText(String text, String why) {
+      if (find.textContaining(text).evaluate().isNotEmpty) {
+        // ignore: avoid_print
+        print('FALHOU: $why');
+        errors.add(why);
+      }
+    }
+
+    await toLibraryRoot();
+    await shot('j01_biblioteca');
+
+    // 1) + › Pasta › Nova pasta
+    await tap(find.byTooltip('Nova pasta ou partida'));
+    await tap(find.text('Pasta'));
+    await tap(find.text('Nova pasta'));
+    await tester.enterText(find.byType(TextField).last, 'Jornada');
+    await tap(find.text('Criar'), wait: 2);
+    expectText('Jornada', 'a pasta nova não abriu');
+    await shot('j02_pasta_nova');
+
+    // 2) + › Partida › Colar PGN (o PGN já está copiado, como faria um usuário)
+    await Clipboard.setData(const ClipboardData(text: _fallbackPgn));
+    await tap(find.byTooltip('Nova pasta ou partida'));
+    await tap(find.text('Partida'));
+    await shot('j03_mais_partida');
+    await tap(find.text('Colar PGN'));
+    await tap(find.text('Importar'), wait: 3);
+    expectText('Pedro Alves × Ana Souza', 'as partidas coladas não apareceram na pasta');
+    await shot('j04_coladas');
+
+    // 3) apagar uma partida: some da lista na hora, sem puxar para atualizar
+    await longPress(find.textContaining('Pedro Alves'));
+    await tap(find.text('Excluir partida'));
+    await tap(find.text('Excluir').last, wait: 2);
+    expectNoText('Pedro Alves', 'partida apagada continuou na lista (fantasma)');
+    await shot('j05_apagada');
+
+    // 4) abrir outra partida, comentar um lance, voltar: a pasta continua certa
+    await tap(find.textContaining('Rafael Costa'), wait: 3);
+    await longPress(inBoard(find.text('c5')));
+    await tap(find.text('Adicionar comentário'));
+    await tester.enterText(find.byType(TextField).last, 'Siciliana Najdorf');
+    await tap(find.text('Salvar'));
+    expectText('Siciliana Najdorf', 'comentário da jornada não apareceu');
+    await back();
+    await _wait(tester, 1);
+    expectText('Jornada', 'voltar da partida não voltou para a pasta');
+
+    // 5) apagar a pasta pelo ⋮, rolando o menu até "Excluir pasta"
+    await tap(find.byTooltip('Mais opções da pasta'));
+    await scrollTo(find.text('Excluir pasta'));
+    await shot('j06_menu_pasta');
+    await tap(find.text('Excluir pasta'));
+    await tap(find.text('Excluir').last, wait: 2);
+    await toLibraryRoot();
+    expectNoText('Jornada', 'pasta apagada continuou na biblioteca');
+    await shot('j07_pasta_apagada');
+
+    // 6) trocar para inglês e voltar para português pelos Ajustes
+    await tap(find.text('Ajustes'));
+    await scrollTo(find.text('Idioma'));
+    await tap(find.text('Português'));
+    await tap(find.text('English'), wait: 2);
+    expectText('Library', 'trocar para inglês não mudou a interface');
+    await shot('j08_ingles');
+    await tap(find.text('Settings'));
+    await scrollTo(find.text('Language'));
+    await tap(find.text('English'));
+    await tap(find.text('Português'), wait: 2);
+    expectText('Biblioteca', 'voltar para português não funcionou');
+    await tap(find.text('Biblioteca'));
 
     FlutterError.onError = oldOnError;
     // ignore: avoid_print

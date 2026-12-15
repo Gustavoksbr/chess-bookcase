@@ -316,7 +316,7 @@ class _GameInfoScreenState extends State<GameInfoScreen> {
                         label: Text(tr('etiqueta'), style: TextStyle(color: AppColors.accent)),
                         onPressed: () async {
                           final t = await askText(context, title: tr('Nova etiqueta'), hint: tr('Ex.: preparação'));
-                          if (t != null && t.isNotEmpty && !_tags.contains(t)) {
+                          if (mounted && t != null && t.isNotEmpty && !_tags.contains(t)) {
                             setState(() => _tags = [..._tags, t.replaceAll(',', ' ')]);
                           }
                         },

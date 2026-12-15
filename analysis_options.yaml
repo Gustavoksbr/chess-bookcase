@@ -4,3 +4,6 @@ linter:
   rules:
     prefer_const_constructors: false
     prefer_const_literals_to_create_immutables: false
+    # assíncrono: Future esquecido sem await e contexto usado depois de um await
+    unawaited_futures: true
+    use_build_context_synchronously: true

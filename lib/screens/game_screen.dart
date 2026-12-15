@@ -385,6 +385,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     if (m == GameMode.analysis) {
       await _saveNow();
+      if (!mounted) return;
       setState(() {
         _mode = GameMode.analysis;
         _snapshot = _tree.toMovetext();
@@ -399,7 +400,7 @@ class _GameScreenState extends State<GameScreen> {
       _discardDraft();
     } else if (_draftDirty) {
       final choice = await _askDraft();
-      if (choice == null) return;
+      if (choice == null || !mounted) return;
       if (choice == 'save') {
         _saveDraft(quiet: true);
       } else {
@@ -492,6 +493,7 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<void> _openEngineSettings() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EngineSettingsScreen()));
+    if (!mounted) return;
     if (!_settings.engineEnabled && _engineOn) {
       setState(() => _engineOn = false);
       _engine.stop(owner: this);
@@ -734,7 +736,7 @@ class _GameScreenState extends State<GameScreen> {
         if (!mounted) return;
         await Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: rec, readOnly: _readOnly)));
-        setState(() {});
+        if (mounted) setState(() {});
       case 'comment':
         await _editComment(_current);
       case 'copy':

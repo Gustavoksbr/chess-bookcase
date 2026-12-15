@@ -205,6 +205,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     change(f);
     setFolderFilter(folder, f);
     await LibraryDb.instance.updateFolder(folder);
+    if (!mounted) return;
     setState(() {
       _tree = null;
       _lastHit = null;
@@ -214,7 +215,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   Future<void> _chooseTreeFolder() async {
     final choice = await pickFolder(context, title: tr('Árvore de qual pasta?'));
-    if (choice?.id == null) return;
+    if (choice?.id == null || !mounted) return;
     AppSettings.instance.treeFolderId = choice!.id;
     setState(() {
       _tree = null;
