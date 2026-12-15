@@ -239,7 +239,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
 
   /// Carrega a posição da árvore e redesenha quando chegar. Se o banco estiver ocupado
   /// (ex.: um download gravando), tenta de novo em vez de ficar com a lista velha.
-  void _fetch(IndexedTree tree, String key) {
+  void _fetchTree(IndexedTree tree, String key) {
     if (!_fetching.add(key)) return;
     tree.at(key).then((_) {
       _fetching.remove(key);
@@ -537,7 +537,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           ]);
     final posKey = OpeningTree.key(widget.position);
     final hit = tree?.peek(posKey);
-    if (tree != null && hit == null) _fetch(tree, posKey);
+    if (tree != null && hit == null) _fetchTree(tree, posKey);
     if (hit != null) {
       _lastHit = hit;
       _prefetchChildren(tree!, hit.$1);
