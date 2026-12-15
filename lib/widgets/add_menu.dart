@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../chess/pgn_io.dart';
 import '../crash_log.dart';
@@ -9,7 +10,10 @@ import '../db/library_db.dart';
 import '../db/models.dart';
 import '../i18n.dart';
 import '../library_actions.dart';
-import '../screens/add_game_screen.dart';
+import '../main.dart';
+import '../screens/board_editor_screen.dart';
+import '../screens/game_info_screen.dart';
+import '../screens/game_screen.dart' show GameMode;
 import '../screens/folder_screen.dart';
 import '../screens/import_online_screen.dart';
 import '../screens/opponent_screen.dart';
@@ -25,6 +29,7 @@ Future<void> showAddMenu(BuildContext context, int? folderId) async {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: _BigChoice(Icons.create_new_folder_outlined, tr('Pasta'), () => Navigator.pop(ctx, 'folder'))),
             const SizedBox(width: 12),
@@ -36,7 +41,7 @@ Future<void> showAddMenu(BuildContext context, int? folderId) async {
   );
   if (kind == null || !context.mounted) return;
   if (kind == 'game') {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddGameScreen(folderId: folderId)));
+    await _gameMenu(context, folderId);
     return;
   }
   final action = await showModalBottomSheet<String>(
@@ -78,6 +83,88 @@ Future<void> showAddMenu(BuildContext context, int? folderId) async {
       final id = await importFileAsFolder(context, folderId);
       if (id != null) open(id);
   }
+}
+
+Future<void> _gameMenu(BuildContext context, int? folderId) async {
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _item(ctx, 'board', Icons.grid_on, 'Nova partida no tabuleiro', 'Digite os lances jogando no tabuleiro'),
+            _item(ctx, 'paste', Icons.content_paste, 'Colar PGN', 'Uma ou várias partidas copiadas de um site ou mensagem'),
+            _item(ctx, 'file', Icons.file_open_outlined, 'Importar arquivo .pgn', 'As partidas do arquivo entram nesta pasta'),
+            _item(ctx, 'online', Icons.cloud_download_outlined, 'Importar do Chess.com ou Lichess',
+                'Partida, estudo, coleção ou últimas partidas de um usuário'),
+            _item(ctx, 'fen', Icons.my_location_outlined, 'A partir de uma posição', 'Monte no tabuleiro ou cole um FEN'),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (action == null || !context.mounted) return;
+  final nav = Navigator.of(context);
+  Future<void> openNew({String fen = ''}) async {
+    final g = await createGame(folderId, fen: fen);
+    if (context.mounted) HomeShell.openGame(context, g.id!, mode: GameMode.edit);
+  }
+
+  switch (action) {
+    case 'board':
+      await openNew();
+    case 'fen':
+      final fen = await nav.push<String>(
+          MaterialPageRoute(builder: (_) => BoardEditorScreen(confirmLabel: tr('Criar partida'))));
+      if (fen != null && fen.isNotEmpty) await openNew(fen: fen);
+    case 'online':
+      await nav.push<Object>(
+          MaterialPageRoute(builder: (_) => ImportOnlineScreen(folderId: folderId, newFolder: false)));
+    case 'paste':
+      final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      if (!context.mounted) return;
+      final text = await askText(context,
+          title: tr('Colar PGN'),
+          initial: clip.contains('1.') ? clip : '',
+          hint: '[White "…"]\n[Black "…"]\n\n1. e4 e5 2. Nf3 …',
+          maxLines: 10,
+          confirm: 'Importar');
+      if (text == null || text.isEmpty || !context.mounted) return;
+      await _importText(context, text, folderId);
+    case 'file':
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null || !context.mounted) return;
+      try {
+        final text = await const Utf8Decoder(allowMalformed: true).bind(file.readAsByteStream()).join();
+        if (context.mounted) await _importText(context, text, folderId);
+      } catch (e, st) {
+        if (context.mounted) toast(context, tr('Não consegui ler o arquivo: ${friendlyError(e, st)}'), important: true);
+      }
+  }
+}
+
+/// Importa o PGN na pasta: uma partida abre as informações dela; várias, só avisa.
+Future<void> _importText(BuildContext context, String text, int? folderId) async {
+  final ids = await withLoading(context, tr('Importando…'), () => importPgnText(text, folderId)) ?? const <int>[];
+  if (!context.mounted) return;
+  if (ids.isEmpty) {
+    toast(context,
+        tr(lastImportSkipped > 0 ? 'Essas partidas já estavam salvas aqui.' : 'Nenhuma partida reconhecida nesse PGN.'),
+        important: true);
+    return;
+  }
+  if (ids.length == 1) {
+    final g = await LibraryDb.instance.game(ids.first);
+    if (g != null && context.mounted) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameInfoScreen(game: g, openGameAfter: true)));
+    }
+    return;
+  }
+  toast(context, tr('${ids.length} importadas${lastImportSkipped > 0 ? ' · $lastImportSkipped já existiam' : ''}.'),
+      important: true);
 }
 
 /// Escolhe um .pgn e importa tudo numa pasta nova com o nome do arquivo.
@@ -130,8 +217,9 @@ class _BigChoice extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 22),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 34, color: AppColors.accent),
                 const SizedBox(height: 8),

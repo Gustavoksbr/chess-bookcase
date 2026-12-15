@@ -19,6 +19,7 @@ import '../prep/prep_filter.dart';
 import '../settings.dart';
 import '../theme.dart';
 import 'common.dart';
+import '../crash_log.dart';
 import '../i18n.dart';
 
 enum ExplorerTab { masters, tree, tablebase }
@@ -230,6 +231,43 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     if (text == null || !mounted) return;
     final name = 'Árvore - ${_treeFolderName.isEmpty ? 'pasta' : _treeFolderName}';
     await sharePgnText(context, '[Event "$name"]\n[Result "*"]\n\n$text\n', fileName: name);
+  }
+
+  final _fetching = <String>{};
+  final _retries = <String, int>{};
+
+  /// Carrega a posição da árvore e redesenha quando chegar. Se o banco estiver ocupado
+  /// (ex.: um download gravando), tenta de novo em vez de ficar com a lista velha.
+  void _fetch(IndexedTree tree, String key) {
+    if (!_fetching.add(key)) return;
+    tree.at(key).then((_) {
+      _fetching.remove(key);
+      if (mounted) setState(() {});
+    }, onError: (Object e, StackTrace st) {
+      _fetching.remove(key);
+      final n = (_retries[key] ?? 0) + 1;
+      _retries[key] = n;
+      if (n > 4) {
+        friendlyError(e, st);
+        return;
+      }
+      Future<void>.delayed(Duration(milliseconds: 300 * n), () {
+        if (mounted) setState(() {});
+      });
+    });
+  }
+
+  /// Já busca as posições depois dos lances mais jogados: o próximo toque é instantâneo.
+  void _prefetchChildren(IndexedTree tree, List<TreeMove> moves) {
+    for (final m in moves.take(4)) {
+      final mv = widget.position.parseSan(m.san);
+      if (mv == null) continue;
+      final key = OpeningTree.key(widget.position.play(mv));
+      if (tree.peek(key) == null && !_fetching.contains(key)) {
+        _fetching.add(key);
+        tree.at(key).whenComplete(() => _fetching.remove(key)).ignore();
+      }
+    }
   }
 
   void _play(String san) {
@@ -498,12 +536,14 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
           ]);
     final posKey = OpeningTree.key(widget.position);
     final hit = tree?.peek(posKey);
-    if (tree != null && hit == null) {
-      tree.at(posKey).then((_) {
-        if (mounted) setState(() {});
-      });
+    if (tree != null && hit == null) _fetch(tree, posKey);
+    if (hit != null) {
+      _lastHit = hit;
+      _prefetchChildren(tree!, hit.$1);
     }
-    if (hit != null) _lastHit = hit;
+    // enquanto a posição nova carrega, a lista anterior aparece apagada e sem toque
+    // (antes ela aparecia normal, como se fosse desta posição)
+    final stale = hit == null;
     final shown = tree == null ? null : hit ?? _lastHit;
     if (tree == null || shown == null) {
       return ListView(children: [
@@ -542,10 +582,17 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
                           '(ou passaram do lance 25, onde a árvore para).'), textAlign: TextAlign.center),
             )
           else ...[
+            if (stale) const LinearProgressIndicator(minHeight: 2),
             _mastersRow('Lance', 'Partidas', null, header: true),
             for (final m in moves)
-              _mastersRow(m.san, '${m.count}', (m.white, m.draws, m.black),
-                  share: m.count / total, onTap: () => _play(m.san)),
+              Opacity(
+                opacity: stale ? 0.35 : 1,
+                child: IgnorePointer(
+                  ignoring: stale,
+                  child: _mastersRow(m.san, '${m.count}', (m.white, m.draws, m.black),
+                      share: m.count / total, onTap: () => _play(m.san)),
+                ),
+              ),
           ],
           if (gameIds.isNotEmpty)
             Padding(

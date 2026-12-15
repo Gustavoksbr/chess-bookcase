@@ -708,4 +708,6 @@ const kEn = <String, String>{
   'Código-fonte (GitHub)': 'Source code (GitHub)',
   'Software livre: veja, sugira ou contribua': 'Free software: browse, suggest or contribute',
   'problema': 'problem',
+  'Uma ou várias partidas copiadas de um site ou mensagem': 'One or more games copied from a site or message',
+  'Partida, estudo, coleção ou últimas partidas de um usuário': 'A game, study, collection or a user\'s latest games',
 };

@@ -126,7 +126,10 @@ class LibraryScreenState extends State<LibraryScreen> {
         titleSpacing: 16,
         title: Row(
           children: [
-            Icon(Icons.collections_bookmark_outlined, color: AppColors.accent),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset('assets/icon/logo-512.png', width: 30, height: 30),
+            ),
             SizedBox(width: 10),
             Text(tr('Rookcase')),
           ],
