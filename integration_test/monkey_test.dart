@@ -191,9 +191,10 @@ void main() {
       await tap(find.text('e4'), 'lance e4 na árvore', wait: 0.2);
       await waitFor('e5', 'depois de 1.e4 a árvore não mostrou a resposta das pretas', seconds: 4);
     }
-    // trocar para pretas: a árvore troca sozinha
+    // volta ao início e troca para pretas: a árvore troca sozinha (brancas dele jogam 1.d4)
+    await tap(find.byTooltip('Início'), 'ir para o início', wait: 0.3);
     await tap(find.text('Pr'), 'filtro Pretas da árvore', wait: 0.3);
-    await waitFor('Nf6', 'trocar para pretas não atualizou a árvore', seconds: 6);
+    await waitFor('d4', 'trocar para pretas não atualizou a árvore', seconds: 6);
     await binding.takeScreenshot('arvore_01_pretas');
 
     // "fechar e abrir o app": esquece o que estava na memória e monta o app de novo
@@ -203,9 +204,9 @@ void main() {
     await tester.pumpWidget(const ChessBookcaseApp());
     await settle(tester, 2);
     await tap(find.text('Tabuleiro'), 'aba Tabuleiro', wait: 0.3);
-    await waitFor('Nf6', 'depois de reabrir, a árvore ficou carregando', seconds: 10);
+    await waitFor('d4', 'depois de reabrir, a árvore ficou carregando', seconds: 10);
     await tap(find.text('Br'), 'filtro Brancas da árvore', wait: 0.3);
-    await waitFor('e5', 'depois de reabrir, trocar de cor não atualizou', seconds: 8);
+    await waitFor('e4', 'depois de reabrir, trocar de cor não atualizou', seconds: 8);
     await binding.takeScreenshot('arvore_02_reaberta');
 
     expect(errors, isEmpty, reason: errors.join('\n'));
