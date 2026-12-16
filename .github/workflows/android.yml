@@ -170,7 +170,13 @@ jobs:
 
       - name: Compilar o app de teste (antes de ligar o emulador, para poupar memória)
         run: |
-          flutter build apk --debug --target-platform android-x64 -t integration_test/app_test.dart
+          # o NDK é baixado na hora; se o download vier corrompido, apaga e tenta mais uma vez
+          flutter build apk --debug --target-platform android-x64 -t integration_test/app_test.dart || {
+            echo "falhou; tentando de novo sem o NDK baixado pela metade"
+            rm -rf "$ANDROID_HOME/ndk" "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
+            sleep 20
+            flutter build apk --debug --target-platform android-x64 -t integration_test/app_test.dart
+          }
           (cd android && ./gradlew --stop) || true
           ls -la build/app/outputs/flutter-apk/
 
@@ -213,6 +219,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # se o emulador nem chegou a rodar, não há prints: não é outro erro
+          [ -d screenshots ] || { echo "sem prints para publicar"; exit 0; }
           cd screenshots
           git init -q
           git checkout -q -b telas
