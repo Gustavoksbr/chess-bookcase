@@ -111,6 +111,7 @@ class _GameScreenState extends State<GameScreen> {
   /// Partida baixada do Chess.com/Lichess: guarda o jogo real, não se edita.
   bool _readOnly = false;
   String _folderLabel = '';
+  String _treeName = ''; // nome da pasta da árvore (tabuleiro de preparação)
 
   bool get _isDraftBoard => _ob.isDraft;
   bool get _analysis => _mode == GameMode.analysis;
@@ -205,6 +206,9 @@ class _GameScreenState extends State<GameScreen> {
     _autoOpening = Openings.instance.lookup(tree.mainline)?.name;
     _siblings = siblings;
     _folderLabel = folderLabel;
+    final tf = _treeFolderId;
+    if (tf != null) _treeName = (await LibraryDb.instance.folder(tf))?.name ?? '';
+    if (!mounted) return;
     _board = ChessboardController(game: _gameData());
     _engineOn = _settings.engineEnabled && (GameScreen.engineOnSession ?? _settings.engineOnOpen);
     setState(() => _loading = false);
@@ -1096,6 +1100,8 @@ class _GameScreenState extends State<GameScreen> {
         displayResult(rec.result),
       ];
       subtitle = parts.join(' · ');
+    } else if (_treeFolderId != null) {
+      subtitle = 'Árvore de preparação · a linha só é salva se você pedir';
     } else {
       subtitle = 'Rascunho · não está na biblioteca';
     }
@@ -1117,7 +1123,8 @@ class _GameScreenState extends State<GameScreen> {
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr(rec?.title ?? 'Rascunho'), maxLines: 1, overflow: TextOverflow.ellipsis,
+          Text(rec?.title ?? (_treeFolderId != null && _treeName.isNotEmpty ? tr('Árvore · $_treeName') : tr('Rascunho')),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16)),
           Text(tr(subtitle),
               maxLines: 1,

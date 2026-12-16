@@ -710,4 +710,11 @@ const kEn = <String, String>{
   'problema': 'problem',
   'Uma ou várias partidas copiadas de um site ou mensagem': 'One or more games copied from a site or message',
   'Partida, estudo, coleção ou últimas partidas de um usuário': 'A game, study, collection or a user\'s latest games',
+  'Árvores': 'Trees',
+  'Partidas e rascunhos': 'Games and drafts',
+  'Árvore · {}': 'Tree · {}',
+  'brancas': 'white',
+  'pretas': 'black',
+  'as duas cores': 'both colors',
+  'Árvore de preparação · a linha só é salva se você pedir': 'Prep tree · your line is only saved if you ask',
 };

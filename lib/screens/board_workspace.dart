@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'game_screen.dart';
 import '../i18n.dart';
+import '../prep/prep_filter.dart' show folderFilter;
 
 /// Aba "Tabuleiro": todos os tabuleiros abertos (partidas e rascunhos),
 /// com um menu lateral para trocar entre eles.
@@ -22,11 +23,15 @@ class BoardWorkspace extends StatefulWidget {
 }
 
 class _BoardInfo {
-  _BoardInfo(this.title, this.subtitle, this.color);
+  _BoardInfo(this.title, this.subtitle, this.color, {this.isTree = false});
   final String title;
   final String subtitle;
   final Color color;
+  final bool isTree;
 }
+
+/// Pasta da árvore de um tabuleiro aberto ('tree:ID'), ou nulo.
+int? treeFolderOf(OpenBoard b) => b.mode.startsWith('tree:') ? int.tryParse(b.mode.substring(5)) : null;
 
 class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
   final _db = LibraryDb.instance;
@@ -58,10 +63,26 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
 
   Future<void> _refreshInfo() async {
     var draftNo = 0;
-    final drafts = _boards.where((b) => b.isDraft).toList()..sort((a, b) => a.id!.compareTo(b.id!));
+    final drafts = _boards.where((b) => b.isDraft && treeFolderOf(b) == null).toList()..sort((a, b) => a.id!.compareTo(b.id!));
     final draftIndex = {for (final d in drafts) d.id: ++draftNo};
     for (final b in _boards) {
-      if (b.isDraft) {
+      final treeId = treeFolderOf(b);
+      if (b.isDraft && treeId != null) {
+        // árvore de preparação: tem o nome da pasta (do oponente), não "Rascunho N"
+        final f = await _db.folder(treeId);
+        final side = f == null ? '' : folderFilter(f).color;
+        final sideLabel = switch (side) {
+          'white' => 'brancas',
+          'black' => 'pretas',
+          _ => 'as duas cores',
+        };
+        _info[b.id!] = _BoardInfo(
+          f?.name ?? tr('Árvore'),
+          tr('Árvore · $sideLabel'),
+          f == null ? AppColors.accent : AppColors.folderColors[f.color % AppColors.folderColors.length],
+          isTree: true,
+        );
+      } else if (b.isDraft) {
         final empty = b.movetext.trim().isEmpty || b.movetext.trim() == '*';
         _info[b.id!] = _BoardInfo(
           'Rascunho ${draftIndex[b.id]}',
@@ -237,6 +258,8 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
 
   Widget _drawer() {
     final sorted = [..._boards]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    final trees = sorted.where((b) => treeFolderOf(b) != null).toList();
+    final others = sorted.where((b) => treeFolderOf(b) == null).toList();
     return Drawer(
       backgroundColor: AppColors.surface,
       child: SafeArea(
@@ -264,7 +287,12 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  for (final b in sorted) _tile(b),
+                  if (trees.isNotEmpty) ...[
+                    _section('Árvores'),
+                    for (final b in trees) _tile(b),
+                    if (others.isNotEmpty) _section('Partidas e rascunhos'),
+                  ],
+                  for (final b in others) _tile(b),
                 ],
               ),
             ),
@@ -284,17 +312,31 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
   Widget _tile(OpenBoard b) {
     final info = _info[b.id];
     final active = identical(b, _active);
+    final isTree = info?.isTree ?? treeFolderOf(b) != null;
+    final color = info?.color ?? AppColors.textMuted;
     return Material(
       color: active ? AppColors.accent.withValues(alpha: 0.15) : Colors.transparent,
       child: ListTile(
-        leading: Icon(b.isDraft ? Icons.edit_note : Icons.grid_on, color: info?.color ?? AppColors.textMuted),
-        title: Text(tr(info?.title ?? '…'),
+        leading: isTree
+            // árvore: ícone próprio num círculo com a cor da pasta, para não parecer um rascunho
+            ? CircleAvatar(
+                radius: 18,
+                backgroundColor: color.withValues(alpha: 0.22),
+                child: Icon(Icons.account_tree, size: 20, color: color),
+              )
+            : SizedBox(
+                width: 36,
+                child: Icon(b.isDraft ? Icons.edit_note : Icons.grid_on, color: color),
+              ),
+        title: Text(isTree ? (info?.title ?? '…') : tr(info?.title ?? '…'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 color: AppColors.textStrong, fontWeight: active ? FontWeight.w700 : FontWeight.w500, fontSize: 14.5)),
-        subtitle: Text(tr(info?.subtitle ?? ''),
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+        subtitle: Text(isTree ? (info?.subtitle ?? '') : tr(info?.subtitle ?? ''),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: isTree ? color : null)),
         trailing: IconButton(
           tooltip: tr('Fechar'),
           icon: const Icon(Icons.close, size: 20),
@@ -307,4 +349,12 @@ class BoardWorkspaceState extends State<BoardWorkspace> implements BoardHost {
       ),
     );
   }
+
+  /// Título de uma seção do menu ("Árvores", "Partidas e rascunhos").
+  Widget _section(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        child: Text(tr(text).toUpperCase(),
+            style: const TextStyle(
+                fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+      );
 }
