@@ -121,7 +121,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   for (final s in widget.sites)
                     FilterChip(
                       avatar: SiteIcon(s, size: 18),
-                      label: Text(tr(siteLabel(s))),
+                      label: Text(tr(sourceName(s))),
                       selected: f.sites.contains(s),
                       onSelected: (v) => setState(() {
                         v ? f.sites.add(s) : f.sites.remove(s);

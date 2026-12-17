@@ -85,7 +85,7 @@ class PrepFilter {
     final parts = <String>[
       if (withColor && color == 'white') 'só de brancas',
       if (withColor && color == 'black') 'só de pretas',
-      if (sites.isNotEmpty) ([for (final x in sites) siteLabel(x)]..sort()).join(' + '),
+      if (sites.isNotEmpty) ([for (final x in sites) sourceName(x)]..sort()).join(' + '),
       if (events.length == 1) events.first,
       if (events.length > 1) '${events.length} torneios',
       if (speeds.isNotEmpty) [for (final x in speeds) x == unknownSpeed ? 'ritmo desconhecido' : x].join(', '),
@@ -137,7 +137,7 @@ class PrepFilter {
 /// Ritmo das partidas que não dizem o ritmo (no filtro: "Ritmo desconhecido").
 const unknownSpeed = '?';
 
-String siteLabel(String site) => switch (site) {
+String sourceName(String site) => switch (site) {
       'lichess' => 'Lichess',
       'chesscom' => 'Chess.com',
       'otb' => 'FIDE',
