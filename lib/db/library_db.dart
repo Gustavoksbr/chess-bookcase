@@ -24,7 +24,7 @@ class LibraryDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'chess_bookcase.db'),
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
         // o app e o serviço de download podem usar o banco ao mesmo tempo: espera em vez de falhar
@@ -42,6 +42,11 @@ class LibraryDb {
           await db.execute('CREATE INDEX IF NOT EXISTS games_source ON games(source_id)');
         }
         if (from < 5) await _createPositions(db, alterGames: true);
+        if (from < 6) {
+          // a fonte "Presencial (FIDE 123)" passou a se chamar "FIDE (123)"
+          await db.execute("UPDATE folders SET name = 'FIDE (' || substr(name, 18) "
+              "WHERE kind = 'source' AND name LIKE 'Presencial (FIDE %'");
+        }
       },
       onCreate: (db, version) async {
         await _createBoards(db);

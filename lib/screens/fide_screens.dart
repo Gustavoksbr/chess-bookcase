@@ -245,7 +245,7 @@ class _FideCardState extends State<FideCard> {
         if (p == null)
           Row(children: [
             Expanded(
-              child: Text(tr('Sem ficha FIDE. Vincule para ver o rating e buscar partidas presenciais.'),
+              child: Text(tr('Sem ficha FIDE. Vincule para ver o rating e buscar as partidas de torneio dele.'),
                   style: TextStyle(fontSize: 12.5)),
             ),
             TextButton.icon(onPressed: _link, icon: const Icon(Icons.badge_outlined, size: 18), label: Text(tr('Vincular'))),
@@ -534,7 +534,7 @@ Future<bool> importOtbFlow(BuildContext context, Folder source) async {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(tr('Importar partidas presenciais'), style: TextStyle(fontSize: 16)),
+          child: Text(tr('Importar partidas de torneio'), style: TextStyle(fontSize: 16)),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 8),

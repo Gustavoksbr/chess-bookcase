@@ -34,7 +34,7 @@ const _ua = 'Rookcase (Android app; github.com/Gustavoksbr/rookcase)';
 
 String siteLabel(String site) => switch (site) {
       'chesscom' => 'Chess.com',
-      'otb' => 'Presencial',
+      'otb' => 'FIDE',
       _ => 'Lichess',
     };
 
@@ -52,7 +52,7 @@ class SourceInfo {
   }
 
   String get label => siteLabel(site);
-  String get folderName => site == 'otb' ? 'Presencial (FIDE $user)' : '$label ($user)';
+  String get folderName => site == 'otb' ? 'FIDE ($user)' : '$label ($user)';
   bool get isOtb => site == 'otb';
 }
 
@@ -769,7 +769,7 @@ class PrepDownloads extends ChangeNotifier {
     // 1) Lichess: transmissões em que ele jogou (PGN com relógio e ID FIDE)
     if (id > 0) {
       try {
-        tick(tr('Presencial: procurando transmissões no Lichess…'));
+        tick(tr('FIDE: procurando transmissões no Lichess…'));
         final li = Lichess(c);
         final slug = name.replaceAll(',', ' ').trim().replaceAll(RegExp(r'\s+'), '_');
         final queries = [last, if (first.isNotEmpty && last.isNotEmpty) '$first $last'].where((q) => q.length >= 3).toList();
@@ -787,7 +787,7 @@ class PrepDownloads extends ChangeNotifier {
             seen[key] = now;
             continue;
           }
-          tick(tr('Presencial · Lichess: ${t.name} ($i de ${tours.length})…'));
+          tick(tr('FIDE · Lichess: ${t.name} ($i de ${tours.length})…'));
           final pgns = await li.tourGames(t, id);
           seen.putIfAbsent(key, () => now);
           if (pgns == null) {
@@ -823,7 +823,7 @@ class PrepDownloads extends ChangeNotifier {
     if (id > 0) {
       final cr = ChessResults(c);
       try {
-        tick(tr('Presencial: procurando torneios no chess-results…'));
+        tick(tr('FIDE: procurando torneios no chess-results…'));
         void addTour(CrPlayerRow r, String via) {
           final key = 'cr:${r.tnr}';
           final old = found[key];
@@ -849,7 +849,7 @@ class PrepDownloads extends ChangeNotifier {
         // muitos organizadores cadastram o jogador sem ID FIDE: procura também pelo nome
         if (last.isNotEmpty) {
           checkPause();
-          tick(tr('Presencial: procurando "$name" no chess-results (torneios sem ID FIDE)…'));
+          tick(tr('FIDE: procurando "$name" no chess-results (torneios sem ID FIDE)…'));
           try {
             for (final r in await cr.playerSearch(last: last, first: first)) {
               if (found.containsKey('cr:${r.tnr}')) continue;
@@ -865,7 +865,7 @@ class PrepDownloads extends ChangeNotifier {
         checkPause();
 
         // banco de partidas: tudo que estiver ligado ao ID FIDE, de uma vez
-        tick(tr('Presencial: baixando do chess-results as partidas ligadas ao ID FIDE…'));
+        tick(tr('FIDE: baixando do chess-results as partidas ligadas ao ID FIDE…'));
         final bulk = await cr.searchGames(fideId: id);
         if (bulk.isNotEmpty) {
           final byTour = <String, List<String>>{};
@@ -893,7 +893,7 @@ class PrepDownloads extends ChangeNotifier {
           checkPause();
           i++;
           final tnr = t.key.substring(3);
-          tick(tr('Presencial · chess-results: ${t.name} ($i de ${list.length})…'));
+          tick(tr('FIDE · chess-results: ${t.name} ($i de ${list.length})…'));
           try {
             final card = await cr.playerCard(tnr, snr: t.snr, name: aliases.isEmpty ? '' : nameParts(aliases.first).$3);
             t.snr ??= card.snr;
@@ -937,7 +937,7 @@ class PrepDownloads extends ChangeNotifier {
     for (final t in manual) {
       checkPause();
       i++;
-      tick(tr('Presencial: ${t.name} ($i de ${manual.length})…'));
+      tick(tr('FIDE: ${t.name} ($i de ${manual.length})…'));
       await take(await broadcastPgn(t.id, c));
     }
     await persist();

@@ -116,7 +116,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
       if (cc.isNotEmpty || li.isNotEmpty) PrepDownloads.instance.start(f);
       // presencial: as transmissões e os PGNs ficam para depois, no cartão da fonte
       if (otb != null && mounted) {
-        toast(context, tr('Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.'), important: true);
+        toast(context, tr('Fonte FIDE criada: o app procura os torneios dele sozinho; dá para acrescentar transmissões ou um PGN na fonte.'), important: true);
       }
       if (mounted) Navigator.of(context).pop<Object>(f.id);
     } finally {
@@ -240,7 +240,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
     return Panel(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _cardHeader('otb', 'Presencial (FIDE)'),
+        _cardHeader('otb', 'Jogador FIDE'),
         if (p != null)
           Material(
             color: AppColors.accent.withValues(alpha: 0.14),
@@ -252,10 +252,10 @@ class _OpponentScreenState extends State<OpponentScreen> {
             ),
           ),
         const SizedBox(height: 6),
-        Text(tr('Cria a fonte Presencial: transmissões do Lichess e PGNs de torneios.'),
+        Text(tr('O app procura os torneios dele pelo ID FIDE no chess-results e nas transmissões do Lichess. No chess-results também entram torneios em que ele aparece só pelo nome (sem ID), desde que o nome bata e não haja outro ID. Nem todo torneio vale rating FIDE.'),
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         const SizedBox(height: 14),
-        Text(tr('O que baixar das partidas presenciais'),
+        Text(tr('O que baixar dos torneios'),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
         const SizedBox(height: 8),
         PrepFilterFields(filter: _fo, showColor: true, otb: true, collapsible: true, onChanged: (_) => setState(() {})),
@@ -291,7 +291,7 @@ class _OpponentScreenState extends State<OpponentScreen> {
                   const SizedBox(width: 10),
                   _siteButton('chesscom', 'Chess.com'),
                   const SizedBox(width: 10),
-                  _siteButton('otb', 'Presencial'),
+                  _siteButton('otb', 'FIDE'),
                 ]),
                 if (_sites.isEmpty) ...[
                   const SizedBox(height: 16),
@@ -381,7 +381,7 @@ Future<bool> addSourceFlow(BuildContext context, Folder opponent) async {
         ListTile(leading: const SiteIcon('chesscom'), title: Text(tr('Chess.com')), onTap: () => Navigator.pop(ctx, 'chesscom')),
         ListTile(
           leading: const SiteIcon('otb'),
-          title: Text(tr('Presencial (FIDE)')),
+          title: Text(tr('FIDE')),
           subtitle: Text(tr('Transmissões do Lichess e PGNs de torneios')),
           onTap: () => Navigator.pop(ctx, 'otb'),
         ),
@@ -420,12 +420,12 @@ Future<bool> _addOtb(BuildContext context, Folder opponent) async {
   }
   final existing = await sourcesOf(opponent);
   if (existing.any((s) => SourceInfo.of(s)!.isOtb && SourceInfo.of(s)!.user == '${p!.id}')) {
-    if (context.mounted) toast(context, tr('Este oponente já tem a fonte presencial.'), important: true);
+    if (context.mounted) toast(context, tr('Este oponente já tem a fonte FIDE.'), important: true);
     return false;
   }
   await addOtbSource(opponent, p!, PrepFilter());
   if (context.mounted) {
-    toast(context, tr('Presencial criado: escolha transmissões ou importe um PGN na fonte Presencial.'), important: true);
+    toast(context, tr('Fonte FIDE criada: o app procura os torneios dele sozinho; dá para acrescentar transmissões ou um PGN na fonte.'), important: true);
   }
   return true;
 }

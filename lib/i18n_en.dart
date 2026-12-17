@@ -737,4 +737,13 @@ const kEn = <String, String>{
   'Menos filtros': 'Fewer filters',
   'Mais filtros (datas, rating)': 'More filters (dates, rating)',
   'Antes de criar, o app confere se cada conta existe e mostra o perfil para você confirmar. Cada conta vira uma pasta especial (só leitura) com o próprio filtro e as vistas Brancas e Pretas. O download é em segundo plano e sem limite. Depois dá para adicionar mais contas, trocar um usuário digitado errado ou remover uma conta.': 'Before creating, the app checks that each account exists and shows the profile for you to confirm. Each account becomes a special (read-only) folder with its own filter and White and Black views. The download runs in the background with no limit. Later you can add more accounts, fix a mistyped username or remove an account.',
+  'O que baixar dos torneios': 'What to download from tournaments',
+  'Este oponente já tem a fonte FIDE.': 'This opponent already has the FIDE source.',
+  'Fonte FIDE criada: o app procura os torneios dele sozinho; dá para acrescentar transmissões ou um PGN na fonte.': 'FIDE source created: the app finds their tournaments by itself; you can add broadcasts or a PGN in the source.',
+  'O app procura os torneios dele pelo ID FIDE no chess-results e nas transmissões do Lichess. No chess-results também entram torneios em que ele aparece só pelo nome (sem ID), desde que o nome bata e não haja outro ID. Nem todo torneio vale rating FIDE.': 'The app finds their tournaments by FIDE ID on chess-results and in Lichess broadcasts. On chess-results it also includes tournaments where they appear only by name (no ID), as long as the name matches and there is no other ID. Not every tournament is FIDE-rated.',
+  'Sem ficha FIDE. Vincule para ver o rating e buscar as partidas de torneio dele.': 'No FIDE profile. Link one to see the rating and find their tournament games.',
+  'Importar partidas de torneio': 'Import tournament games',
+  'FIDE: procurando transmissões no Lichess…': 'FIDE: searching Lichess broadcasts…',
+  'FIDE: procurando torneios no chess-results…': 'FIDE: searching tournaments on chess-results…',
+  'FIDE: baixando do chess-results as partidas ligadas ao ID FIDE…': 'FIDE: downloading games linked to the FIDE ID from chess-results…',
 };
