@@ -1,0 +1,23 @@
+Rookcase é a sua estante de xadrez: guarde suas partidas em pastas, estude as aberturas numa árvore e prepare-se contra o próximo adversário com as partidas que ele já jogou.
+
+PREPARAÇÃO CONTRA OPONENTES
+• Escolha onde o adversário joga: Lichess, Chess.com e/ou FIDE (torneios presenciais encontrados pelo ID FIDE no chess-results e nas transmissões do Lichess).
+• O app baixa as partidas dele em segundo plano, sem limite, e monta a árvore do que ele joga de brancas e de pretas.
+• Filtre por ritmo, período, rating do adversário, fonte e até por torneio.
+
+ÁRVORE DE ABERTURAS
+• Veja os lances mais jogados em cada posição, com o percentual de vitórias, empates e derrotas.
+• Explore também as partidas de mestres e a tablebase do Lichess (finais com até 7 peças).
+• Salve as linhas que quiser estudar como partidas na sua biblioteca.
+
+BIBLIOTECA DE PARTIDAS
+• Organize partidas em pastas e subpastas (torneios, aberturas, alunos…).
+• Importe PGN (arquivo ou colado), partidas e estudos do Lichess, coleções do Chess.com ou monte uma posição pelo FEN.
+• Anote lances com comentários e variantes.
+• Exporte e compartilhe em PGN, ou envie para um estudo do Lichess.
+
+PRIVADO E SEM ANÚNCIOS
+• Tudo fica no seu celular. O app não coleta dados, não tem anúncios nem rastreamento.
+• Código aberto: github.com/Gustavoksbr/rookcase
+
+Disponível em português e inglês.
