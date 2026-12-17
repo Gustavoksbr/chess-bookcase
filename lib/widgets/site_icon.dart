@@ -9,7 +9,7 @@ const chesscomGreen = Color(0xFF81B64C);
 class SiteIcon extends StatelessWidget {
   const SiteIcon(this.site, {super.key, this.size = 24, this.color});
 
-  /// 'lichess', 'chesscom' ou 'otb'/'fide'.
+  /// 'lichess', 'chesscom', 'otb'/'fide' ou 'chessresults'.
   final String site;
   final double size;
 
@@ -25,6 +25,11 @@ class SiteIcon extends StatelessWidget {
       case 'chesscom':
         return Image.asset('assets/icon/sites/chesscom.png',
             width: size, height: size, color: color ?? chesscomGreen, semanticLabel: 'Chess.com');
+      case 'chessresults':
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.16),
+          child: Image.asset('assets/icon/sites/chessresults.png', width: size, height: size, semanticLabel: 'chess-results'),
+        );
       case 'otb':
       case 'fide':
         return SizedBox(

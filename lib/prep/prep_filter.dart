@@ -13,7 +13,17 @@ class PrepFilter {
     this.minOppElo,
     this.maxOppElo,
     this.color = '',
-  }) : speeds = speeds ?? {};
+    Set<String>? sites,
+    Set<String>? events,
+  })  : speeds = speeds ?? {},
+        sites = sites ?? {},
+        events = events ?? {};
+
+  /// De onde vieram as partidas: 'lichess', 'chesscom', 'otb' (vazio = todas).
+  Set<String> sites;
+
+  /// Torneios (o Event das partidas FIDE) aceitos; vazio = todos. Só vale para as FIDE.
+  Set<String> events;
 
   /// Ritmos aceitos (vazio = todos). Valores de [speedOptions].
   Set<String> speeds;
@@ -33,7 +43,10 @@ class PrepFilter {
   String color;
 
   bool get isEmpty =>
-      speeds.isEmpty && from.isEmpty && to.isEmpty && rated.isEmpty && minOppElo == null && maxOppElo == null;
+      sites.isEmpty &&
+      events.isEmpty &&
+      speeds.isEmpty &&
+      from.isEmpty && to.isEmpty && rated.isEmpty && minOppElo == null && maxOppElo == null;
 
   /// Filtro sem a cor (a cor não muda o que é baixado).
   String get downloadSignature => jsonEncode((toJson()..remove('color')));
@@ -46,6 +59,8 @@ class PrepFilter {
         'minOppElo': minOppElo,
         'maxOppElo': maxOppElo,
         'color': color,
+        if (sites.isNotEmpty) 'sites': sites.toList()..sort(),
+        if (events.isNotEmpty) 'events': events.toList()..sort(),
       };
 
   factory PrepFilter.fromJson(Object? j) {
@@ -58,6 +73,8 @@ class PrepFilter {
       minOppElo: j['minOppElo'] as int?,
       maxOppElo: j['maxOppElo'] as int?,
       color: '${j['color'] ?? ''}',
+      sites: ((j['sites'] as List?) ?? const []).map((e) => '$e').toSet(),
+      events: ((j['events'] as List?) ?? const []).map((e) => '$e').toSet(),
     );
   }
 
@@ -68,7 +85,10 @@ class PrepFilter {
     final parts = <String>[
       if (withColor && color == 'white') 'só de brancas',
       if (withColor && color == 'black') 'só de pretas',
-      if (speeds.isNotEmpty) speeds.join(', '),
+      if (sites.isNotEmpty) ([for (final x in sites) siteLabel(x)]..sort()).join(' + '),
+      if (events.length == 1) events.first,
+      if (events.length > 1) '${events.length} torneios',
+      if (speeds.isNotEmpty) [for (final x in speeds) x == unknownSpeed ? 'ritmo desconhecido' : x].join(', '),
       if (from.isNotEmpty && to.isNotEmpty)
         '${displayDate(from)} a ${displayDate(to)}'
       else if (from.isNotEmpty)
@@ -83,9 +103,17 @@ class PrepFilter {
   }
 
   /// A partida passa no filtro? [color] é a cor do dono das partidas nela.
-  bool matches(GameRecord g, String gameColor) {
+  ///
+  /// [site]: de onde veio a partida ('lichess', 'chesscom', 'otb'; null = não se sabe).
+  /// [lenientSpeed]: partida sem ritmo passa no filtro de ritmo (no download: não dá
+  /// para saber, melhor guardar; depois o filtro da árvore escolhe).
+  bool matches(GameRecord g, String gameColor, {String? site, bool lenientSpeed = false}) {
     if (color.isNotEmpty && gameColor != color) return false;
-    if (speeds.isNotEmpty && !speeds.contains(g.speed)) return false;
+    if (sites.isNotEmpty && site != null && !sites.contains(site)) return false;
+    if (events.isNotEmpty && site == 'otb' && !events.contains(g.event.trim())) return false;
+    if (speeds.isNotEmpty && !speeds.contains(g.speed.isEmpty ? unknownSpeed : g.speed)) {
+      if (!(lenientSpeed && g.speed.isEmpty)) return false;
+    }
     if (from.isNotEmpty && (g.date.isEmpty || g.date.compareTo(from) < 0)) return false;
     if (to.isNotEmpty && (g.date.isEmpty || g.date.compareTo(to) > 0)) return false;
     if (rated.isNotEmpty) {
@@ -105,6 +133,16 @@ class PrepFilter {
     return true;
   }
 }
+
+/// Ritmo das partidas que não dizem o ritmo (no filtro: "Ritmo desconhecido").
+const unknownSpeed = '?';
+
+String siteLabel(String site) => switch (site) {
+      'lichess' => 'Lichess',
+      'chesscom' => 'Chess.com',
+      'otb' => 'FIDE',
+      _ => site,
+    };
 
 /// Partida valendo rating? null = desconhecido.
 bool? isRated(GameRecord g) {

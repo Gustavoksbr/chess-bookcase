@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../prep/filter_sheet.dart';
-import '../prep/opponents.dart' show colorOfGame;
+import '../prep/opponents.dart' show colorOfGame, siteOfGame;
 import '../prep/position_index.dart' show PositionIndexer;
 import '../prep/prep_filter.dart';
 import '../prep/views.dart';
@@ -22,8 +22,39 @@ class ViewChips extends StatelessWidget {
   final Folder from;
   final VoidCallback onChanged;
 
+  /// O que há nas partidas para filtrar: as fontes, os torneios FIDE e se há partidas sem ritmo.
+  Future<(List<String>, List<TourOption>, bool)> _options() async {
+    final folders = {for (final x in await LibraryDb.instance.allFolders()) x.id!: x};
+    final games = await treeGames(from, folders, light: true);
+    final sites = <String>{};
+    final tours = <String, (String, int, Map<String, int>)>{}; // event → (data mais recente, partidas, origens)
+    var unknown = false;
+    for (final g in games) {
+      final site = siteOfGame(g, folders);
+      if (site != null) sites.add(site);
+      if (g.speed.isEmpty) unknown = true;
+      if (site != 'otb') continue;
+      final ev = g.event.trim();
+      final o = g.site.contains('lichess') ? 'lichess' : 'chessresults';
+      final old = tours[ev];
+      final orig = old?.$3 ?? {};
+      orig[o] = (orig[o] ?? 0) + 1;
+      tours[ev] = (old == null || g.date.compareTo(old.$1) > 0 ? g.date : old.$1, (old?.$2 ?? 0) + 1, orig);
+    }
+    final order = ['lichess', 'chesscom', 'otb'];
+    final list = [
+      for (final e in tours.entries)
+        TourOption(e.key, e.value.$1, e.value.$2,
+            (e.value.$3.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key)
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    return ([for (final s in order) if (sites.contains(s)) s], list, unknown);
+  }
+
   Future<void> _edit(BuildContext context) async {
-    final r = await editViewFilter(context, activeFilter(scope));
+    final (sites, tours, unknown) = await _options();
+    if (!context.mounted) return;
+    final r = await editViewFilter(context, activeFilter(scope),
+        sites: sites, tournaments: tours, unknownSpeed: unknown);
     if (r == null || !context.mounted) return;
     final (f, action) = r;
     switch (action) {
@@ -44,7 +75,7 @@ class ViewChips extends StatelessWidget {
   Future<void> _copy(BuildContext context, PrepFilter f) async {
     final db = LibraryDb.instance;
     final folders = {for (final x in await db.allFolders()) x.id!: x};
-    final games = (await treeGames(from, folders, light: true)).where((g) => f.matches(g, colorOfGame(g, folders))).toList();
+    final games = (await treeGames(from, folders, light: true)).where((g) => f.matches(g, colorOfGame(g, folders), site: siteOfGame(g, folders))).toList();
     if (!context.mounted) return;
     if (games.isEmpty) {
       toast(context, tr('Nenhuma partida passa nesse filtro.'), important: true);

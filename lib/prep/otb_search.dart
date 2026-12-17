@@ -31,7 +31,12 @@ class FoundTour {
     this.via = '',
     this.status = '',
     this.snr,
+    this.speed = '',
   });
+
+  /// Ritmo do torneio (da página do chess-results): 'Clássico', 'Rápido', 'Blitz';
+  /// '-' = já conferido e a página não diz; '' = ainda não conferido.
+  String speed;
 
   /// 'li:<slug do torneio>' ou 'cr:<tnr>'
   final String key;
@@ -59,6 +64,7 @@ class FoundTour {
         'date': date,
         'via': via,
         'status': status,
+        'speed': speed,
         if (snr != null) 'snr': snr,
       };
 
@@ -72,6 +78,7 @@ class FoundTour {
         date: '${j['date'] ?? ''}',
         via: '${j['via'] ?? ''}',
         status: '${j['status'] ?? ''}',
+        speed: '${j['speed'] ?? ''}',
         snr: j['snr'] as String?,
       );
 }

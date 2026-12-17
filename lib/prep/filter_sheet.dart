@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../chess/pgn_io.dart';
 import '../theme.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/site_icon.dart';
 import 'prep_filter.dart';
 import '../i18n.dart';
 
@@ -26,12 +27,24 @@ Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial,
 
 /// Filtro de ver (sobre as partidas que já estão no celular), com três saídas:
 /// 'apply' (só agora), 'save' (vira filtro salvo) e 'copy' (copia para uma subpasta).
-Future<(PrepFilter, String)?> editViewFilter(BuildContext context, PrepFilter initial) async {
+///
+/// [sites]: as fontes de onde vêm as partidas (mostra a escolha de fonte se houver
+/// mais de uma); [tournaments]: os torneios das partidas FIDE, um cartão cada;
+/// [unknownSpeed]: há partidas sem ritmo (aparece "Ritmo desconhecido").
+Future<(PrepFilter, String)?> editViewFilter(BuildContext context, PrepFilter initial,
+    {List<String> sites = const [], List<TourOption> tournaments = const [], bool unknownSpeed = false}) async {
   final r = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _FilterSheet(initial: initial.copy(), title: tr('Filtrar partidas'), viewActions: true),
+    builder: (ctx) => _FilterSheet(
+      initial: initial.copy(),
+      title: tr('Filtrar partidas'),
+      viewActions: true,
+      sites: sites,
+      tournaments: tournaments,
+      unknownSpeed: unknownSpeed,
+    ),
   );
   return r is (PrepFilter, String) ? r : null;
 }
@@ -44,9 +57,15 @@ class _FilterSheet extends StatefulWidget {
       this.copyLabel,
       this.copyFrom,
       this.viewActions = false,
-      this.otb = false});
+      this.otb = false,
+      this.sites = const [],
+      this.tournaments = const [],
+      this.unknownSpeed = false});
   final bool viewActions;
   final bool otb;
+  final List<String> sites;
+  final List<TourOption> tournaments;
+  final bool unknownSpeed;
   final PrepFilter initial;
   final String title;
   final bool showColor;
@@ -62,6 +81,14 @@ class _FilterSheetState extends State<_FilterSheet> {
   int _gen = 0; // muda quando o filtro inteiro é trocado (copiar), para refazer os campos
 
   void _done(String action) => Navigator.pop(context, (f, action));
+
+  /// A FIDE entra nas partidas filtradas (para mostrar os torneios)?
+  bool get _otbShown => widget.sites.contains('otb') && (f.sites.isEmpty || f.sites.contains('otb'));
+
+  /// Só partidas FIDE: as opções ficam as do presencial (sem bullet nem "valendo rating").
+  bool get _onlyOtb =>
+      widget.sites.isNotEmpty &&
+      (f.sites.isEmpty ? widget.sites.every((s) => s == 'otb') : f.sites.every((s) => s == 'otb'));
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +114,35 @@ class _FilterSheetState extends State<_FilterSheet> {
                   ),
               ]),
               const SizedBox(height: 14),
-              PrepFilterFields(key: ValueKey(_gen), filter: f, showColor: widget.showColor, otb: widget.otb),
+              if (widget.sites.length > 1) ...[
+                Text(tr('Fonte (nenhuma marcada = todas)'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final s in widget.sites)
+                    FilterChip(
+                      avatar: SiteIcon(s, size: 18),
+                      label: Text(tr(siteLabel(s))),
+                      selected: f.sites.contains(s),
+                      onSelected: (v) => setState(() {
+                        v ? f.sites.add(s) : f.sites.remove(s);
+                        if (!_otbShown) f.events.clear(); // torneio só faz sentido com a FIDE
+                      }),
+                    ),
+                ]),
+                const SizedBox(height: 16),
+              ],
+              if (_otbShown && widget.tournaments.isNotEmpty) ...[
+                _TournamentPicker(
+                    tournaments: widget.tournaments, selected: f.events, onChanged: () => setState(() {})),
+                const SizedBox(height: 16),
+              ],
+              PrepFilterFields(
+                key: ValueKey(_gen),
+                filter: f,
+                showColor: widget.showColor,
+                otb: widget.otb || _onlyOtb,
+                showUnknownSpeed: widget.unknownSpeed,
+              ),
               const SizedBox(height: 20),
               if (widget.viewActions) ...[
                 FilledButton(
@@ -148,7 +203,9 @@ class PrepFilterFields extends StatefulWidget {
     this.showColor = false,
     this.otb = false,
     this.collapsible = false,
+    this.showUnknownSpeed = false,
   });
+  final bool showUnknownSpeed;
   final PrepFilter filter;
   final ValueChanged<PrepFilter>? onChanged;
   final bool showColor;
@@ -192,7 +249,7 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
   Widget build(BuildContext context) {
     const label = TextStyle(fontSize: 12, color: AppColors.textMuted);
     final all = !widget.collapsible || _more;
-    final speeds = widget.otb ? otbSpeedOptions : speedOptions;
+    final speeds = [...(widget.otb ? otbSpeedOptions : speedOptions), if (widget.showUnknownSpeed) unknownSpeed];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -219,7 +276,7 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final s in speeds)
             FilterChip(
-              label: Text(tr(s)),
+              label: Text(tr(s == unknownSpeed ? 'Ritmo desconhecido' : s)),
               selected: f.speeds.contains(s),
               onSelected: (v) => _set(() => v ? f.speeds.add(s) : f.speeds.remove(s)),
             ),
@@ -285,5 +342,110 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
           ),
       ],
     );
+  }
+}
+
+
+/// Um torneio das partidas FIDE, para o filtro.
+class TourOption {
+  TourOption(this.event, this.date, this.games, this.origin);
+  final String event; // o Event das partidas (é o que o filtro guarda)
+  final String date; // data PGN da partida mais recente
+  final int games;
+  final String origin; // 'chessresults' ou 'lichess'
+}
+
+/// Cartões dos torneios (marcados = só esses; nenhum = todos), com busca se forem muitos.
+class _TournamentPicker extends StatefulWidget {
+  const _TournamentPicker({required this.tournaments, required this.selected, required this.onChanged});
+  final List<TourOption> tournaments;
+  final Set<String> selected;
+  final VoidCallback onChanged;
+
+  @override
+  State<_TournamentPicker> createState() => _TournamentPickerState();
+}
+
+class _TournamentPickerState extends State<_TournamentPicker> {
+  String _q = '';
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final list = widget.tournaments.where((t) => q.isEmpty || t.event.toLowerCase().contains(q)).toList();
+    const max = 8;
+    final shown = _all || q.isNotEmpty ? list : list.take(max).toList();
+    final sel = widget.selected;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        const SiteIcon('otb', size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+              tr(sel.isEmpty ? 'Torneios (nenhum marcado = todos)' : 'Torneios: ${sel.length} marcado(s)'),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        ),
+        if (sel.isNotEmpty)
+          TextButton(
+            onPressed: () {
+              sel.clear();
+              widget.onChanged();
+            },
+            child: Text(tr('Limpar')),
+          ),
+      ]),
+      if (widget.tournaments.length > 6)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextField(
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('Procurar torneio'), isDense: true),
+            onChanged: (v) => setState(() => _q = v),
+          ),
+        ),
+      for (final t in shown)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Material(
+            color: sel.contains(t.event) ? AppColors.accent.withValues(alpha: 0.16) : AppColors.surface2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: sel.contains(t.event) ? AppColors.accent : AppColors.border),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                sel.contains(t.event) ? sel.remove(t.event) : sel.add(t.event);
+                widget.onChanged();
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Row(children: [
+                  SiteIcon(t.origin, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.event.isEmpty ? tr('(torneio sem nome)') : t.event,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14, color: AppColors.textStrong)),
+                      const SizedBox(height: 2),
+                      Text(tr('${displayDate(t.date)} · ${t.games} partida(s)'),
+                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                    ]),
+                  ),
+                  Icon(sel.contains(t.event) ? Icons.check_circle : Icons.circle_outlined,
+                      size: 20, color: sel.contains(t.event) ? AppColors.accent : AppColors.textFaint),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      if (!_all && q.isEmpty && list.length > max)
+        TextButton(
+          onPressed: () => setState(() => _all = true),
+          child: Text(tr('Ver todos os ${list.length} torneios')),
+        ),
+    ]);
   }
 }

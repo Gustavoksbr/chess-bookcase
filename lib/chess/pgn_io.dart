@@ -58,6 +58,16 @@ String displayResult(String r) => switch (r) {
     };
 
 /// Estima o ritmo como o Lichess: tempo base + 40 × incremento.
+/// Primeiro período de um controle como "40/5400+30:1800+30" ou "40/7200:3600":
+/// (segundos, incremento). "1/259200" (um lance a cada 3 dias) é correspondência: null.
+(int, int)? _periodTc(String tc) {
+  final m = RegExp(r'^(\d+)/(\d+)(?:\+(\d+))?$').firstMatch(tc.split(':').first.trim());
+  if (m == null) return null;
+  final secs = int.parse(m.group(2)!);
+  if (secs >= 86400) return null;
+  return (secs, int.tryParse(m.group(3) ?? '') ?? 0);
+}
+
 String speedFor(int baseSeconds, int incSeconds) {
   final est = baseSeconds + 40 * incSeconds;
   if (est < 180) return 'Bullet';
@@ -182,6 +192,11 @@ GameRecord recordFromPgn(PgnGame<PgnNodeData> game, {int? folderId, List<String>
     rec.timeInitial = (base ~/ 60).toString();
     rec.timeIncrement = '0';
     rec.speed = speedFor(base, 0);
+  } else if (_periodTc(tcRaw) case (final base, final inc)) {
+    // vários períodos ("40/5400+30:1800+30", clássico FIDE): vale o primeiro
+    rec.timeInitial = (base ~/ 60).toString();
+    rec.timeIncrement = inc.toString();
+    rec.speed = speedFor(base, inc);
   } else if (tcRaw == '-' || tcRaw.contains('/')) {
     rec.speed = 'Correspondência';
   }

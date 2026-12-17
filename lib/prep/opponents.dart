@@ -147,6 +147,17 @@ bool sourceFilterChanged(Folder source) {
 String gameKey(GameRecord g) => (g..ensureIds()).sourceId;
 
 /// Cor que o jogador estudado jogou na partida (nas suas pastas, a sua cor).
+/// De que site veio a partida: o da fonte em que ela está ('lichess', 'chesscom',
+/// 'otb'), ou null fora de uma fonte.
+String? siteOfGame(GameRecord g, Map<int, Folder> folders) {
+  var f = folders[g.folderId];
+  for (var i = 0; f != null && i < 8; i++) {
+    if (f.kind == 'source') return SourceInfo.of(f)?.site;
+    f = f.parentId == null ? null : folders[f.parentId!];
+  }
+  return null;
+}
+
 String colorOfGame(GameRecord g, Map<int, Folder> folders) {
   final s = g.header(kSubjectHeader);
   if (s == 'white' || s == 'black') return s!;
@@ -645,7 +656,7 @@ class PrepDownloads extends ChangeNotifier {
           up?.unidentified++;
           continue;
         }
-        if (!filter.matches(rec, side)) continue;
+        if (!filter.matches(rec, side, lenientSpeed: info.site == 'otb')) continue;
         final k = gameKey(rec);
         if (ignored.contains(k)) continue;
         final old = existing[k];
@@ -780,10 +791,12 @@ class PrepDownloads extends ChangeNotifier {
     }
 
     /// Salva as partidas dele que ainda não tem; devolve quantas eram dele (novas ou não).
-    Future<int> take(String text, {bool dropOnline = false}) async {
+    Future<int> take(String text, {bool dropOnline = false, String speed = ''}) async {
       final items = <(String, String)>[];
       var his = 0;
-      for (final g in splitPgnGames(text)) {
+      for (var g in splitPgnGames(text)) {
+        // o PGN do chess-results quase nunca diz o ritmo: vale o do torneio
+        if (speed.isNotEmpty && speed != '-' && !g.contains('[TimeControl ')) g = '[BookcaseSpeed "$speed"]\n$g';
         if (isOddVariant(g) || (dropOnline && isOnlineGame(g))) continue;
         final side = sideOf(g);
         if (side.isEmpty) continue;
@@ -796,6 +809,25 @@ class PrepDownloads extends ChangeNotifier {
 
     final (last, first, _) = nameParts(name);
     final manualDone = <String>{};
+
+    /// Ritmo de um torneio do chess-results (uma consulta por torneio, guardada).
+    Future<String> tourSpeed(ChessResults cr, FoundTour? t) async {
+      if (t == null || t.source != 'chess-results') return '';
+      if (t.speed.isNotEmpty) return t.speed;
+      try {
+        final (kind, _) = await cr.tournamentInfo(t.key.substring(3));
+        t.speed = switch (kind) {
+          'standard' => 'Clássico',
+          'rapid' => 'Rápido',
+          'blitz' => 'Blitz',
+          _ => '-',
+        };
+      } on Exception catch (e) {
+        if (e is _Paused) rethrow;
+        return ''; // tenta de novo na próxima atualização
+      }
+      return t.speed;
+    }
 
     Future<void> lichessPart() => _lichessLock.run(() async {
     // 1) Lichess: transmissões em que ele jogou (PGN com relógio e ID FIDE)
@@ -909,7 +941,8 @@ class PrepDownloads extends ChangeNotifier {
             (byTour[t?.key ?? ''] ??= []).add(g);
           }
           for (final e in byTour.entries) {
-            final n = await take(e.value.join('\n\n'));
+            checkPause();
+            final n = await take(e.value.join('\n\n'), speed: await tourSpeed(cr, found[e.key]));
             final t = found[e.key];
             if (t != null) {
               count(e.key, n);
@@ -931,6 +964,7 @@ class PrepDownloads extends ChangeNotifier {
           tick(tr('FIDE · chess-results: ${t.name} ($i de ${list.length})…'));
           try {
             final card = await cr.playerCard(tnr, snr: t.snr, name: aliases.isEmpty ? '' : nameParts(aliases.first).$3);
+            final sp = await tourSpeed(cr, t);
             t.snr ??= card.snr;
             if (card.tournament.isNotEmpty) t.name = card.tournament;
             var n = 0;
@@ -939,14 +973,14 @@ class PrepDownloads extends ChangeNotifier {
               checkPause();
               final p = await cr.gamePage(r.pgnId!);
               if (p.moves.isEmpty) continue;
-              n += await take(buildPgnFromPage(t.name, t.date, tnr, r, p, name));
+              n += await take(buildPgnFromPage(t.name, t.date, tnr, r, p, name), speed: sp);
             }
             // sem links na ficha: banco de partidas do torneio (por ID, depois pelo nome)
             if (n == 0 && (got[t.key] ?? 0) == 0 && t.games == 0 && !card.rounds.any((r) => r.pgnId != null)) {
               var pgn = await cr.searchGames(tnr: tnr, fideId: id);
               if (pgn.isEmpty && last.isNotEmpty) pgn = await cr.searchGames(tnr: tnr, last: last, first: first);
               if (pgn.isEmpty && last.isNotEmpty && first.isNotEmpty) pgn = await cr.searchGames(tnr: tnr, last: last);
-              if (pgn.isNotEmpty) n += await take(pgn);
+              if (pgn.isNotEmpty) n += await take(pgn, speed: sp);
             }
             count(t.key, n);
             t.pgn = t.pgn || n > 0;
@@ -959,6 +993,22 @@ class PrepDownloads extends ChangeNotifier {
           seen[t.key] = now;
           if (i % 3 == 0 || t.games > 0) await persist();
         }
+
+        // partidas que já estavam no celular sem ritmo (ou com o clássico de vários
+        // períodos lido como correspondência): corrige pelo ritmo do torneio
+        final fix = (await db.gamesDeep(source.id!, light: true)).where((g) => g.speed.isEmpty || g.speed == 'Correspondência').toList();
+        var fixed = 0;
+        for (final g in fix) {
+          var sp = g.speed == 'Correspondência' ? 'Clássico' : '';
+          if (sp.isEmpty) {
+            checkPause();
+            sp = await tourSpeed(cr, _matchTour(found.values, g.event, g.date));
+          }
+          if (sp.isEmpty || sp == '-') continue;
+          await db.setGameSpeed(g.id!, sp);
+          fixed++;
+        }
+        if (fixed > 0) tick(tr('FIDE: ritmo corrigido em $fixed partida(s)'));
       } on Exception catch (e) {
         if (e is _Paused) rethrow;
         errors['chess-results'] = _msg(e);

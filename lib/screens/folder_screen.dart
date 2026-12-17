@@ -106,7 +106,7 @@ class _FolderScreenState extends State<FolderScreen> {
     final applies = f.isOpponent || f.kind == 'source' || scope.id == f.id;
     final view = applies ? (activeFilter(scope)..color = '') : PrepFilter();
     final all = games;
-    if (!view.isEmpty) games = games.where((g) => view.matches(g, colorOfGame(g, folders))).toList();
+    if (!view.isEmpty) games = games.where((g) => view.matches(g, colorOfGame(g, folders), site: siteOfGame(g, folders))).toList();
     final conflict = applies ? await viewConflict(f, view) : null;
     if (f.kind == 'source') {
       final sides = {for (final g in all) g.id: colorOfGame(g, folders)};

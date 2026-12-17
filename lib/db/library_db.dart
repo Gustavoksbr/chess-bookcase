@@ -428,6 +428,12 @@ class LibraryDb {
     await batch.commit(noResult: true);
   }
 
+  /// Só o ritmo de uma partida (sem refazer o índice de posições).
+  Future<void> setGameSpeed(int id, String speed) async {
+    await (await db).update('games', {'speed': speed}, where: 'id = ?', whereArgs: [id]);
+    _touch();
+  }
+
   Future<void> updateGame(GameRecord g, {bool touch = true}) async {
     if (touch) g.updatedAt = DateTime.now().millisecondsSinceEpoch;
     // os lances podem ter mudado: o índice de posições desta partida é refeito depois

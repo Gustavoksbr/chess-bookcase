@@ -187,7 +187,7 @@ class _ExplorerPanelState extends State<ExplorerPanel> {
     final scope = await viewScope(folder);
     final filter = activeFilter(scope);
     final games = (await treeGames(folder, folders, light: true))
-        .where((g) => filter.matches(g, colorOfGame(g, folders)))
+        .where((g) => filter.matches(g, colorOfGame(g, folders), site: siteOfGame(g, folders)))
         .toList();
     _tlog('#$gen: ${games.length} partidas lidas em ${sw.elapsedMilliseconds} ms');
     if (gen != _treeGen || !mounted) return;
