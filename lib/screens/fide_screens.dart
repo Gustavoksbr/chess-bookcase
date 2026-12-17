@@ -16,19 +16,47 @@ import '../widgets/common.dart';
 import '../i18n.dart';
 
 /// Busca um jogador na base FIDE (por nome ou ID) e devolve o escolhido.
+/// Abre por baixo, com o mesmo campo usado em "Preparar contra oponente".
 Future<FidePlayer?> pickFidePlayer(BuildContext context, {String initialQuery = ''}) =>
-    Navigator.of(context).push<FidePlayer>(MaterialPageRoute(builder: (_) => _FideSearchScreen(initialQuery)));
+    showModalBottomSheet<FidePlayer>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(tr('Jogador FIDE'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            FidePlayerField(initialQuery: initialQuery, autofocus: true, onPicked: (p) => Navigator.pop(ctx, p)),
+          ]),
+        ),
+      ),
+    );
 
-class _FideSearchScreen extends StatefulWidget {
-  const _FideSearchScreen(this.initial);
-  final String initial;
+/// Campo de busca de jogador FIDE com as sugestões logo abaixo (como o campo de
+/// usuário do Lichess e do Chess.com). Com [selected], mostra o escolhido e "Trocar".
+class FidePlayerField extends StatefulWidget {
+  const FidePlayerField({
+    super.key,
+    required this.onPicked,
+    this.selected,
+    this.onClear,
+    this.initialQuery = '',
+    this.autofocus = false,
+  });
+  final ValueChanged<FidePlayer> onPicked;
+  final FidePlayer? selected;
+  final VoidCallback? onClear;
+  final String initialQuery;
+  final bool autofocus;
 
   @override
-  State<_FideSearchScreen> createState() => _FideSearchScreenState();
+  State<FidePlayerField> createState() => _FidePlayerFieldState();
 }
 
-class _FideSearchScreenState extends State<_FideSearchScreen> {
-  late final _ctrl = TextEditingController(text: widget.initial);
+class _FidePlayerFieldState extends State<FidePlayerField> {
+  late final _ctrl = TextEditingController(text: widget.initialQuery);
   Timer? _debounce;
   List<FidePlayer> _results = [];
   bool _loading = false;
@@ -38,7 +66,7 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initial.trim().length >= 3) _search();
+    if (widget.selected == null && widget.initialQuery.trim().length >= 3) _search();
   }
 
   @override
@@ -51,11 +79,15 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
   void _onChanged(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), _search);
+    setState(() {});
   }
 
   Future<void> _search() async {
     final q = _ctrl.text.trim();
-    if (q.length < 3) return;
+    if (q.length < 3) {
+      setState(() => _results = []);
+      return;
+    }
     final seq = ++_seq;
     setState(() {
       _loading = true;
@@ -75,54 +107,67 @@ class _FideSearchScreenState extends State<_FideSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Jogador FIDE'))),
-      body: Column(children: [
+    final sel = widget.selected;
+    if (sel != null) {
+      return Material(
+        color: AppColors.accent.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        child: ListTile(
+          title: Text(sel.name, style: const TextStyle(color: AppColors.textStrong, fontWeight: FontWeight.w600)),
+          subtitle: Text(tr('${sel.subtitle}\n${sel.ratingsLine}')),
+          isThreeLine: true,
+          trailing: widget.onClear == null
+              ? null
+              : TextButton(
+                  onPressed: () {
+                    if (_ctrl.text.trim().isEmpty) _ctrl.text = sel.name;
+                    widget.onClear!();
+                    unawaited(_search());
+                  },
+                  child: Text(tr('Trocar'))),
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: _ctrl,
+        autofocus: widget.autofocus,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: tr('Nome ou ID FIDE'),
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _loading
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+              : null,
+        ),
+        onChanged: _onChanged,
+        onSubmitted: (_) => _search(),
+      ),
+      const SizedBox(height: 4),
+      Text(tr('Base de jogadores da FIDE (via Lichess). Dica: "Sobrenome Nome" acha mais fácil.'),
+          style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      if (_error.isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr(_error), style: const TextStyle(color: AppColors.loss))),
+      for (final p in _results.take(8))
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          title: Text(p.name, style: const TextStyle(color: AppColors.textStrong)),
+          subtitle: Text(tr('${p.subtitle}\n${p.ratingsLine}')),
+          isThreeLine: true,
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            widget.onPicked(p);
+          },
+        ),
+      if (!_loading && _results.isEmpty && _ctrl.text.trim().length >= 3 && _error.isEmpty && _seq > 0)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _ctrl,
-            autofocus: widget.initial.isEmpty,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              hintText: tr('Nome ou ID FIDE'),
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
-                  : null,
-            ),
-            onChanged: _onChanged,
-            onSubmitted: (_) => _search(),
-          ),
+          padding: const EdgeInsets.all(12),
+          child: Text(tr('Ninguém encontrado. Jogadores sem rating FIDE não estão nessa base.'),
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
         ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text(tr('Base de jogadores da FIDE (via Lichess). Dica: "Sobrenome Nome" acha mais fácil.'),
-              style: TextStyle(fontSize: 12)),
-        ),
-        if (_error.isNotEmpty)
-          Padding(padding: const EdgeInsets.all(16), child: Text(tr(_error), style: const TextStyle(color: AppColors.loss))),
-        Expanded(
-          child: ListView(children: [
-            for (final p in _results)
-              ListTile(
-                title: Text(p.name, style: const TextStyle(color: AppColors.textStrong)),
-                subtitle: Text(tr('${p.subtitle}\n${p.ratingsLine}')),
-                isThreeLine: true,
-                onTap: () => Navigator.pop(context, p),
-              ),
-            if (!_loading && _results.isEmpty && _ctrl.text.trim().length >= 3 && _error.isEmpty)
-              Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(tr('Ninguém encontrado. Jogadores sem rating FIDE não estão nessa base.'),
-                    textAlign: TextAlign.center),
-              ),
-          ]),
-        ),
-      ]),
-    );
+    ]);
   }
 }
 

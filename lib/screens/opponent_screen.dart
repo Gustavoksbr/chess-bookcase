@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../db/library_db.dart';
@@ -37,6 +39,8 @@ class _OpponentScreenState extends State<OpponentScreen> {
   FidePlayer? _fide;
   final _verified = <String>{}; // contas escolhidas da lista (já conferidas)
   final _sites = <String>[]; // fontes abertas, na ordem em que foram escolhidas
+  String? _expanded; // o cartão aberto (só um por vez; os outros mostram só a conta)
+  final _cardKeys = {for (final s in ['lichess', 'chesscom', 'otb']) s: GlobalKey()};
   bool _busy = false;
 
   @override
@@ -64,29 +68,38 @@ class _OpponentScreenState extends State<OpponentScreen> {
     return u.isNotEmpty && _verified.contains('$site:$u');
   }
 
-  Future<void> _toggleSite(String site) async {
-    if (_sites.contains(site)) {
-      setState(() => _sites.remove(site));
-      return;
-    }
-    if (site == 'otb' && _fide == null) {
-      await _pickFide();
-      if (_fide == null) return;
-    }
-    setState(() => _sites.add(site));
+  /// Toque no ícone: abre o cartão daquele site (criando se ainda não existe), fecha os
+  /// outros e rola a tela até ele.
+  void _toggleSite(String site) {
+    setState(() {
+      if (!_sites.contains(site)) _sites.add(site);
+      _expanded = site;
+    });
+    _scrollTo(site);
   }
 
-  Future<void> _pickFide() async {
-    final p = await pickFidePlayer(context, initialQuery: _name.text.trim());
-    if (p == null || !mounted) return;
-    setState(() {
-      _fide = p;
-      if (_name.text.trim().isEmpty) {
-        // "Silva, João" → "João Silva"
-        _name.text = p.name.contains(',') ? p.name.split(',').reversed.map((e) => e.trim()).join(' ') : p.name;
+  void _scrollTo(String site) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _cardKeys[site]?.currentContext;
+      if (ctx != null && ctx.mounted) {
+        unawaited(Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut, alignment: 0.05));
       }
     });
   }
+
+  void _removeSite(String site) => setState(() {
+        _sites.remove(site);
+        if (_expanded == site) _expanded = null;
+      });
+
+  void _onFidePicked(FidePlayer p) => setState(() {
+        _fide = p;
+        if (_name.text.trim().isEmpty) {
+          // "Silva, João" → "João Silva"
+          _name.text = p.name.contains(',') ? p.name.split(',').reversed.map((e) => e.trim()).join(' ') : p.name;
+        }
+      });
 
   Future<void> _create() async {
     final name = _name.text.trim();
@@ -176,30 +189,69 @@ class _OpponentScreenState extends State<OpponentScreen> {
         ),
       ]);
 
-  Widget _cardHeader(String site, String title) => Row(children: [
+  /// Cabeçalho do cartão: ícone, título (ou a conta escolhida, quando fechado), a setinha
+  /// de abrir/fechar e o ×. Tocar no cabeçalho abre este cartão e fecha os outros.
+  Widget _cardHeader(String site, String title, String chosen) {
+    final open = _expanded == site;
+    return InkWell(
+      onTap: () {
+        setState(() => _expanded = open ? null : site);
+        if (!open) _scrollTo(site);
+      },
+      child: Row(children: [
         SiteIcon(site, size: 22),
         const SizedBox(width: 10),
-        Expanded(child: Text(tr(title), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+        Expanded(
+          child: Text(
+            !open && chosen.isNotEmpty ? chosen : tr(title),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: !open && chosen.isEmpty ? AppColors.textMuted : AppColors.textStrong),
+          ),
+        ),
+        IconButton(
+          tooltip: tr(open ? 'Fechar' : 'Abrir'),
+          icon: Icon(open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
+          onPressed: () {
+            setState(() => _expanded = open ? null : site);
+            if (!open) _scrollTo(site);
+          },
+        ),
         IconButton(
           tooltip: tr('Tirar $title'),
           icon: const Icon(Icons.close, size: 20),
-          onPressed: () => setState(() => _sites.remove(site)),
+          onPressed: () => _removeSite(site),
         ),
-      ]);
+      ]),
+    );
+  }
 
   Widget _accountCard(String site) {
     final li = site == 'lichess';
     final label = li ? 'Lichess' : 'Chess.com';
     final other = li ? 'chesscom' : 'lichess';
     final otherOpen = _sites.contains(other) && _isVerified(other);
+    final ctrl = li ? _lichess : _chesscom;
+    if (_expanded != site) {
+      return Panel(
+        key: _cardKeys[site],
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: _cardHeader(site, label, ctrl.text.trim().isEmpty ? '' : ctrl.text.trim()),
+      );
+    }
     return Panel(
+      key: _cardKeys[site],
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _cardHeader(site, label),
+        _cardHeader(site, label, ''),
         AccountField(
           site: site,
           label: tr('Usuário no $label'),
-          controller: li ? _lichess : _chesscom,
+          controller: ctrl,
           onVerified: (u) => setState(() => _verified.add('$site:${u.toLowerCase()}')),
         ),
         const SizedBox(height: 14),
@@ -226,7 +278,6 @@ class _OpponentScreenState extends State<OpponentScreen> {
           PrepFilterFields(
             filter: li ? _fl : _fc,
             showColor: true,
-            collapsible: true,
             onChanged: (_) => setState(() {}),
           )
         else
@@ -237,35 +288,46 @@ class _OpponentScreenState extends State<OpponentScreen> {
 
   Widget _fideCard() {
     final p = _fide;
+    if (_expanded != 'otb') {
+      return Panel(
+        key: _cardKeys['otb'],
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: _cardHeader('otb', 'Jogador FIDE', p?.name ?? ''),
+      );
+    }
     return Panel(
+      key: _cardKeys['otb'],
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _cardHeader('otb', 'Jogador FIDE'),
-        if (p != null)
-          Material(
-            color: AppColors.accent.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(10),
-            child: ListTile(
-              title: Text(p.name, style: const TextStyle(color: AppColors.textStrong, fontWeight: FontWeight.w600)),
-              subtitle: Text(tr('FIDE ${p.id} · ${p.ratingsLine}'), maxLines: 2),
-              trailing: TextButton(onPressed: _pickFide, child: Text(tr('Trocar'))),
-            ),
-          ),
+        _cardHeader('otb', 'Jogador FIDE', ''),
+        // busca e troca do jogador aqui mesmo, como o usuário do Lichess e do Chess.com
+        FidePlayerField(
+          selected: p,
+          initialQuery: _name.text.trim(),
+          onPicked: _onFidePicked,
+          onClear: () => setState(() => _fide = null),
+        ),
         const SizedBox(height: 6),
-        Text(tr('O app procura os torneios dele pelo ID FIDE no chess-results e nas transmissões do Lichess. No chess-results também entram torneios em que ele aparece só pelo nome (sem ID), desde que o nome bata e não haja outro ID. Nem todo torneio vale rating FIDE.'),
+        Text(
+            tr('O app procura os torneios dele pelo ID FIDE no chess-results e nas transmissões do Lichess. No chess-results também entram torneios em que ele aparece só pelo nome (sem ID), desde que o nome bata e não haja outro ID. Nem todo torneio vale rating FIDE.'),
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         const SizedBox(height: 14),
         Text(tr('O que baixar dos torneios'),
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textStrong)),
         const SizedBox(height: 8),
-        PrepFilterFields(filter: _fo, showColor: true, otb: true, collapsible: true, onChanged: (_) => setState(() {})),
+        if (p != null)
+          PrepFilterFields(filter: _fo, showColor: true, otb: true, onChanged: (_) => setState(() {}))
+        else
+          _lockedFilters('Escolha o jogador na lista para liberar os filtros.'),
       ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ready = _name.text.trim().isNotEmpty && _sites.isNotEmpty;
+    final ready = _name.text.trim().isNotEmpty &&
+        _sites.any((x) => x == 'otb' ? _fide != null : (x == 'lichess' ? _lichess : _chesscom).text.trim().isNotEmpty);
     return Scaffold(
       appBar: AppBar(title: Text(tr('Preparar contra oponente'))),
       body: ListView(

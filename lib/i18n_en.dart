@@ -746,4 +746,7 @@ const kEn = <String, String>{
   'FIDE: procurando transmissões no Lichess…': 'FIDE: searching Lichess broadcasts…',
   'FIDE: procurando torneios no chess-results…': 'FIDE: searching tournaments on chess-results…',
   'FIDE: baixando do chess-results as partidas ligadas ao ID FIDE…': 'FIDE: downloading games linked to the FIDE ID from chess-results…',
+  'Escolha o jogador na lista para liberar os filtros.': 'Pick the player from the list to unlock the filters.',
+  'Período (vazio = sem limite)': 'Period (empty = no limit)',
+  'Mais filtros (rating)': 'More filters (rating)',
 };

@@ -450,6 +450,27 @@ int? _gameTime(PgnGame<PgnNodeData> pg) {
 }
 
 /// Downloads em segundo plano: a rede, a leitura dos PGNs e a gravação não prendem a tela.
+/// Fila de uma só vaga: o que for pedido enquanto ocupada espera a vez.
+class _Lock {
+  Future<void> _last = Future.value();
+  int _waiting = 0;
+  bool get busy => _waiting > 0;
+
+  Future<T> run<T>(Future<T> Function() f) {
+    _waiting++;
+    final prev = _last;
+    final done = Completer<void>();
+    _last = done.future;
+    return prev.then((_) => f()).whenComplete(() {
+      _waiting--;
+      done.complete();
+    });
+  }
+}
+
+/// Uma requisição por vez ao Lichess (a regra deles), somando todas as fontes.
+final _lichessLock = _Lock();
+
 class PrepDownloads extends ChangeNotifier {
   PrepDownloads._();
   static final PrepDownloads instance = PrepDownloads._();
@@ -536,20 +557,30 @@ class PrepDownloads extends ChangeNotifier {
             : (DownloadState(s.name)
               ..rootId = f.id!
               ..parent = st
-              ..message = 'Na fila…');
+              ..message = 'Começando…');
         children[s] = c;
         _states[s.id!] = c;
       }
       notifyListeners();
-      for (final e in children.entries) {
-        await _runSource(e.key, e.value);
-        if (!identical(e.value, st)) {
-          e.value
-            ..running = false
-            ..message = e.value.summary;
-          notifyListeners();
-        }
-      }
+      // as fontes baixam ao mesmo tempo (sites diferentes). Só o Lichess pede uma
+      // requisição por vez: a conta do Lichess e a parte do Lichess da fonte FIDE se revezam.
+      await Future.wait([
+        for (final e in children.entries)
+          (() async {
+            final info = SourceInfo.of(e.key);
+            if (info?.site == 'lichess') {
+              await _lichessLock.run(() => _runSource(e.key, e.value));
+            } else {
+              await _runSource(e.key, e.value);
+            }
+            if (!identical(e.value, st)) {
+              e.value
+                ..running = false
+                ..message = e.value.summary;
+              notifyListeners();
+            }
+          })(),
+      ]);
       st.message = st.summary;
     })()
         .catchError((Object e) {
@@ -766,6 +797,7 @@ class PrepDownloads extends ChangeNotifier {
     final (last, first, _) = nameParts(name);
     final manualDone = <String>{};
 
+    Future<void> lichessPart() => _lichessLock.run(() async {
     // 1) Lichess: transmissões em que ele jogou (PGN com relógio e ID FIDE)
     if (id > 0) {
       try {
@@ -819,6 +851,9 @@ class PrepDownloads extends ChangeNotifier {
     await persist();
     checkPause();
 
+    });
+
+    Future<void> chessResultsPart() async {
     // 2) chess-results: torneios dele (por ID FIDE e por nome), banco de partidas e fichas
     if (id > 0) {
       final cr = ChessResults(c);
@@ -929,6 +964,17 @@ class PrepDownloads extends ChangeNotifier {
         errors['chess-results'] = _msg(e);
       }
     }
+    }
+
+    // o Lichess atende uma requisição por vez: se a conta do Lichess deste oponente
+    // estiver baixando agora, começa pelo chess-results em vez de esperar
+    if (_lichessLock.busy) {
+      await chessResultsPart();
+      await lichessPart();
+    } else {
+      await lichessPart();
+      await chessResultsPart();
+    }
     await persist();
 
     // 3) transmissões escolhidas à mão (as que a busca não trouxe)
@@ -938,7 +984,8 @@ class PrepDownloads extends ChangeNotifier {
       checkPause();
       i++;
       tick(tr('FIDE: ${t.name} ($i de ${manual.length})…'));
-      await take(await broadcastPgn(t.id, c));
+      final pgn = await _lichessLock.run(() => broadcastPgn(t.id, c));
+      await take(pgn);
     }
     await persist();
   }

@@ -188,26 +188,11 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
     widget.onChanged?.call(f);
   }
 
-  void _since(int months) {
-    final d = DateTime.now();
-    _set(() {
-      f.from = pgnDateFrom(DateTime(d.year, d.month - months, d.day));
-      f.to = '';
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     const label = TextStyle(fontSize: 12, color: AppColors.textMuted);
     final all = !widget.collapsible || _more;
     final speeds = widget.otb ? otbSpeedOptions : speedOptions;
-    final period = f.from.isEmpty && f.to.isEmpty
-        ? 'Todo o período'
-        : f.to.isEmpty
-            ? 'Desde ${displayDate(f.from)}'
-            : f.from.isEmpty
-                ? 'Até ${displayDate(f.to)}'
-                : '${displayDate(f.from)} a ${displayDate(f.to)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -240,32 +225,14 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
             ),
         ]),
         const SizedBox(height: 16),
-        Text(tr('Período'), style: label),
+        Text(tr('Período (vazio = sem limite)'), style: label),
         const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 4, children: [
-          if (!widget.otb) ActionChip(label: Text(tr('Últimos 3 meses')), onPressed: () => _since(3)),
-          ActionChip(label: Text(tr('Último ano')), onPressed: () => _since(12)),
-          ActionChip(label: Text(tr('2 anos')), onPressed: () => _since(24)),
-          if (widget.otb) ActionChip(label: Text(tr('5 anos')), onPressed: () => _since(60)),
-          ActionChip(
-              label: Text(tr('Tudo')),
-              onPressed: () => _set(() {
-                    f.from = '';
-                    f.to = '';
-                  })),
+        Row(children: [
+          Expanded(child: DateField(label: tr('De'), value: f.from, onChanged: (v) => _set(() => f.from = v))),
+          const SizedBox(width: 10),
+          Expanded(child: DateField(label: tr('Até'), value: f.to, onChanged: (v) => _set(() => f.to = v))),
         ]),
-        if (!all)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(tr(period), style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong)),
-          ),
         if (all) ...[
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: DateField(label: tr('De'), value: f.from, onChanged: (v) => _set(() => f.from = v))),
-            const SizedBox(width: 10),
-            Expanded(child: DateField(label: tr('Até'), value: f.to, onChanged: (v) => _set(() => f.to = v))),
-          ]),
           if (!widget.otb) ...[
             const SizedBox(height: 16),
             Text(tr('Valendo rating'), style: label),
@@ -313,7 +280,7 @@ class _PrepFilterFieldsState extends State<PrepFilterFields> {
             child: TextButton.icon(
               onPressed: () => setState(() => _more = !_more),
               icon: Icon(_more ? Icons.expand_less : Icons.expand_more, size: 18),
-              label: Text(tr(_more ? 'Menos filtros' : 'Mais filtros (datas, rating)')),
+              label: Text(tr(_more ? 'Menos filtros' : 'Mais filtros (rating)')),
             ),
           ),
       ],
