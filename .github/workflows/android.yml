@@ -105,6 +105,20 @@ jobs:
             --notes "APK para Android (arm64). Baixe o arquivo rookcase.apk abaixo e abra no celular para instalar." \
             --latest
 
+      # Versão da Play Store: .aab com STORE=play (sem o "Verificar atualização", a Play cuida
+      # disso), assinado com a mesma chave (vira a chave de upload). Vai junto no release;
+      # o Obtainium só olha o .apk.
+      - name: Build AAB (Play Store)
+        if: env.SIGNED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
+          flutter build appbundle --release --build-number=${{ github.run_number }} \
+            --dart-define=STORE=play --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$VERSION
+          cp build/app/outputs/bundle/release/app-release.aab rookcase-play.aab
+          gh release upload "v${VERSION}-build.${{ github.run_number }}" rookcase-play.aab
+
       # Por enquanto (fase de testes pessoais) o APK sai primeiro; a verificação vem depois
       # e só marca o run como falho, sem segurar a versão.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
