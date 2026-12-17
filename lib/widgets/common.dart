@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 import '../chess/pgn_io.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
-import '../prep/opponents.dart' show PrepDownloads;
+import '../prep/opponents.dart' show PrepDownloads, SourceInfo, sourcesOf;
+import 'site_icon.dart';
 import '../settings.dart';
 import '../theme.dart';
 import '../i18n.dart';
@@ -206,11 +207,10 @@ class FolderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = summary.folder;
     final color = AppColors.folderColors[f.color % AppColors.folderColors.length];
-    final icon = f.isOpponent
-        ? Icons.track_changes
-        : f.kind == 'source'
-            ? Icons.bolt
-            : Icons.folder_outlined;
+    final icon = f.isOpponent ? Icons.track_changes : Icons.folder_outlined;
+    // fonte de um oponente: o ícone do site (Lichess, Chess.com ou FIDE)
+    final site = SourceInfo.of(f)?.site;
+    final Widget iconW = site != null ? SiteIcon(site, size: 22) : Icon(icon, color: color, size: 22);
     final meta = <String>['${summary.gameCount} ${summary.gameCount == 1 ? 'partida' : 'partidas'}'];
     final dl = PrepDownloads.instance.stateOf(f.id!);
     if (dl != null && dl.running) meta[0] = 'Baixando… ${dl.added} nova(s)';
@@ -224,13 +224,13 @@ class FolderTile extends StatelessWidget {
         child: Row(
           children: [
             if (compact)
-              Icon(icon, color: color, size: 22)
+              iconW
             else
               Container(
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, color: color, size: 22),
+                child: Center(child: iconW),
               ),
             const SizedBox(width: 14),
             Expanded(
@@ -251,11 +251,69 @@ class FolderTile extends StatelessWidget {
                     ),
             ),
             if (compact) Text(tr(meta.last), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            if (f.isOpponent) _OpponentSites(f),
             const Icon(Icons.chevron_right, color: AppColors.textFaint),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Ícones das fontes de um oponente (de onde vêm as partidas dele), ao lado do nome.
+class _OpponentSites extends StatefulWidget {
+  const _OpponentSites(this.folder);
+  final Folder folder;
+
+  static final _cache = <int, List<String>>{};
+  static int _cacheGen = -1;
+
+  @override
+  State<_OpponentSites> createState() => _OpponentSitesState();
+}
+
+class _OpponentSitesState extends State<_OpponentSites> {
+  List<String>? _sites;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_OpponentSites old) {
+    super.didUpdateWidget(old);
+    _load();
+  }
+
+  Future<void> _load() async {
+    // a biblioteca mudou (fonte adicionada ou removida): esquece o que sabia
+    final gen = LibraryDb.instance.changes.value;
+    if (_OpponentSites._cacheGen != gen) {
+      _OpponentSites._cache.clear();
+      _OpponentSites._cacheGen = gen;
+    }
+    final id = widget.folder.id!;
+    final cached = _OpponentSites._cache[id];
+    if (cached != null) {
+      if (_sites != cached) setState(() => _sites = cached);
+      return;
+    }
+    final sites = <String>[];
+    for (final s in await sourcesOf(widget.folder)) {
+      final site = SourceInfo.of(s)?.site ?? '';
+      if (site.isNotEmpty && !sites.contains(site)) sites.add(site);
+    }
+    _OpponentSites._cache[id] = sites;
+    if (mounted) setState(() => _sites = sites);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _sites;
+    if (s == null || s.isEmpty) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(left: 6), child: SiteIconRow(s, size: 18));
   }
 }
 

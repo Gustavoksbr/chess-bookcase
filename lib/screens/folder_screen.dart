@@ -21,6 +21,7 @@ import 'fide_screens.dart';
 import 'folder_info_screen.dart';
 import '../main.dart';
 import '../i18n.dart';
+import '../widgets/site_icon.dart';
 
 class FolderScreen extends StatefulWidget {
   const FolderScreen({super.key, required this.folderId, this.colorView});
@@ -503,7 +504,7 @@ class _FolderScreenState extends State<FolderScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.bolt, size: 18, color: AppColors.accent),
+            SiteIcon(info.site, size: 18),
             const SizedBox(width: 6),
             Expanded(
               child: GestureDetector(

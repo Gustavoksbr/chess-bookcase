@@ -20,6 +20,7 @@ import 'settings.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'i18n.dart';
+import 'widgets/site_icon.dart';
 
 final _db = LibraryDb.instance;
 
@@ -192,12 +193,12 @@ Future<void> gameActions(BuildContext context, GameRecord g, VoidCallback onChan
               title: Text(tr('Compartilhar PGN')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
-              leading: const Icon(Icons.open_in_new),
+              leading: const SiteIcon('lichess'),
               title: Text(tr('Abrir no Lichess (análise)')),
               subtitle: Text(tr('Só a linha principal; fica pública')),
               onTap: () => Navigator.pop(ctx, 'liOpen')),
           ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const SiteIcon('lichess'),
               title: Text(tr('Enviar para estudo do Lichess')),
               onTap: () => Navigator.pop(ctx, 'liStudy')),
           ListTile(
@@ -297,7 +298,7 @@ Future<void> folderActions(BuildContext context, Folder f, VoidCallback onChange
               title: Text(tr('Compartilhar PGN')),
               onTap: () => Navigator.pop(ctx, 'share')),
           ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const SiteIcon('lichess'),
               title: Text(tr('Enviar para estudo do Lichess')),
               subtitle: Text(tr('Cada partida vira um capítulo')),
               onTap: () => Navigator.pop(ctx, 'liStudy')),

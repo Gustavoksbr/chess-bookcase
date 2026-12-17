@@ -9,6 +9,7 @@ import '../crash_log.dart';
 import '../db/library_db.dart';
 import '../db/models.dart';
 import '../i18n.dart';
+import 'site_icon.dart';
 import '../library_actions.dart';
 import '../main.dart';
 import '../screens/board_editor_screen.dart';
@@ -57,7 +58,7 @@ Future<void> showAddMenu(BuildContext context, int? folderId) async {
             _item(ctx, 'opponent', Icons.track_changes, 'Preparar contra oponente',
                 'Baixa as partidas dele do Chess.com/Lichess e monta a árvore',
                 color: AppColors.loss),
-            _item(ctx, 'online', Icons.cloud_download_outlined, 'Importar estudo ou coleção',
+            _itemW(ctx, 'online', const _SiteDuo(), 'Importar estudo ou coleção',
                 'Estudo do Lichess ou coleção do Chess.com, numa pasta nova'),
             _item(ctx, 'file', Icons.file_open_outlined, 'Importar arquivo .pgn',
                 'Cria uma pasta com o nome do arquivo e põe as partidas nela'),
@@ -98,7 +99,7 @@ Future<void> _gameMenu(BuildContext context, int? folderId) async {
             _item(ctx, 'board', Icons.grid_on, 'Nova partida no tabuleiro', 'Digite os lances jogando no tabuleiro'),
             _item(ctx, 'paste', Icons.content_paste, 'Colar PGN', 'Uma ou várias partidas copiadas de um site ou mensagem'),
             _item(ctx, 'file', Icons.file_open_outlined, 'Importar arquivo .pgn', 'As partidas do arquivo entram nesta pasta'),
-            _item(ctx, 'online', Icons.cloud_download_outlined, 'Importar do Chess.com ou Lichess',
+            _itemW(ctx, 'online', const _SiteDuo(), 'Importar do Lichess ou Chess.com',
                 'Partida, estudo, coleção ou últimas partidas de um usuário'),
             _item(ctx, 'fen', Icons.my_location_outlined, 'A partir de uma posição', 'Monte no tabuleiro ou cole um FEN'),
           ],
@@ -201,6 +202,28 @@ Widget _item(BuildContext ctx, String value, IconData icon, String title, String
       subtitle: Text(tr(subtitle)),
       onTap: () => Navigator.pop(ctx, value),
     );
+
+Widget _itemW(BuildContext ctx, String value, Widget leading, String title, String subtitle) => ListTile(
+      leading: leading,
+      title: Text(tr(title)),
+      subtitle: Text(tr(subtitle)),
+      onTap: () => Navigator.pop(ctx, value),
+    );
+
+/// Os ícones do Lichess e do Chess.com juntos, para opções que servem aos dois sites.
+class _SiteDuo extends StatelessWidget {
+  const _SiteDuo();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(children: [
+          Positioned(left: 0, top: 0, child: SiteIcon('lichess', size: 19)),
+          Positioned(right: 0, bottom: 0, child: SiteIcon('chesscom', size: 19)),
+        ]),
+      );
+}
 
 class _BigChoice extends StatelessWidget {
   const _BigChoice(this.icon, this.label, this.onTap);

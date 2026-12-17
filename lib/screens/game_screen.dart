@@ -28,6 +28,7 @@ import 'board_editor_screen.dart';
 import 'engine_settings_screen.dart';
 import 'game_info_screen.dart';
 import '../i18n.dart';
+import '../widgets/site_icon.dart';
 
 enum GameMode { edit, analysis }
 
@@ -1171,7 +1172,14 @@ class _GameScreenState extends State<GameScreen> {
             PopupMenuItem(value: 'fen', child: Text(tr('Copiar FEN da posição'))),
             if (rec != null) PopupMenuItem(value: 'share', child: Text(tr('Exportar PGN'))),
             if (rec != null) PopupMenuItem(value: 'liOpen', child: Text(tr('Abrir no Lichess (análise)'))),
-            if (rec != null) PopupMenuItem(value: 'liStudy', child: Text(tr('Enviar para estudo do Lichess'))),
+            if (rec != null)
+              PopupMenuItem(
+                  value: 'liStudy',
+                  child: Row(children: [
+                    const SiteIcon('lichess', size: 20),
+                    const SizedBox(width: 12),
+                    Text(tr('Enviar para estudo do Lichess')),
+                  ])),
             if (rec != null && gameLink(rec) != null)
               PopupMenuItem(value: 'web', child: Text(tr(gameLinkLabel(gameLink(rec)!)))),
             if (rec != null && _readOnly)

@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
 import '../i18n.dart';
+import '../widgets/site_icon.dart';
 import '../crash_log.dart';
 
 /// Importa coleções/partidas do Chess.com e estudos/partidas do Lichess.
@@ -32,6 +33,13 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
   bool _busy = false;
   String? _error;
   String _folderName = 'Biblioteca';
+
+  String? get _linkSite {
+    final t = _input.text.toLowerCase();
+    if (t.contains('lichess.org')) return 'lichess';
+    if (t.contains('chess.com')) return 'chesscom';
+    return null;
+  }
 
   bool get _looksLikeUser {
     final t = _input.text.trim();
@@ -96,7 +104,7 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr('Importar do Chess.com / Lichess'),
+            Text(tr('Importar do Lichess / Chess.com'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             Text(tr('em $_folderName'),
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w400)),
@@ -122,6 +130,10 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                     style: const TextStyle(fontSize: 14, color: AppColors.textStrong),
                     decoration: InputDecoration(
                       hintText: tr('chess.com/analysis/collection/… ou lichess.org/study/…'),
+                      // o link já diz de que site é: mostra o ícone dele
+                      prefixIcon: _linkSite == null
+                          ? null
+                          : Padding(padding: const EdgeInsets.all(12), child: SiteIcon(_linkSite!, size: 22)),
                       suffixIcon: IconButton(
                         tooltip: tr('Colar'),
                         icon: const Icon(Icons.content_paste),
@@ -140,8 +152,14 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
                     SegmentedButton<OnlineSource>(
                       showSelectedIcon: false,
                       segments: [
-                        ButtonSegment(value: OnlineSource.chesscom, label: Text(tr('Chess.com'))),
-                        ButtonSegment(value: OnlineSource.lichess, label: Text(tr('Lichess'))),
+                        ButtonSegment(
+                            value: OnlineSource.lichess,
+                            icon: const SiteIcon('lichess', size: 18),
+                            label: Text(tr('Lichess'))),
+                        ButtonSegment(
+                            value: OnlineSource.chesscom,
+                            icon: const SiteIcon('chesscom', size: 18),
+                            label: Text(tr('Chess.com'))),
                       ],
                       selected: {_source},
                       onSelectionChanged: (s) => setState(() => _source = s.first),
@@ -207,19 +225,19 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
             ),
             SectionHeader(tr('O que dá para importar')),
             _Help(
-              icon: Icons.collections_bookmark_outlined,
+              site: 'chesscom',
               title: tr('Coleção da biblioteca do Chess.com'),
               text: 'Na coleção, toque em Compartilhar e copie o link (ou copie o endereço da página). '
                   'A coleção precisa estar compartilhada por link ou pública.',
             ),
             _Help(
-              icon: Icons.school_outlined,
+              site: 'lichess',
               title: tr('Estudo do Lichess'),
               text: 'lichess.org/study/… importa todos os capítulos; o link de um capítulo importa só ele. '
                   'O estudo precisa ser público ou não listado.',
             ),
             _Help(
-              icon: Icons.sports_esports_outlined,
+              site: 'lichess',
               title: tr('Partida do Lichess'),
               text: 'Ex.: lichess.org/abcd1234.',
             ),
@@ -236,15 +254,16 @@ class _ImportOnlineScreenState extends State<ImportOnlineScreen> {
 }
 
 class _Help extends StatelessWidget {
-  const _Help({required this.icon, required this.title, required this.text});
-  final IconData icon;
+  const _Help({this.icon, this.site, required this.title, required this.text});
+  final IconData? icon;
+  final String? site; // ícone do site no lugar do ícone comum
   final String title;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.accent),
+      leading: site != null ? SiteIcon(site!, size: 26) : Icon(icon, color: AppColors.accent),
       title: Text(tr(title), style: const TextStyle(fontSize: 14, color: AppColors.textStrong)),
       subtitle: Text(tr(text), style: const TextStyle(fontSize: 12)),
     );

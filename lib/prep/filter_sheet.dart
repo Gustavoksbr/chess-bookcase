@@ -8,7 +8,7 @@ import '../i18n.dart';
 
 /// Editor do filtro da preparação. Devolve o novo filtro ou null se cancelar.
 Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial,
-    {String title = 'Filtro da preparação', bool showColor = false, String? copyLabel, PrepFilter? copyFrom}) {
+    {String title = 'Filtro da preparação', bool showColor = false, String? copyLabel, PrepFilter? copyFrom, bool otb = false}) {
   return showModalBottomSheet<PrepFilter>(
     context: context,
     isScrollControlled: true,
@@ -19,6 +19,7 @@ Future<PrepFilter?> editPrepFilter(BuildContext context, PrepFilter initial,
       showColor: showColor,
       copyLabel: copyLabel,
       copyFrom: copyFrom,
+      otb: otb,
     ),
   );
 }
@@ -42,8 +43,10 @@ class _FilterSheet extends StatefulWidget {
       this.showColor = false,
       this.copyLabel,
       this.copyFrom,
-      this.viewActions = false});
+      this.viewActions = false,
+      this.otb = false});
   final bool viewActions;
+  final bool otb;
   final PrepFilter initial;
   final String title;
   final bool showColor;
@@ -56,26 +59,12 @@ class _FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<_FilterSheet> {
   late PrepFilter f = widget.initial;
-  late final _min = TextEditingController(text: f.minOppElo?.toString() ?? '');
-  late final _max = TextEditingController(text: f.maxOppElo?.toString() ?? '');
+  int _gen = 0; // muda quando o filtro inteiro é trocado (copiar), para refazer os campos
 
-  void _done(String action) {
-    f.minOppElo = int.tryParse(_min.text.trim());
-    f.maxOppElo = int.tryParse(_max.text.trim());
-    Navigator.pop(context, (f, action));
-  }
-
-  void _since(int months) {
-    final d = DateTime.now();
-    setState(() {
-      f.from = pgnDateFrom(DateTime(d.year, d.month - months, d.day));
-      f.to = '';
-    });
-  }
+  void _done(String action) => Navigator.pop(context, (f, action));
 
   @override
   Widget build(BuildContext context) {
-    final label = const TextStyle(fontSize: 12, color: AppColors.textMuted);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
@@ -91,98 +80,14 @@ class _FilterSheetState extends State<_FilterSheet> {
                   TextButton.icon(
                     onPressed: () => setState(() {
                       f = widget.copyFrom!.copy();
-                      _min.text = f.minOppElo?.toString() ?? '';
-                      _max.text = f.maxOppElo?.toString() ?? '';
+                      _gen++;
                     }),
                     icon: const Icon(Icons.content_copy, size: 16),
                     label: Text(tr(widget.copyLabel ?? 'Copiar')),
                   ),
               ]),
               const SizedBox(height: 14),
-              if (widget.showColor) ...[
-                Text(tr('Partidas em que ele jogou de'), style: label),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: 'white', label: Text(tr('Brancas'))),
-                      ButtonSegment(value: 'black', label: Text(tr('Pretas'))),
-                      ButtonSegment(value: '', label: Text(tr('As duas'))),
-                    ],
-                    selected: {f.color},
-                    onSelectionChanged: (v) => setState(() => f.color = v.first),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              Text(tr('Ritmo (nenhum marcado = todos)'), style: label),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final s in speedOptions)
-                  FilterChip(
-                    label: Text(tr(s)),
-                    selected: f.speeds.contains(s),
-                    onSelected: (v) => setState(() => v ? f.speeds.add(s) : f.speeds.remove(s)),
-                  ),
-              ]),
-              const SizedBox(height: 16),
-              Text(tr('Período'), style: label),
-              const SizedBox(height: 6),
-              Wrap(spacing: 8, children: [
-                ActionChip(label: Text(tr('Últimos 3 meses')), onPressed: () => _since(3)),
-                ActionChip(label: Text(tr('Último ano')), onPressed: () => _since(12)),
-                ActionChip(label: Text(tr('2 anos')), onPressed: () => _since(24)),
-                ActionChip(
-                    label: Text(tr('Tudo')),
-                    onPressed: () => setState(() {
-                          f.from = '';
-                          f.to = '';
-                        })),
-              ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: DateField(label: tr('De'), value: f.from, onChanged: (v) => setState(() => f.from = v))),
-                const SizedBox(width: 10),
-                Expanded(child: DateField(label: tr('Até'), value: f.to, onChanged: (v) => setState(() => f.to = v))),
-              ]),
-              const SizedBox(height: 16),
-              Text(tr('Valendo rating'), style: label),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: '', label: Text(tr('Tanto faz'))),
-                    ButtonSegment(value: 'yes', label: Text(tr('Com rating'))),
-                    ButtonSegment(value: 'no', label: Text(tr('Sem rating'))),
-                  ],
-                  selected: {f.rated},
-                  onSelectionChanged: (v) => setState(() => f.rated = v.first),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(tr('Rating do adversário dele'), style: label),
-              const SizedBox(height: 6),
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _min,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(hintText: tr('mínimo')),
-                  ),
-                ),
-                const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('a')),
-                Expanded(
-                  child: TextField(
-                    controller: _max,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(hintText: tr('máximo')),
-                  ),
-                ),
-              ]),
+              PrepFilterFields(key: ValueKey(_gen), filter: f, showColor: widget.showColor, otb: widget.otb),
               const SizedBox(height: 20),
               if (widget.viewActions) ...[
                 FilledButton(
@@ -216,11 +121,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ),
                 const Spacer(),
                 FilledButton(
-                  onPressed: () {
-                    f.minOppElo = int.tryParse(_min.text.trim());
-                    f.maxOppElo = int.tryParse(_max.text.trim());
-                    Navigator.pop(context, f);
-                  },
+                  onPressed: () => Navigator.pop(context, f),
                   child: Text(tr('Aplicar')),
                 ),
               ]),
@@ -228,6 +129,194 @@ class _FilterSheetState extends State<_FilterSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// Campos do filtro, para usar dentro de uma tela (ou da folha acima). Edita [filter]
+/// no lugar e avisa em [onChanged].
+///
+/// [otb]: partidas presenciais (FIDE): sem bullet nem correspondência, e sem
+/// "valendo rating" (no tabuleiro tudo vale rating FIDE ou não, e o PGN raramente diz).
+/// [collapsible]: mostra só cor, ritmo e período; o resto fica em "Mais filtros".
+class PrepFilterFields extends StatefulWidget {
+  const PrepFilterFields({
+    super.key,
+    required this.filter,
+    this.onChanged,
+    this.showColor = false,
+    this.otb = false,
+    this.collapsible = false,
+  });
+  final PrepFilter filter;
+  final ValueChanged<PrepFilter>? onChanged;
+  final bool showColor;
+  final bool otb;
+  final bool collapsible;
+
+  @override
+  State<PrepFilterFields> createState() => _PrepFilterFieldsState();
+}
+
+const otbSpeedOptions = <String>['Clássico', 'Rápido', 'Blitz'];
+
+class _PrepFilterFieldsState extends State<PrepFilterFields> {
+  PrepFilter get f => widget.filter;
+  late final _min = TextEditingController(text: f.minOppElo?.toString() ?? '');
+  late final _max = TextEditingController(text: f.maxOppElo?.toString() ?? '');
+  bool _more = false;
+
+  @override
+  void didUpdateWidget(PrepFilterFields old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.filter, widget.filter)) {
+      _min.text = f.minOppElo?.toString() ?? '';
+      _max.text = f.maxOppElo?.toString() ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  void _set(VoidCallback change) {
+    setState(change);
+    widget.onChanged?.call(f);
+  }
+
+  void _since(int months) {
+    final d = DateTime.now();
+    _set(() {
+      f.from = pgnDateFrom(DateTime(d.year, d.month - months, d.day));
+      f.to = '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const label = TextStyle(fontSize: 12, color: AppColors.textMuted);
+    final all = !widget.collapsible || _more;
+    final speeds = widget.otb ? otbSpeedOptions : speedOptions;
+    final period = f.from.isEmpty && f.to.isEmpty
+        ? 'Todo o período'
+        : f.to.isEmpty
+            ? 'Desde ${displayDate(f.from)}'
+            : f.from.isEmpty
+                ? 'Até ${displayDate(f.to)}'
+                : '${displayDate(f.from)} a ${displayDate(f.to)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.showColor) ...[
+          Text(tr('Partidas em que ele jogou de'), style: label),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'white', label: Text(tr('Brancas'))),
+                ButtonSegment(value: 'black', label: Text(tr('Pretas'))),
+                ButtonSegment(value: '', label: Text(tr('As duas'))),
+              ],
+              selected: {f.color},
+              onSelectionChanged: (v) => _set(() => f.color = v.first),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Text(tr('Ritmo (nenhum marcado = todos)'), style: label),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final s in speeds)
+            FilterChip(
+              label: Text(tr(s)),
+              selected: f.speeds.contains(s),
+              onSelected: (v) => _set(() => v ? f.speeds.add(s) : f.speeds.remove(s)),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        Text(tr('Período'), style: label),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          if (!widget.otb) ActionChip(label: Text(tr('Últimos 3 meses')), onPressed: () => _since(3)),
+          ActionChip(label: Text(tr('Último ano')), onPressed: () => _since(12)),
+          ActionChip(label: Text(tr('2 anos')), onPressed: () => _since(24)),
+          if (widget.otb) ActionChip(label: Text(tr('5 anos')), onPressed: () => _since(60)),
+          ActionChip(
+              label: Text(tr('Tudo')),
+              onPressed: () => _set(() {
+                    f.from = '';
+                    f.to = '';
+                  })),
+        ]),
+        if (!all)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(tr(period), style: const TextStyle(fontSize: 12.5, color: AppColors.textStrong)),
+          ),
+        if (all) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: DateField(label: tr('De'), value: f.from, onChanged: (v) => _set(() => f.from = v))),
+            const SizedBox(width: 10),
+            Expanded(child: DateField(label: tr('Até'), value: f.to, onChanged: (v) => _set(() => f.to = v))),
+          ]),
+          if (!widget.otb) ...[
+            const SizedBox(height: 16),
+            Text(tr('Valendo rating'), style: label),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: '', label: Text(tr('Tanto faz'))),
+                  ButtonSegment(value: 'yes', label: Text(tr('Com rating'))),
+                  ButtonSegment(value: 'no', label: Text(tr('Sem rating'))),
+                ],
+                selected: {f.rated},
+                onSelectionChanged: (v) => _set(() => f.rated = v.first),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Text(tr('Rating do adversário dele'), style: label),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _min,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(hintText: tr('mínimo')),
+                onChanged: (v) => _set(() => f.minOppElo = int.tryParse(v.trim())),
+              ),
+            ),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('a')),
+            Expanded(
+              child: TextField(
+                controller: _max,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(hintText: tr('máximo')),
+                onChanged: (v) => _set(() => f.maxOppElo = int.tryParse(v.trim())),
+              ),
+            ),
+          ]),
+        ],
+        if (widget.collapsible)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _more = !_more),
+              icon: Icon(_more ? Icons.expand_less : Icons.expand_more, size: 18),
+              label: Text(tr(_more ? 'Menos filtros' : 'Mais filtros (datas, rating)')),
+            ),
+          ),
+      ],
     );
   }
 }
