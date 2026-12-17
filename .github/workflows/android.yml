@@ -241,3 +241,118 @@ jobs:
           git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Telas do build ${{ github.run_number }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" telas
+  video:
+    name: Vídeo do download (Play Store)
+    # só quando pedido ("Run workflow" ou "[prints]" no commit) e toda madrugada
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[video]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-debug-${{ runner.os }}-${{ hashFiles('pubspec.yaml', 'tool/patch_android.py') }}
+          restore-keys: gradle-debug-${{ runner.os }}-
+
+      - name: Gerar projeto Android
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.gustavoksbr --project-name chess_bookcase .
+            rm -f test/widget_test.dart
+          fi
+          python3 tool/patch_android.py
+          flutter pub get
+
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Compilar o app de teste (antes de ligar o emulador, para poupar memória)
+        run: |
+          # o NDK é baixado na hora; se o download vier corrompido, apaga e tenta mais uma vez
+          flutter build apk --debug --target-platform android-x64 -t integration_test/video_test.dart || {
+            echo "falhou; tentando de novo sem o NDK baixado pela metade"
+            rm -rf "$ANDROID_HOME/ndk" "$ANDROID_SDK_ROOT/ndk" 2>/dev/null || true
+            sleep 20
+            flutter build apk --debug --target-platform android-x64 -t integration_test/video_test.dart
+          }
+          (cd android && ./gradlew --stop) || true
+          ls -la build/app/outputs/flutter-apk/
+
+      - name: Rodar no emulador (tela grande e pequena)
+        timeout-minutes: 40
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 3
+          ram-size: 3072M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p screenshots
+            adb install -r -g build/app/outputs/flutter-apk/app-debug.apk || true
+            adb shell pm grant com.rookcase android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put system screen_off_timeout 600000
+            nohup sh -c 'flutter drive --driver=test_driver/integration_test.dart --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk -d emulator-5554 > screenshots/drive-video.log 2>&1; echo FIM_DRIVE >> screenshots/drive-video.log' > /dev/null 2>&1 &
+            for i in $(seq 1 240); do grep -q "\[video\] INICIO" screenshots/drive-video.log && break; sleep 1; done
+            nohup adb shell "screenrecord --bit-rate 6000000 --time-limit 170 /sdcard/demo.mp4" > /dev/null 2>&1 &
+            for i in $(seq 1 180); do grep -q "\[video\] BAIXANDO" screenshots/drive-video.log && break; sleep 1; done
+            sleep 8
+            adb shell input keyevent KEYCODE_HOME
+            sleep 4
+            adb shell cmd statusbar expand-notifications
+            sleep 14
+            adb shell cmd statusbar collapse
+            sleep 2
+            adb shell monkey -p com.rookcase -c android.intent.category.LAUNCHER 1 || true
+            sleep 15
+            adb shell pkill -INT screenrecord || true
+            sleep 4
+            adb pull /sdcard/demo.mp4 screenshots/rookcase-download.mp4 || true
+            for i in $(seq 1 120); do grep -q "FIM_DRIVE" screenshots/drive-video.log && break; sleep 1; done
+            ls -la screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: video
+          path: screenshots/
+
+      - name: Publicar o vídeo na branch "video"
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # se o emulador nem chegou a rodar, não há prints: não é outro erro
+          [ -d screenshots ] || { echo "sem prints para publicar"; exit 0; }
+          cd screenshots
+          git init -q
+          git checkout -q -b video
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Telas do build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" video
