@@ -1,0 +1,82 @@
+Resolving dependencies...
+Downloading packages...
+  cross_file 0.3.5+5 (0.4.1 available)
+  flutter_lints 5.0.0 (6.0.0 available)
+  lints 5.1.1 (6.1.0 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  test_api 0.7.14 (0.7.16 available)
+  vector_math 2.4.3 (2.4.4 available)
+Got dependencies!
+6 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Running Gradle task 'assembleDebug'...                             20.3s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk...        1,624ms
+Error: ADB exited with exit code 1
+Performing Streamed Install
+
+adb: failed to install /home/runner/work/rookcase/rookcase/build/app/outputs/flutter-apk/app-debug.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.rookcase signatures do not match newer version; ignoring!]
+Uninstalling old version...
+Installing build/app/outputs/flutter-apk/app-debug.apk...          950ms
+I/flutter ( 7577): The Dart VM service is listening on http://127.0.0.1:40137/x4tXyg11_YY=/
+D/FlutterRenderer( 7577): Width is zero. 0,0
+D/FlutterRenderer( 7577): Width is zero. 0,0
+D/FlutterJNI( 7577): Sending viewport metrics to the engine.
+D/FlutterJNI( 7577): Sending viewport metrics to the engine.
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:37459/w7Gp8IMft44=/
+VMServiceFlutterDriver: Isolate found with number: 3679008586986195
+VMServiceFlutterDriver: Isolate 3679008586986195 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 7577): 00:00 +0: árvore depois de baixar e de reabrir
+VMServiceFlutterDriver: Connected to Flutter application.
+I/flutter ( 7577): [teste] FASE 1
+D/CompatibilityChangeReporter( 7577): Compat change id reported: 236825255; UID 10195; state: ENABLED
+W/WindowOnBackDispatcher( 7577): OnBackInvokedCallback is not enabled for the application.
+W/WindowOnBackDispatcher( 7577): Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+D/EGL_emulation( 7577): app_time_stats: avg=127.05ms min=15.45ms max=377.32ms count=9
+D/ProfileInstaller( 7577): Installing profile for com.rookcase
+D/EGL_emulation( 7577): app_time_stats: avg=116.89ms min=114.45ms max=119.20ms count=9
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+D/EGL_emulation( 7577): app_time_stats: avg=326.03ms min=115.93ms max=561.41ms count=4
+D/EGL_emulation( 7577): app_time_stats: avg=532.28ms min=528.11ms max=536.45ms count=2
+D/EGL_emulation( 7577): app_time_stats: avg=517.05ms min=513.75ms max=520.35ms count=2
+D/EGL_emulation( 7577): app_time_stats: avg=522.86ms min=513.57ms max=532.16ms count=2
+D/EGL_emulation( 7577): app_time_stats: avg=508.17ms min=508.08ms max=508.25ms count=2
+D/EGL_emulation( 7577): app_time_stats: avg=524.46ms min=515.87ms max=533.05ms count=2
+D/EGL_emulation( 7577): app_time_stats: avg=526.26ms min=518.02ms max=534.50ms count=2
+I/flutter ( 7577): [teste] DOWNLOAD: 951 partidas em 7 s; erros: []
+D/EGL_emulation( 7577): app_time_stats: avg=131.31ms min=20.62ms max=442.98ms count=8
+I/flutter ( 7577): [árvore] índice: 300 partidas em 2082 ms
+D/EGL_emulation( 7577): app_time_stats: avg=110.32ms min=16.68ms max=356.58ms count=10
+D/EGL_emulation( 7577): app_time_stats: avg=118.31ms min=110.27ms max=133.11ms count=9
+I/flutter ( 7577): [árvore] índice: 300 partidas em 1726 ms
+D/EGL_emulation( 7577): app_time_stats: avg=114.28ms min=87.61ms max=123.04ms count=9
+I/flutter ( 7577): [árvore] índice: 300 partidas em 1580 ms
+D/EGL_emulation( 7577): app_time_stats: avg=93.77ms min=29.01ms max=120.18ms count=11
+I/flutter ( 7577): [árvore] índice: 51 partidas em 273 ms
+I/flutter ( 7577): [árvore] carregar árvore #1 (pasta 1)
+I/flutter ( 7577): [árvore] tela: árvore nenhuma, posição esperando
+I/flutter ( 7577): [árvore] #1: 469 partidas lidas em 242 ms
+I/flutter ( 7577): [árvore] #1: índice conferido em 248 ms
+I/flutter ( 7577): [árvore] tela: árvore 469 partidas, posição esperando
+D/EGL_emulation( 7577): app_time_stats: avg=121.88ms min=33.54ms max=290.56ms count=9
+I/flutter ( 7577): [árvore] tela: árvore 469 partidas, posição pronta
+I/flutter ( 7577): [teste] TEMPO brancas logo depois do download: 1152 ms
+D/EGL_emulation( 7577): app_time_stats: avg=6011.07ms min=443.11ms max=16868.23ms count=3
+D/EGL_emulation( 7577): app_time_stats: avg=254.60ms min=118.28ms max=357.45ms count=4
+I/flutter ( 7577): [teste] TEMPO brancas depois de 1.e4: 6 ms
+I/flutter ( 7577): [árvore] carregar árvore #2 (pasta 1)
+I/flutter ( 7577): [árvore] tela: árvore nenhuma, posição esperando
+D/EGL_emulation( 7577): app_time_stats: avg=94.14ms min=30.94ms max=307.29ms count=11
+I/flutter ( 7577): [árvore] #2: 482 partidas lidas em 278 ms
+I/flutter ( 7577): [árvore] #2: índice conferido em 284 ms
+I/flutter ( 7577): [árvore] tela: árvore 482 partidas, posição esperando
+I/flutter ( 7577): [árvore] tela: árvore 482 partidas, posição pronta
+I/flutter ( 7577): [teste] TEMPO pretas: 717 ms
+D/EGL_emulation( 7577): app_time_stats: avg=137.21ms min=37.90ms max=320.69ms count=8
+D/EGL_emulation( 7577): app_time_stats: avg=1226.87ms min=709.34ms max=1744.39ms count=2
+I/flutter ( 7577): [teste] PROBLEMAS (fase 1): nenhum
+I/flutter ( 7577): 00:21 +1: (tearDownAll)
+I/flutter ( 7577): 00:21 +2: All tests passed!
+All tests passed.
