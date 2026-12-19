@@ -348,6 +348,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: Text(tr('Software livre: veja, sugira ou contribua')),
             onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
           ),
+          ListTile(
+            leading: const Icon(Icons.shop_outlined),
+            title: Text(tr('Rookcase na Play Store')),
+            subtitle: Text(tr(kStore == 'play'
+                ? 'Avalie o app ou compartilhe com outros enxadristas'
+                : 'O mesmo app, com atualizações pela loja (trocar de uma para a outra exige reinstalar)')),
+            onTap: () => launchUrl(Uri.parse(playStoreUrl), mode: LaunchMode.externalApplication),
+          ),
           if (updatesEnabled)
             ListTile(
               leading: const Icon(Icons.system_update_outlined),

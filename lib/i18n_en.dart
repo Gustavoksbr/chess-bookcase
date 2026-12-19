@@ -760,4 +760,7 @@ const kEn = <String, String>{
   'FIDE: ritmo corrigido em {} partida(s)': 'FIDE: time control fixed in {} game(s)',
   'ritmo desconhecido': 'unknown time control',
   '{} torneios': '{} tournaments',
+  'Rookcase na Play Store': 'Rookcase on the Play Store',
+  'Avalie o app ou compartilhe com outros enxadristas': 'Rate the app or share it with other chess players',
+  'O mesmo app, com atualizações pela loja (trocar de uma para a outra exige reinstalar)': 'Same app, updated through the store (switching between them requires reinstalling)',
 };

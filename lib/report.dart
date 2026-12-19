@@ -16,6 +16,7 @@ import 'updater.dart';
 /// sem a pessoa ver e tocar em Enviar.
 const reportEmail = 'gustavoksbr@gmail.com';
 const repoUrl = 'https://github.com/Gustavoksbr/rookcase';
+const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.rookcase';
 
 Future<String> diagnostics(BuildContext context) async {
   final s = AppSettings.instance;
